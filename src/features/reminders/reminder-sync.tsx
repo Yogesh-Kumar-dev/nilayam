@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
+import { onAnswer } from '@/shared/alarms/device';
 import { onResponse } from '@/shared/notifications/device';
 
 import { handleResponse, syncReminders } from './sync';
@@ -23,6 +24,7 @@ export function ReminderSync() {
     sync();
     const changes = addDatabaseChangeListener(sync);
     const appState = AppState.addEventListener('change', (state) => state === 'active' && sync());
+    const stopAnswers = onAnswer(() => void syncReminders(db).catch(() => {}));
     const stop = onResponse((response) => {
       if (response.action !== 'open') {
         void handleResponse(db, response).catch(() => {});
@@ -38,6 +40,7 @@ export function ReminderSync() {
       changes.remove();
       appState.remove();
       stop();
+      stopAnswers();
     };
   }, [db]);
 

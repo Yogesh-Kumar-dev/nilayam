@@ -102,10 +102,12 @@ type ChoicesProps<T extends string> = {
   onChange: (value: T) => void;
   /** Shares one row equally. For two or three short ones. */
   wide?: boolean;
+  /** Without the tick, where the words need all the room. */
+  compact?: boolean;
 };
 
 /** One of a few. */
-export function Choices<T extends string>({ label, options, value, onChange, wide }: ChoicesProps<T>) {
+export function Choices<T extends string>({ label, options, value, onChange, wide, compact }: ChoicesProps<T>) {
   return (
     <View
       accessibilityRole="radiogroup"
@@ -119,6 +121,7 @@ export function Choices<T extends string>({ label, options, value, onChange, wid
           on={o.value === value}
           role="radio"
           wide={wide}
+          compact={compact}
           onPress={() => onChange(o.value)}
         />
       ))}

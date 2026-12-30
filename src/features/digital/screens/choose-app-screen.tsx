@@ -4,6 +4,7 @@ import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useQuery } from '@/shared/db/use-query';
+import { formatSpan } from '@/shared/lib/dates';
 import { Field } from '@/shared/ui/form';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
@@ -12,7 +13,6 @@ import { Lines, Tile } from '@/shared/ui/tile';
 import { AccessNeeded, Unsupported } from '../components/access';
 import { AppIcon } from '../components/app-icon';
 import { getLimits } from '../limits';
-import { formatSpan } from '../screen-time';
 import { useScreenTime } from '../use-screen-time';
 
 /** Every app without a limit. The ones used most this week come first. */

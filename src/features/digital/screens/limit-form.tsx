@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
-import { EVERY_DAY, formatDays } from '@/shared/lib/dates';
+import { EVERY_DAY, formatDays, formatSpan } from '@/shared/lib/dates';
 import { askToNotify } from '@/shared/notifications/device';
 import { Button } from '@/shared/ui/button';
 import { Chip } from '@/shared/ui/chip';
@@ -17,7 +17,6 @@ import { WeekdayPicker } from '@/shared/ui/weekday-picker';
 import { AppIcon } from '../components/app-icon';
 import { MAX_MINUTES, MIN_MINUTES, STEP_MINUTES, USUAL_MINUTES } from '../constants';
 import { deleteLimit, getLimits, saveLimit } from '../limits';
-import { formatSpan } from '../screen-time';
 import { useScreenTime } from '../use-screen-time';
 
 export function LimitForm({ app, name: given }: { app?: string; name?: string }) {

@@ -13,11 +13,13 @@ type Props = {
   role: 'radio' | 'checkbox';
   /** Taller, and shares its row equally with the others. */
   wide?: boolean;
+  /** Without the tick, where the words need all the room. */
+  compact?: boolean;
   accessibilityLabel?: string;
 };
 
 /** A choice. Chosen ones take the room's colour and a tick. */
-export function Chip({ label, on, onPress, role, wide, accessibilityLabel }: Props) {
+export function Chip({ label, on, onPress, role, wide, compact, accessibilityLabel }: Props) {
   const { accent } = useRoom();
   const quiet = useQuietColor();
   return (
@@ -31,9 +33,9 @@ export function Chip({ label, on, onPress, role, wide, accessibilityLabel }: Pro
         wide ? 'min-h-[52px] flex-1 px-1' : 'min-h-11 px-3.5'
       }`}
     >
-      {on && <Icon name="check" size={17} strong />}
+      {on && !compact && <Icon name="check" size={17} strong />}
       <Text
-        className={`shrink text-center text-body text-foreground ${on ? 'font-semibold' : 'font-medium'}`}
+        className={`shrink text-center text-foreground ${compact ? 'text-sub' : 'text-body'} ${on ? 'font-semibold' : 'font-medium'}`}
       >
         {label}
       </Text>

@@ -32,7 +32,10 @@ export default function RootLayout() {
             headerShown: false,
             contentStyle: { backgroundColor: colors.background },
           }}
-        />
+        >
+          {/* Sliding in would show the rest of the app, even over a locked screen. */}
+          <Stack.Screen name="alarm" options={{ animation: 'none' }} />
+        </Stack>
         <ReminderSync />
         <LimitSync />
       </DbProvider>

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useQuery } from '@/shared/db/use-query';
-import { formatDay, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
+import { formatDay, formatSpan, weekdayOf, WEEKDAYS } from '@/shared/lib/dates';
 import { colors } from '@/shared/theme/colors';
 import { useRoom } from '@/shared/theme/room';
 import { Button } from '@/shared/ui/button';
@@ -13,7 +13,7 @@ import { Lines, Tile } from '@/shared/ui/tile';
 import { AccessNeeded, Unsupported } from '../components/access';
 import { AppIcon } from '../components/app-icon';
 import { getLimits, timeLeft } from '../limits';
-import { compare, DAYS_SHOWN, formatSpan, type AppTime, type DayTime } from '../screen-time';
+import { compare, DAYS_SHOWN, type AppTime, type DayTime } from '../screen-time';
 import { useScreenTime } from '../use-screen-time';
 
 const FIRST_APPS = 6;

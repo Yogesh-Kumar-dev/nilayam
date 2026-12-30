@@ -4,11 +4,12 @@ import {
   type NotificationTaskPayload,
 } from 'expo-notifications';
 import { defineTask } from 'expo-task-manager';
+import { AppRegistry } from 'react-native';
 
 import { getDb } from '@/shared/db/client';
 import { toAction } from '@/shared/notifications/types';
 
-import { handleResponse } from './sync';
+import { handleResponse, syncReminders } from './sync';
 
 const TASK = 'nilayam.notification-buttons';
 
@@ -27,3 +28,8 @@ defineTask<NotificationTaskPayload>(TASK, async ({ data }) => {
 registerTaskAsync(TASK).catch((error: unknown) =>
   console.warn('Notification buttons will open the app instead', error),
 );
+
+/** Runs when an alarm is answered while the app is closed. See `AnswerService.kt`. */
+AppRegistry.registerHeadlessTask('NilayamAlarmAnswers', () => async () => {
+  await syncReminders(await getDb());
+});

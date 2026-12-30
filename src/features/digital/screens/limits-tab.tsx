@@ -4,7 +4,7 @@ import { Pressable } from 'react-native';
 import { BlockedNotice } from '@/features/reminders/components/blocked-notice';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
-import { formatDays } from '@/shared/lib/dates';
+import { formatDays, formatSpan } from '@/shared/lib/dates';
 import { askForExactTimes } from '@/shared/notifications/device';
 import { useNotificationStatus } from '@/shared/notifications/use-status';
 import { Button } from '@/shared/ui/button';
@@ -15,7 +15,6 @@ import { Toggle } from '@/shared/ui/toggle';
 import { AccessNeeded, AccessNotice, Unsupported } from '../components/access';
 import { AppIcon } from '../components/app-icon';
 import { getLimits, setLimitOn } from '../limits';
-import { formatSpan } from '../screen-time';
 import { useScreenTime } from '../use-screen-time';
 
 const add = () => router.push('/choose-app');

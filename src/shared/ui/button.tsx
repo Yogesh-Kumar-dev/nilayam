@@ -10,12 +10,14 @@ type Props = {
   onPress: () => void;
   /** The one main action. Others are quiet. */
   main?: boolean;
-  size?: 'small' | 'large';
+  size?: 'small' | 'large' | 'huge';
+  /** On a coloured wall, where a quiet button is see-through white. */
+  onWall?: boolean;
   className?: string;
   disabled?: boolean;
 } & Pick<PressableProps, 'accessibilityLabel' | 'accessibilityState'>;
 
-export function Button({ label, onPress, main = false, size = 'large', className = '', disabled, ...a11y }: Props) {
+export function Button({ label, onPress, main = false, size = 'large', onWall, className = '', disabled, ...a11y }: Props) {
   const quiet = useQuietColor();
   return (
     <Pressable
@@ -23,13 +25,17 @@ export function Button({ label, onPress, main = false, size = 'large', className
       {...a11y}
       onPress={onPress}
       disabled={disabled}
-      style={{ backgroundColor: main ? colors.foreground : quiet }}
+      style={{ backgroundColor: main ? colors.foreground : onWall ? colors.glass : quiet }}
       className={`items-center justify-center active:opacity-70 ${
-        size === 'small' ? 'min-h-11 rounded-[13px] px-4' : 'min-h-[54px] rounded-2xl px-5'
+        size === 'small'
+          ? 'min-h-11 rounded-[13px] px-4'
+          : size === 'huge'
+            ? 'min-h-[62px] rounded-[18px] px-5'
+            : 'min-h-[54px] rounded-2xl px-3'
       } ${disabled ? 'opacity-40' : ''} ${className}`}
     >
       <Text
-        className={`text-center font-semibold ${size === 'small' ? 'text-body' : 'text-title'} ${
+        className={`text-center font-semibold ${size === 'small' ? 'text-body' : size === 'huge' ? 'text-[19px] leading-6' : 'text-title'} ${
           main ? 'text-background' : 'text-foreground'
         }`}
       >

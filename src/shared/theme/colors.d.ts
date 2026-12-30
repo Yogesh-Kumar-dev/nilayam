@@ -7,6 +7,8 @@ export declare const colors: {
   readonly alert: string;
   readonly lit: string;
   readonly dim: string;
+  readonly shadow: string;
+  readonly glass: string;
   readonly scrim: string;
 };
 

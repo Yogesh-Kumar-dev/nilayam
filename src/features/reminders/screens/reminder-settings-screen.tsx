@@ -1,15 +1,21 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { canFillScreen, openFillScreenSettings } from '@/shared/alarms/device';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { formatTime } from '@/shared/lib/dates';
 import { askForExactTimes, askToNotify } from '@/shared/notifications/device';
 import { useNotificationStatus } from '@/shared/notifications/use-status';
 import { Button } from '@/shared/ui/button';
-import { Choices, Section } from '@/shared/ui/form';
+import { Choices, Section, ValueRow } from '@/shared/ui/form';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { GroupTitle, Lines, Tile } from '@/shared/ui/tile';
-import { ToggleRow } from '@/shared/ui/toggle';
+import { TimeSheet } from '@/shared/ui/time-sheet';
+import { Toggle, ToggleRow } from '@/shared/ui/toggle';
 
 import { BlockedNotice } from '../components/blocked-notice';
+import { ringOptions, type Ring } from '../constants';
 import {
   changeReminderSettings,
   changeWaterSettings,
@@ -43,77 +49,169 @@ export function ReminderSettingsScreen() {
     await syncReminders(db);
   };
 
+  const [sheet, setSheet] = useState<'quietFrom' | 'quietTo' | null>(null);
+  const [opened, setOpened] = useState(0);
+  const openSheet = (which: NonNullable<typeof sheet>) => {
+    setOpened((n) => n + 1);
+    setSheet(which);
+  };
+  const fills = canFillScreen();
+
   return (
     <TaskScreen room="reminders" title="Reminders">
-        {anyOn && <BlockedNotice status={status} onChange={refresh} />}
-        <ToggleRow
-          label="Medicines"
-          detail="At the time of each dose"
-          value={settings.medicines}
-          onChange={(medicines) =>
-            turn(medicines, () => changeReminderSettings(db, { medicines, asked: true }))
-          }
-        />
-        <ToggleRow
-          label="Birthdays and anniversaries"
-          detail="On the days you choose for each"
-          value={settings.dates}
-          onChange={(dates) => turn(dates, () => changeReminderSettings(db, { dates }))}
-        />
-        <ToggleRow
-          label="Water"
-          detail={`Between ${formatTime(water.from)} and ${formatTime(water.to)}`}
-          value={water.remind}
-          onChange={(remind) => turn(remind, () => changeWaterSettings(db, { remind }))}
-        />
+      {anyOn && <BlockedNotice status={status} onChange={refresh} />}
+      {!fills && (
+        <Tile>
+          <Lines title="Full-screen alarms are off" lines={['You’ll only see a banner.']} />
+          <Button
+            label="Allow"
+            accessibilityLabel="Allow full-screen alarms"
+            size="small"
+            main
+            onPress={openFillScreenSettings}
+          />
+        </Tile>
+      )}
+      <Kind
+        title="Medicines"
+        detail="At the time of each dose"
+        on={settings.medicines}
+        onSwitch={(medicines) =>
+          turn(medicines, () => changeReminderSettings(db, { medicines, asked: true }))
+        }
+        ring={settings.medicineRing}
+        onRing={(medicineRing) => changeReminderSettings(db, { medicineRing })}
+      />
+      <Kind
+        title="Chores"
+        detail="For new ones. You can change it for each chore."
+        ring={settings.choreRing}
+        onRing={(choreRing) => changeReminderSettings(db, { choreRing })}
+      />
+      <Kind
+        title="Water"
+        detail={`Between ${formatTime(water.from)} and ${formatTime(water.to)}`}
+        on={water.remind}
+        onSwitch={(remind) => turn(remind, () => changeWaterSettings(db, { remind }))}
+        ring={water.ring}
+        onRing={(ring) => changeWaterSettings(db, { ring })}
+      />
+      <ToggleRow
+        label="Birthdays and anniversaries"
+        detail="A notification on the days you choose"
+        value={settings.dates}
+        onChange={(dates) => turn(dates, () => changeReminderSettings(db, { dates }))}
+      />
 
-        {settings.medicines && (
-          <>
-            <GroupTitle label="Medicine reminders" />
+      <GroupTitle label="When an alarm rings" />
+      <Tile>
+        <Lines
+          title="If you don’t answer"
+          lines={['It rings for 1 minute, then twice more, 5 minutes apart.']}
+        />
+      </Tile>
+      <ToggleRow
+        label="Vibrate"
+        detail="Along with the knocking"
+        value={settings.vibrate}
+        onChange={(vibrate) => changeReminderSettings(db, { vibrate })}
+      />
+      <ToggleRow
+        label="Quiet hours"
+        detail={
+          settings.quiet
+            ? `${formatTime(settings.quietFrom)} to ${formatTime(settings.quietTo)}. Medicines still ring.`
+            : 'Off'
+        }
+        value={settings.quiet}
+        onChange={(quiet) => changeReminderSettings(db, { quiet })}
+      />
+      {settings.quiet && (
+        <>
+          <ValueRow label="From" value={formatTime(settings.quietFrom)} onPress={() => openSheet('quietFrom')} />
+          <ValueRow label="Until" value={formatTime(settings.quietTo)} onPress={() => openSheet('quietTo')} />
+        </>
+      )}
+
+      {settings.medicines && (
+        <>
+          <GroupTitle label="Medicines" />
+          <ToggleRow
+            label="Show medicine names"
+            detail={
+              settings.showNames
+                ? 'Anyone who sees your phone can read them'
+                : 'Hidden, so others can’t read them'
+            }
+            value={settings.showNames}
+            onChange={(showNames) => changeReminderSettings(db, { showNames })}
+          />
+          {settings.medicineRing === 'notify' && (
             <Section label="Remind me again if I haven’t taken it">
               <Choices
                 label="Remind me again if I haven’t taken it"
                 options={AGAIN}
                 value={String(settings.again) as (typeof AGAIN)[number]['value']}
                 onChange={(value) =>
-                  changeReminderSettings(db, {
-                    again: Number(value) as ReminderSettings['again'],
-                  })
+                  changeReminderSettings(db, { again: Number(value) as ReminderSettings['again'] })
                 }
               />
             </Section>
-            <ToggleRow
-              label="Show medicine names"
-              detail={
-                settings.showNames
-                  ? 'Anyone who sees your phone can read them'
-                  : 'Hidden, so others can’t read them'
-              }
-              value={settings.showNames}
-              onChange={(showNames) => changeReminderSettings(db, { showNames })}
-            />
-            {status && (
-              <Tile>
-                <Lines
-                  title="Exact times"
-                  lines={[status.exact ? 'On' : 'Off, so reminders can come late']}
-                />
-                {!status.exact && (
-                  <Button
-                    label="Allow"
-                    accessibilityLabel="Allow exact times"
-                    size="small"
-                    onPress={async () => {
-                      await askForExactTimes();
-                      refresh();
-                      await syncReminders(db);
-                    }}
-                  />
-                )}
-              </Tile>
-            )}
-          </>
-        )}
+          )}
+        </>
+      )}
+      {status && !status.exact && (
+        <Tile>
+          <Lines title="Exact times are off" lines={['Reminders can come late.']} />
+          <Button
+            label="Allow"
+            accessibilityLabel="Allow exact times"
+            size="small"
+            main
+            onPress={async () => {
+              await askForExactTimes();
+              refresh();
+              await syncReminders(db);
+            }}
+          />
+        </Tile>
+      )}
+      <TimeSheet
+        key={opened}
+        open={sheet !== null}
+        name={sheet === 'quietTo' ? 'Quiet ends' : 'Quiet starts'}
+        value={settings[sheet ?? 'quietFrom']}
+        onClose={() => setSheet(null)}
+        onSave={(time) => {
+          if (sheet) changeReminderSettings(db, { [sheet]: time });
+          setSheet(null);
+        }}
+      />
     </TaskScreen>
+  );
+}
+
+type KindProps = {
+  title: string;
+  detail: string;
+  /** Left out for chores, which are always on. */
+  on?: boolean;
+  onSwitch?: (on: boolean) => void;
+  ring: Ring;
+  onRing: (ring: Ring) => void;
+};
+
+/** One kind of reminder, and how loud it is. */
+function Kind({ title, detail, on = true, onSwitch, ring, onRing }: KindProps) {
+  return (
+    <Tile className="gap-2.5 px-3.5 py-3">
+      <View className="flex-row items-center gap-3">
+        <Lines title={title} lines={[detail]} />
+        {onSwitch && <Toggle label={title} value={on} onChange={onSwitch} />}
+      </View>
+      {on && (
+        <Choices label={`${title} remind with`} options={ringOptions} value={ring} onChange={onRing} wide compact />
+      )}
+    </Tile>
   );
 }

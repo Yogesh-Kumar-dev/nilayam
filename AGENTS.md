@@ -16,6 +16,13 @@
 - Notifications are planned in `reminders/plan.ts` from the database alone, then `sync.ts` makes the phone match. Never schedule one from a screen. A new kind of reminder goes in the plan.
 - A notification's id says what it is about. Handling the same tap twice must change nothing.
 - App limits are the exception. `modules/usage` watches them on the phone, because they depend on what is being used while Nilayam is closed. `LimitSync` passes it the limits from the database. Its sums live in `UsageMath.kt`, which has its own tests.
+- Alarms are reminders with an `alarm` in the plan. `modules/alarm` rings them with Nilayam closed, repeats them and asks the check-back. Its choices live in `AlarmRules.kt`, which has its own tests.
+- Answers to an alarm wait on the phone until `applyAnswer` writes them down, at the time they were given. The same one can come twice, so it must change nothing the second time.
+- Everything an alarm needs must be in the plan already. JavaScript doesn't run until someone answers.
+- The alarm screen can show over a locked phone, and nothing else may. Leave it through `closeIfLocked`, and never put a name on it that `showNames` hides.
+- Chores are counted from their first day. Only the latest one waits, so missed ones never pile up.
+- The one who knocks is drawn in parts in `src/shared/ui/characters`. A new character fills the same `CharacterParts`.
+- `USE_EXACT_ALARM` and full-screen alarms need a declaration before a Play Store release. Google only allows them for alarm and calendar apps.
 - Screen time is read from the phone each time and never saved. Only the limits are.
 - Notification text can be read on a locked phone. Never put health details in it unless the person turned names on.
 - Never describe a dish as safe for an allergy. Tags are a guide.

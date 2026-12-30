@@ -14,6 +14,10 @@ const colors = {
   lit: '#F6BE4B',
   /** The outline of an unlit window on a coloured wall. */
   dim: 'rgba(31,26,43,0.4)',
+  /** Under someone standing on the floor. */
+  shadow: 'rgba(31,26,43,0.16)',
+  /** Quiet buttons on a coloured wall. */
+  glass: 'rgba(255,255,255,0.62)',
   /** Behind a sheet. */
   scrim: 'rgba(31,26,43,0.55)',
 };
@@ -36,8 +40,8 @@ const rooms = {
   reminders: {
     accent: '#F5A6A0',
     tint: '#FDE6E3',
-    walls: ['#F5A6A0', '#F9C5A0'],
-    shades: ['#E38C86', '#E8AC82'],
+    walls: ['#F5A6A0', '#F9C5A0', '#F4C0CE'],
+    shades: ['#E38C86', '#E8AC82', '#DD9CAF'],
   },
   digital: {
     accent: '#BCAEF0',

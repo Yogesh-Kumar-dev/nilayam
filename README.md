@@ -6,7 +6,7 @@ It has four modules so far:
 
 - **Meals**: swipe on the dishes you like, choose what goes with them, and get a plan for the week.
 - **Health**: keep track of health issues and medicines, tick off each dose, and keep foods you avoid out of your meals.
-- **Reminders**: birthdays, anniversaries and water.
+- **Reminders**: birthdays, anniversaries, water and chores, with someone at the door when it's time.
 - **Digital**: see your screen time, and set daily limits for any app.
 
 ## Status
@@ -26,10 +26,13 @@ Early development. So far:
 - Medicines with doses, times, days and a last day, and a list of what to take today
 - Medicine reminders you can answer from the notification, with a second one if a dose is still waiting. Names stay hidden unless you show them
 - Birthdays, anniversaries and other yearly dates, and a daily water goal
+- Chores, once or every few days, weeks or months. Start one, and it checks back after the time you said it takes
+- Alarms for chores, medicines and water: a neighbour knocks at the door, on the lock screen too, until you answer (Android only)
+- Quiet hours that silence chores and water, but never medicines
 - Screen time for the last seven days, by app, read from the phone and never saved
 - Daily limits for any app, with a notification when the time is up, even while Nilayam is closed (Android only)
 
-Next: chores, as a third room in Reminders.
+Next: a locked room for passwords in Digital, and more characters to choose from.
 
 ## Run it
 

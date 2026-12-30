@@ -1,5 +1,7 @@
 import type { SyncDb } from '@/shared/db/types';
-import { dayKey, minutesNow } from '@/shared/lib/dates';
+import * as alarms from '@/shared/alarms/device';
+import type { Alarm, Answer } from '@/shared/alarms/types';
+import { dayKey, minuteOf, minutesNow } from '@/shared/lib/dates';
 import {
   cancel,
   dismiss,
@@ -11,7 +13,8 @@ import {
 import { signatureOf, type Reminder, type Response } from '@/shared/notifications/types';
 import { getDoses, markDose } from '@/features/health/medicines';
 
-import { planReminders, waitingAt } from './plan';
+import { finishChore, giveMoreTime, snooze, startChore } from './chores';
+import { planReminders, waitingAlarms, waitingAt } from './plan';
 import { drinkGlass } from './water';
 
 const SNOOZE_MS = 10 * 60_000;
@@ -25,12 +28,70 @@ function parseDoseId(id: string) {
 const waitingFor = (db: SyncDb, day: string, minute: number) =>
   waitingAt(getDoses(db, day), minute);
 
+/**
+ * Writes down an answer given on an alarm, at the time it was given. The same one can
+ * come twice, so doing it again must change nothing.
+ */
+export function applyAnswer(db: SyncDb, { id, action, at }: Answer) {
+  const later = action === 'snooze' ? at + SNOOZE_MS : null;
+  const more = /^more(\d+)$/.exec(action);
+
+  const chore = /^(?:chore|check):(\d+):(\d{4}-\d{2}-\d{2})/.exec(id);
+  if (chore) {
+    const [choreId, day] = [Number(chore[1]), chore[2]];
+    if (later) snooze(db, id, later);
+    else if (more) giveMoreTime(db, choreId, day, at + Number(more[1]) * 60_000);
+    else if (action === 'start') startChore(db, choreId, day, at);
+    else if (action === 'done') finishChore(db, choreId, day, 'done', at);
+    else if (action === 'skip') finishChore(db, choreId, day, 'skipped', at);
+    return;
+  }
+
+  if (id.startsWith('water:')) {
+    if (later) snooze(db, id, later);
+    else if (action === 'drank') drinkGlass(db, dayKey(new Date(at)), at, id);
+    return;
+  }
+
+  const dose = parseDoseId(id);
+  if (!dose) return;
+  if (later) snooze(db, id, later);
+  else if (action === 'taken' || action === 'skip') {
+    waitingFor(db, dose.day, dose.minute).forEach((d) =>
+      markDose(db, dose.day, d, minuteOf(at), action === 'taken' ? 'taken' : 'skipped'),
+    );
+  }
+}
+
+/** Writes down new answers, then gives the phone a plan that includes them. */
+async function syncAlarms(db: SyncDb, allowed: boolean) {
+  for (let tries = 0; tries < 5; tries++) {
+    const { seen, answers } = await alarms.getAnswers();
+    answers.forEach((answer) => applyAnswer(db, answer));
+    await alarms.clearAnswers(seen);
+
+    const now = Date.now();
+    // Without permission there would be a sound and nothing on screen to stop it.
+    const plan = allowed
+      ? planReminders(db, now).flatMap(({ id, at, title, body, alarm }): Alarm[] =>
+          alarm ? [{ ...alarm, id, at, title, body }] : [],
+        )
+      : [];
+    if (await alarms.setAlarms(plan, allowed ? waitingAlarms(db, now) : [], seen)) return;
+  }
+}
+
 async function syncOnce(db: SyncDb) {
   await setUpNotifications();
   const status = await getStatus();
+  if (alarms.isSupported) await syncAlarms(db, status.allowed);
   if (!status.allowed) return;
 
-  const wanted = new Map(planReminders(db, Date.now()).map((r) => [r.id, r]));
+  const wanted = new Map(
+    planReminders(db, Date.now(), alarms.isSupported)
+      .filter((r) => !(r.alarm && alarms.isSupported))
+      .map((r) => [r.id, r]),
+  );
   for (const { id, signature } of await getScheduled()) {
     const reminder = wanted.get(id);
     if (reminder && signatureOf(reminder, status) === signature) {

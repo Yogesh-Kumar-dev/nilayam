@@ -81,10 +81,12 @@ export const daysBetween = (from: string, to: string) =>
 export const formatDayFrom = (key: string, today: string) =>
   key.slice(0, 4) === today.slice(0, 4) ? formatDay(key) : `${formatDay(key)} ${key.slice(0, 4)}`;
 
-export const minutesNow = () => {
-  const now = new Date();
-  return now.getHours() * 60 + now.getMinutes();
+/** Minutes after midnight of a moment in milliseconds. */
+export const minuteOf = (time: number) => {
+  const date = new Date(time);
+  return date.getHours() * 60 + date.getMinutes();
 };
+export const minutesNow = () => minuteOf(Date.now());
 
 /** The first of a month, moved by a number of months. */
 export function addMonths(key: string, months: number): string {
@@ -119,4 +121,20 @@ export function formatDays(mask: number): string {
   return WEEKDAYS.filter((_, weekday) => hasDay(mask, weekday))
     .map((name) => name.slice(0, 3))
     .join(', ');
+}
+
+/** "2 hr 14 min", "45 min" or "Under 1 min" */
+export function formatSpan(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return ms > 0 ? 'Under 1 min' : '0 min';
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours > 0 && `${hours} hr`, rest > 0 && `${rest} min`].filter(Boolean).join(' ');
+}
+
+/** The same day of the month, some months on. The 31st becomes the last day where there isn't one. */
+export function sameDayMonths(key: string, months: number): string {
+  const first = addMonths(key, months);
+  const last = dayOfMonth(addDays(addMonths(first, 1), -1));
+  return addDays(first, Math.min(dayOfMonth(key), last) - 1);
 }

@@ -1,4 +1,4 @@
-import { addDays, timeOn } from '@/shared/lib/dates';
+import { addDays, formatSpan, timeOn } from '@/shared/lib/dates';
 import type { PhoneApp, Spent } from '@/shared/usage/types';
 
 export const DAYS_SHOWN = 7;
@@ -52,15 +52,6 @@ export function toDays(
     }),
     byNowYesterday: sumOf(named(before, names)),
   };
-}
-
-/** "2 hr 14 min", "45 min" or "Under 1 min" */
-export function formatSpan(ms: number): string {
-  const minutes = Math.floor(ms / 60_000);
-  if (minutes < 1) return ms > 0 ? 'Under 1 min' : '0 min';
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return [hours > 0 && `${hours} hr`, rest > 0 && `${rest} min`].filter(Boolean).join(' ');
 }
 
 /** "54 min less than this time yesterday". Null when there is nothing to compare. */

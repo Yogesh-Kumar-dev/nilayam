@@ -4,12 +4,15 @@ import { doseLogs } from '@/features/health/schema';
 import { foodLabels } from '@/features/health/labels';
 import { dosesOn, getMedicines, isFinished, type Dose } from '@/features/health/medicines';
 import type { SyncDb } from '@/shared/db/types';
-import { addDays, dayKey, formatTime, timeOn } from '@/shared/lib/dates';
+import type { AlarmButton, AlarmKind, AlarmPlan, RingMode } from '@/shared/alarms/types';
+import { addDays, dayKey, formatSpan, formatTime, minuteOf, timeOn } from '@/shared/lib/dates';
 import type { Reminder } from '@/shared/notifications/types';
 
-import { NOTICES } from './constants';
+import { getChores, getSnoozes, nextAfter, type Chore } from './chores';
+import { NOTICES, type Ring } from './constants';
 import { describeYears, getSpecialDates, nextOn } from './dates';
-import { getReminderSettings, getWaterSettings } from './settings';
+import { getReminderSettings, getWaterSettings, type ReminderSettings } from './settings';
+import { waterGlasses } from './schema';
 import { countGlasses, waterTimes } from './water';
 
 // Android keeps at most 500 alarms for an app, so each kind has a share. The plan
@@ -18,8 +21,54 @@ const DOSE_DAYS = 60;
 const MAX_DOSE_REMINDERS = 300;
 const WATER_DAYS = 7;
 const MAX_DATE_REMINDERS = 100;
+const CHORE_DAYS = 60;
+const MAX_CHORE_REMINDERS = 100;
+/** A chore nobody finished comes back at its time on this many more days. */
+const CHORE_RETRIES = 3;
+/** An alarm can still be ringing, or due to ring again, for this long. */
+const STILL_RINGING_MS = 20 * 60_000;
 
 const minuteMs = 60_000;
+
+const buttons: Record<AlarmKind, AlarmButton[]> = {
+  chore: [
+    { action: 'start', label: 'Start now' },
+    { action: 'snooze', label: 'In 10 min' },
+    { action: 'skip', label: 'Skip' },
+  ],
+  check: [
+    { action: 'done', label: 'Yes, it’s done' },
+    { action: 'more10', label: '10 more min' },
+  ],
+  medicine: [
+    { action: 'taken', label: 'Taken' },
+    { action: 'snooze', label: 'In 10 min' },
+    { action: 'skip', label: 'Skip' },
+  ],
+  water: [
+    { action: 'drank', label: 'I drank it' },
+    { action: 'snooze', label: 'In 10 min' },
+  ],
+};
+
+const alarmFor = (kind: AlarmKind, ring: RingMode, { vibrate }: ReminderSettings): AlarmPlan => ({
+  kind,
+  ring,
+  vibrate,
+  face: 'neighbour',
+  buttons: buttons[kind],
+});
+
+/** Quiet hours can run past midnight. */
+export function ringAt(at: number, ring: Ring, s: ReminderSettings): RingMode {
+  if (!s.quiet || s.quietFrom === s.quietTo) return ring;
+  const minute = minuteOf(at);
+  const inside =
+    s.quietFrom < s.quietTo
+      ? minute >= s.quietFrom && minute < s.quietTo
+      : minute >= s.quietFrom || minute < s.quietTo;
+  return inside ? 'quiet' : ring;
+}
 
 const doseText = (d: Dose) =>
   `${d.name}, ${d.dose}${d.food === 'any' ? '' : ` ${foodLabels[d.food].toLowerCase()}`}`;
@@ -28,9 +77,12 @@ const doseText = (d: Dose) =>
 export const waitingAt = (doses: readonly Dose[], minuteOfDay: number) =>
   doses.filter((d) => d.outcome === null && d.minuteOfDay === minuteOfDay);
 
-function planDoses(db: SyncDb, now: number): Reminder[] {
-  const { medicines: on, again, showNames } = getReminderSettings(db);
+function planDoses(db: SyncDb, now: number, canRing: boolean): Reminder[] {
+  const settings = getReminderSettings(db);
+  const { medicines: on, medicineRing, again, showNames } = settings;
   if (!on) return [];
+  const rings = canRing && medicineRing !== 'notify';
+  const snoozed = getSnoozes(db);
 
   const today = dayKey(new Date(now));
   const all = getMedicines(db).filter((m) => m.remind && !isFinished(m, today));
@@ -46,19 +98,22 @@ function planDoses(db: SyncDb, now: number): Reminder[] {
       if (waiting.length === 0) continue;
       const one = waiting.length === 1;
       const names = waiting.map(doseText).join('\n');
-      const at = timeOn(day, minute);
+      const id = `dose:${day}:${minute}`;
+      const at = (rings && snoozed.get(id)) || timeOn(day, minute);
 
-      if (at > now) {
+      if (at > now - (rings ? STILL_RINGING_MS : 0)) {
         reminders.push({
-          id: `dose:${day}:${minute}`,
+          id,
           at,
           title: one ? 'Time for your medicine' : 'Time for your medicines',
           body: showNames ? names : `${waiting.length} to take now`,
           category: 'dose',
           urgent: true,
+          ...(rings && { alarm: alarmFor('medicine', medicineRing, settings) }),
         });
       }
-      if (again > 0 && at + again * minuteMs > now) {
+      // An alarm comes back by itself.
+      if (!rings && again > 0 && at + again * minuteMs > now) {
         reminders.push({
           id: `late:${day}:${minute}`,
           at: at + again * minuteMs,
@@ -117,30 +172,124 @@ function planDates(db: SyncDb, now: number): Reminder[] {
     .slice(0, MAX_DATE_REMINDERS);
 }
 
-function planWater(db: SyncDb, now: number): Reminder[] {
+function planWater(db: SyncDb, now: number, canRing: boolean): Reminder[] {
   const settings = getWaterSettings(db);
   if (!settings.remind) return [];
+  const all = getReminderSettings(db);
+  const rings = canRing && settings.ring !== 'notify';
+  const snoozed = getSnoozes(db);
+  const drunk = db.select().from(waterGlasses).all();
   const today = dayKey(new Date(now));
   const reachedGoal = countGlasses(db, today) >= settings.goal;
 
   return Array.from({ length: WATER_DAYS }, (_, i) => addDays(today, i))
     .slice(reachedGoal ? 1 : 0)
     .flatMap((day) =>
-      waterTimes(settings).map((minute) => ({
-        id: `water:${day}:${minute}`,
-        at: timeOn(day, minute),
-        title: 'Time for some water',
-        body: `Your goal is ${settings.goal} glasses a day`,
-        category: 'water' as const,
-        urgent: false,
-      })),
+      waterTimes(settings).map((minute): Reminder => {
+        const id = `water:${day}:${minute}`;
+        const at = (rings && snoozed.get(id)) || timeOn(day, minute);
+        return {
+          id,
+          at,
+          title: rings ? 'Time for a glass of water' : 'Time for some water',
+          body: `Your goal is ${settings.goal} glasses a day`,
+          category: 'water',
+          urgent: false,
+          ...(rings && { alarm: alarmFor('water', ringAt(at, settings.ring, all), all) }),
+        };
+      }),
     )
-    .filter((r) => r.at > now);
+    .filter((r) => r.at > now - (rings ? STILL_RINGING_MS : 0))
+    .filter((r) => !drunk.some((glass) => glass.id === r.id));
+}
+
+function planChores(db: SyncDb, now: number): Reminder[] {
+  const settings = getReminderSettings(db);
+  const snoozed = getSnoozes(db);
+  const today = dayKey(new Date(now));
+
+  const check = (chore: Chore, day: string) => ({
+    ...alarmFor('check', chore.ring, settings),
+    id: `check:${chore.id}:${day}`,
+    title: 'Is it done?',
+  });
+  const start = (chore: Chore, id: string, day: string, usual: number): Reminder => {
+    // Put off by hand, so it rings even in quiet hours.
+    const put = snoozed.get(id);
+    const at = put ?? usual;
+    return {
+      id,
+      at,
+      title: chore.name,
+      body: `Takes about ${formatSpan(chore.minutes * minuteMs)}`,
+      category: 'plain',
+      urgent: chore.ring === 'alarm',
+      alarm: {
+        ...alarmFor('chore', put ? chore.ring : ringAt(at, chore.ring, settings), settings),
+        check: { ...check(chore, day), minutes: chore.minutes, name: chore.name },
+      },
+    };
+  };
+
+  return getChores(db, now)
+    .flatMap((chore): Reminder[] => {
+      const { id, state, day, log, minuteOfDay } = chore;
+      if (state === 'finished') return [];
+      if (state === 'doing' && log?.startedAt && log.checkAt) {
+        const { title, id: checkId, ...alarm } = check(chore, day);
+        return [
+          {
+            id: checkId,
+            at: log.checkAt,
+            title,
+            body: `${chore.name}, started at ${formatTime(minuteOf(log.startedAt)).replace(/ .m$/, '')}`,
+            category: 'plain',
+            urgent: true,
+            alarm,
+          },
+        ];
+      }
+
+      const reminders: Reminder[] = [];
+      let next: string | null = day;
+      if (state !== 'later') {
+        // This one is waiting. It comes back each day until it is done or due again.
+        const until = nextAfter(chore, today);
+        for (let i = 0; i <= CHORE_RETRIES; i++) {
+          const on = addDays(today, i);
+          if (until && on >= until) break;
+          if (on < day) continue;
+          const key = on === day ? `chore:${id}:${day}` : `chore:${id}:${day}@${on}`;
+          reminders.push(start(chore, key, day, timeOn(on, minuteOfDay)));
+        }
+        next = until;
+      }
+      const last = addDays(today, CHORE_DAYS);
+      for (; next && next <= last; next = nextAfter(chore, next)) {
+        reminders.push(start(chore, `chore:${id}:${next}`, next, timeOn(next, minuteOfDay)));
+      }
+      return reminders;
+    })
+    .filter((r) => r.at > now - STILL_RINGING_MS)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, MAX_CHORE_REMINDERS);
+}
+
+function planAll(db: SyncDb, now: number, canRing: boolean): Reminder[] {
+  return [
+    ...planDoses(db, now, canRing),
+    ...planDates(db, now),
+    ...planWater(db, now, canRing),
+    ...planChores(db, now),
+  ];
 }
 
 /** Every reminder the phone should have waiting, as of now. */
-export const planReminders = (db: SyncDb, now: number): Reminder[] => [
-  ...planDoses(db, now),
-  ...planDates(db, now),
-  ...planWater(db, now),
-];
+export const planReminders = (db: SyncDb, now: number, canRing = true): Reminder[] =>
+  planAll(db, now, canRing).filter((r) => r.at > now);
+
+/** Alarms that have just rung and that nobody has answered. */
+export const waitingAlarms = (db: SyncDb, now: number): string[] =>
+  planAll(db, now, true)
+    .filter((r) => r.alarm && r.at <= now)
+    .map((r) => r.id);

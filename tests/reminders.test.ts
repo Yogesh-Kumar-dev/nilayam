@@ -18,6 +18,8 @@ const phone = vi.hoisted(() => ({
   allowed: true,
   exact: true,
 }));
+// These cover the notification mode. Alarms have their own tests.
+vi.mock('@/shared/alarms/device', () => ({ isSupported: false }));
 vi.mock('@/shared/notifications/device', () => ({
   setUpNotifications: async () => {},
   getStatus: async () => ({ allowed: phone.allowed, canAsk: true, exact: phone.exact }),
@@ -69,7 +71,7 @@ beforeEach(() => {
   phone.dismissed = [];
   Object.assign(phone, { writes: 0, allowed: true, exact: true });
   db = createTestDb();
-  changeReminderSettings(db, { asked: true, medicines: true });
+  changeReminderSettings(db, { asked: true, medicines: true, medicineRing: 'notify' });
 });
 
 describe('medicine reminders', () => {
@@ -157,7 +159,7 @@ describe('dates', () => {
 describe('water', () => {
   it('reminds between the hours until the goal is reached', () => {
     changeWaterSettings(db, { remind: true, goal: 2 });
-    expect(waterTimes({ remind: true, goal: 2, from: 540, to: 1260, everyMinutes: 180 })).toEqual([540, 720, 900, 1080, 1260]);
+    expect(waterTimes({ remind: true, ring: 'once', goal: 2, from: 540, to: 1260, everyMinutes: 180 })).toEqual([540, 720, 900, 1080, 1260]);
     expect(ids('water:2026-12-30')).toHaveLength(7);
     drinkGlass(db, WED, 1);
     drinkGlass(db, WED, 2);
@@ -227,6 +229,13 @@ describe('the phone', () => {
 
   it('is asked about once, with safe defaults', () => {
     const fresh = getReminderSettings(createTestDb());
-    expect(fresh).toEqual({ asked: false, medicines: false, dates: true, again: 15, showNames: false });
+    expect(fresh).toMatchObject({
+      asked: false,
+      medicines: false,
+      medicineRing: 'alarm',
+      dates: true,
+      again: 15,
+      showNames: false,
+    });
   });
 });

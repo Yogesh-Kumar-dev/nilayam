@@ -8,8 +8,8 @@ import {
   timeLeft,
   toWatch,
 } from '@/features/digital/limits';
-import { compare, edgesFor, formatSpan, toDays } from '@/features/digital/screen-time';
-import { timeOn } from '@/shared/lib/dates';
+import { compare, edgesFor, toDays } from '@/features/digital/screen-time';
+import { formatSpan, timeOn } from '@/shared/lib/dates';
 import type { Spent } from '@/shared/usage/types';
 
 import { createTestDb } from './db';

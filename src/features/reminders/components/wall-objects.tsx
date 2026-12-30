@@ -44,3 +44,14 @@ export function WaterObject({ today }: { today: string }) {
     </G>
   );
 }
+
+/** A bucket and a broom. */
+export const ChoresObject = () => (
+  <G stroke={colors.foreground} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M172 92 193 130" strokeWidth={6} />
+    <Path d="M186 126 203 119 221 158 183 164Z" fill={colors.lit} />
+    <Path d="M193 143 197 161M202 139 209 159" />
+    <Path d="M133 128h40l-5 36h-30Z" fill={colors.background} />
+    <Path d="M137 128c0-22 32-22 32 0" fill="none" />
+  </G>
+);

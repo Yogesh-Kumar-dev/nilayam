@@ -12,6 +12,8 @@ type TileProps = {
   className?: string;
   /** Without the colour behind it. */
   plain?: boolean;
+  /** Instead of the room's pale one, for the one that matters now. */
+  color?: string;
 } & Pick<PressableProps, 'accessibilityLabel' | 'accessibilityHint'>;
 
 /** One thing in a list, on the room's pale colour. */
@@ -20,10 +22,11 @@ export function Tile({
   onPress,
   className = 'flex-row items-center gap-3 px-3.5 py-3',
   plain = false,
+  color,
   ...a11y
 }: TileProps) {
   const { tint } = useRoom();
-  const style = plain ? undefined : { backgroundColor: tint };
+  const style = plain ? undefined : { backgroundColor: color ?? tint };
   return (
     <TileContext value={!plain}>
       {onPress ? (

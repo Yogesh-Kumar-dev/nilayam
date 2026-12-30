@@ -1,3 +1,5 @@
+import type { AlarmPlan } from '@/shared/alarms/types';
+
 export type Category = 'dose' | 'late' | 'water' | 'plain';
 export type Action = 'taken' | 'snooze' | 'skip' | 'drank' | 'open';
 
@@ -11,6 +13,8 @@ export type Reminder = {
   category: Category;
   /** Delivered like an alarm clock, which phones don't delay to save battery. */
   urgent: boolean;
+  /** Rings through our own alarms instead, on phones that have them. */
+  alarm?: AlarmPlan;
 };
 
 export type Scheduled = { id: string; signature: string };
