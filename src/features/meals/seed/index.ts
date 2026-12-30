@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
-import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 
 import { appMeta } from '@/shared/db/schema';
+import type { SyncDb } from '@/shared/db/types';
 
 import {
   dishAllergens,
@@ -20,9 +20,6 @@ export const CATALOGUE_VERSION = 1;
 
 const VERSION_KEY = 'meals.catalogue_version';
 const BASES = ['rice', 'roti'] as const;
-
-// Works with both expo-sqlite in the app and better-sqlite3 in tests.
-export type SyncDb = BaseSQLiteDatabase<'sync', unknown, Record<string, unknown>>;
 
 const defaultSlots = [
   { id: 'breakfast', mealType: 'breakfast', name: 'Breakfast', minuteOfDay: 8 * 60 },

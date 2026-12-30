@@ -1,13 +1,7 @@
 import { Pressable, ScrollView, Text } from 'react-native';
 
 import { MEAL_TYPES, type MealType } from '../constants';
-
-export const mealLabels: Record<MealType, string> = {
-  breakfast: 'Breakfast',
-  lunch: 'Lunch',
-  snack: 'Snacks',
-  dinner: 'Dinner',
-};
+import { mealLabels } from '../labels';
 
 type Props = { value: MealType; onChange: (value: MealType) => void };
 

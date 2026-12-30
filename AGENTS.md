@@ -3,6 +3,8 @@
 - Each module lives in `src/features/<name>` with its own tables, queries, seed and screens. `src/app` holds routes only.
 - Colours come from `src/shared/theme/colors.js`. Never hard-code one in a screen. Food drawings are the exception.
 - The look: near-black background, 1px dividers instead of cards, 15px text, nothing above 20px, pill buttons, and food as the only colour.
+- Put `className` on plain views, not on `Animated.View`, which ignores it. Animate a wrapper.
+- Gesture Handler 3: use the hooks (`usePanGesture`), not the `Gesture` builder.
 - SQLite is the source of truth. Zustand is for interface state only.
 - After changing a `schema.ts`, run `npm run db:generate`. Never edit a migration that has been pushed.
 - After changing seed data, raise `CATALOGUE_VERSION`.

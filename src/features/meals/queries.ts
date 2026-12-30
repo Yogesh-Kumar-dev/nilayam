@@ -1,8 +1,9 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 
+import type { SyncDb } from '@/shared/db/types';
+
 import type { Diet, MealType } from './constants';
 import { dishes, dishMealTypes, dishPairings, pairings } from './schema';
-import type { SyncDb } from './seed';
 
 export type CardOption = { id: string; name: string; isDefault: boolean };
 

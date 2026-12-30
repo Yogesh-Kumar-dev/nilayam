@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDb } from '@/shared/db/provider';
+import { ScreenHeader } from '@/shared/ui/screen-header';
 
 import { MealRow } from '../components/meal-row';
 import { MealTabs } from '../components/meal-tabs';
@@ -18,14 +19,7 @@ export function DishesScreen() {
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <View className="px-4 pb-3 pt-4">
-        <Text accessibilityRole="header" className="text-heading font-semibold text-foreground">
-          Dishes
-        </Text>
-        <Text className="text-body text-muted">
-          {cards.length} to choose from
-        </Text>
-      </View>
+      <ScreenHeader title="All dishes" />
       <MealTabs value={meal} onChange={setMeal} />
       <FlatList
         key={meal}

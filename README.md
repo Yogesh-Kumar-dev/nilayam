@@ -11,9 +11,11 @@ Early development. So far:
 - 51 dishes, 30 curries and 15 sides, leaning towards Andhra and South Indian food
 - One drawing per dish and per pairing, combined on the plate
 - An encrypted on-device database with migrations
-- A screen to browse the dishes by meal
+- Swipe decks for breakfast, lunch, snacks and dinner, with undo
+- Your picks for each meal, and a list of dishes you never want
+- A veg, egg or everything setting
 
-Next: the swipe decks, then the weekly plan.
+Next: meal times and the weekly plan.
 
 ## Run it
 
@@ -46,10 +48,12 @@ src/
     screens/
     seed/              dishes, sides and curries
     schema.ts          tables
-    queries.ts
+    queries.ts         the dish catalogue
+    preferences.ts     likes, nevers and decks
   shared/
     db/                opens, encrypts, migrates and seeds the database
     theme/colors.js    the only place colours are defined
+    ui/                shared pieces, including copied Reacticx components
 ```
 
 **Stack:** Expo 58, Expo Router, NativeWind 4, SQLite with SQLCipher, Drizzle and Zustand.

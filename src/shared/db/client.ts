@@ -1,7 +1,7 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { getRandomBytes } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
-import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
+import { openDatabaseAsync, openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import { migrate } from 'drizzle-orm/expo-sqlite/migrator';
 import { Platform } from 'react-native';
@@ -48,6 +48,10 @@ function open(): SQLiteDatabase {
 }
 
 async function prepare(): Promise<Db> {
+  if (Platform.OS === 'web') {
+    // The browser loads SQLite in a worker. Calls that don't wait fail until it's up.
+    await (await openDatabaseAsync(':memory:')).closeAsync();
+  }
   const client = open();
   client.execSync('PRAGMA journal_mode = WAL');
   client.execSync('PRAGMA foreign_keys = ON');

@@ -1,5 +1,7 @@
 export const MEAL_TYPES = ['breakfast', 'lunch', 'snack', 'dinner'] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
+export const isMealType = (value: string): value is MealType =>
+  (MEAL_TYPES as readonly string[]).includes(value);
 
 export const DIETS = ['veg', 'egg', 'nonveg'] as const;
 export type Diet = (typeof DIETS)[number];

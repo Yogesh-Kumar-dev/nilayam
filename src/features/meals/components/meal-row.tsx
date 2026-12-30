@@ -1,39 +1,38 @@
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
 import type { MealCard } from '../queries';
 import { Plate } from './plate';
 
-const listNames = (names: string[]) => names.join(', ').toLowerCase();
-
-function describeOptions({ kind, options }: MealCard): string | null {
-  if (options.length === 0) return null;
-  if (kind === 'curry') {
-    const bases = options.filter((o) => o.isDefault).map((o) => o.name);
-    return `With ${bases.join(' and ').toLowerCase()}`;
-  }
-  return `Goes with ${listNames(options.map((o) => o.name))}`;
+/** The card's plate with its selected sides or bases on it. */
+export function CardPlate({ card, size }: { card: MealCard; size: number }) {
+  const selected = card.options.filter((o) => o.isDefault).map((o) => o.id);
+  return card.kind === 'curry' ? (
+    <Plate dishIds={selected} pairingIds={[card.id]} size={size} />
+  ) : (
+    <Plate dishIds={[card.id]} pairingIds={selected} size={size} />
+  );
 }
 
-export const MealRow = memo(function MealRow({ card }: { card: MealCard }) {
-  const selected = card.options.filter((o) => o.isDefault).map((o) => o.id);
-  const options = describeOptions(card);
+/** "With rice and roti", "With sambar, coconut chutney" or "On its own". */
+export function describeSelection(card: MealCard): string {
+  const names = card.options.filter((o) => o.isDefault).map((o) => o.name.toLowerCase());
+  if (names.length === 0) return 'On its own';
+  return `With ${names.join(card.kind === 'curry' ? ' and ' : ', ')}`;
+}
 
+type Props = { card: MealCard; detail?: string; action?: ReactNode };
+
+export const MealRow = memo(function MealRow({ card, detail, action }: Props) {
   return (
-    <View className="flex-row gap-3 border-t border-line px-4 py-4">
-      {card.kind === 'curry' ? (
-        <Plate dishIds={selected} pairingIds={[card.id]} size={52} />
-      ) : (
-        <Plate dishIds={[card.id]} pairingIds={selected} size={52} />
-      )}
+    <View className="flex-row items-center gap-3 border-t border-line px-4 py-4">
+      <CardPlate card={card} size={52} />
       <View className="flex-1">
-        <View className="flex-row justify-between gap-2">
-          <Text className="shrink text-body font-semibold text-foreground">{card.name}</Text>
-          <Text className="text-body text-muted">{card.prepMinutes} min</Text>
-        </View>
-        <Text className="text-body text-foreground">{card.about}</Text>
-        {options && <Text className="mt-1 text-meta text-muted">{options}</Text>}
+        <Text className="text-body font-semibold text-foreground">{card.name}</Text>
+        <Text className="text-body text-foreground">{detail ?? card.about}</Text>
+        {!detail && <Text className="text-meta text-muted">{describeSelection(card)}</Text>}
       </View>
+      {action ?? <Text className="self-start text-body text-muted">{card.prepMinutes} min</Text>}
     </View>
   );
 });
