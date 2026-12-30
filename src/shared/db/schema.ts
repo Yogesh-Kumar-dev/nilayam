@@ -1,0 +1,10 @@
+import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+/** Small app-wide values, such as which seed version has been loaded. */
+export const appMeta = sqliteTable('app_meta', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+});
+
+// Each feature owns its tables. Re-export them here so migrations see them.
+export * from '@/features/meals/schema';

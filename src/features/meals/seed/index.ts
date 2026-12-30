@@ -1,0 +1,142 @@
+import { eq, sql } from 'drizzle-orm';
+import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
+
+import { appMeta } from '@/shared/db/schema';
+
+import {
+  dishAllergens,
+  dishes as dishesTable,
+  dishMealTypes,
+  dishPairings,
+  mealSlots,
+  pairingAllergens,
+  pairings as pairingsTable,
+} from '../schema';
+import { dishes } from './dishes';
+import { curries, sides } from './pairings';
+
+/** Raise this whenever the dish or pairing data changes. */
+export const CATALOGUE_VERSION = 1;
+
+const VERSION_KEY = 'meals.catalogue_version';
+const BASES = ['rice', 'roti'] as const;
+
+// Works with both expo-sqlite in the app and better-sqlite3 in tests.
+export type SyncDb = BaseSQLiteDatabase<'sync', unknown, Record<string, unknown>>;
+
+const defaultSlots = [
+  { id: 'breakfast', mealType: 'breakfast', name: 'Breakfast', minuteOfDay: 8 * 60 },
+  { id: 'mid-morning', mealType: 'snack', name: 'Mid-morning', minuteOfDay: 11 * 60, daysMask: 31 },
+  { id: 'lunch', mealType: 'lunch', name: 'Lunch', minuteOfDay: 13 * 60 },
+  { id: 'evening', mealType: 'snack', name: 'Evening', minuteOfDay: 17 * 60 },
+  { id: 'dinner', mealType: 'dinner', name: 'Dinner', minuteOfDay: 20 * 60 },
+] satisfies (typeof mealSlots.$inferInsert)[];
+
+/**
+ * Loads the dish catalogue. Safe to call on every launch: it does nothing once
+ * the current version is in. An update changes catalogue rows only, never
+ * preferences, plans or meal times. A dish dropped from the data keeps its row,
+ * so old plans still show it, but loses its meal types and leaves the decks.
+ */
+export function seedMeals(db: SyncDb): boolean {
+  const current = db.select().from(appMeta).where(eq(appMeta.key, VERSION_KEY)).get();
+  if (Number(current?.value ?? 0) >= CATALOGUE_VERSION) return false;
+
+  const pairings = [...sides, ...curries];
+
+  db.transaction((tx) => {
+    tx.insert(dishesTable)
+      .values(
+        dishes.map(({ id, name, about, prepMinutes, diet, isBase }) => ({
+          id,
+          name,
+          about,
+          prepMinutes,
+          diet,
+          isBase,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: dishesTable.id,
+        set: {
+          name: sql`excluded.name`,
+          about: sql`excluded.about`,
+          prepMinutes: sql`excluded.prep_minutes`,
+          diet: sql`excluded.diet`,
+          isBase: sql`excluded.is_base`,
+        },
+      })
+      .run();
+
+    tx.insert(pairingsTable)
+      .values(
+        pairings.map(({ id, name, about, prepMinutes, diet }) => ({
+          id,
+          name,
+          about,
+          prepMinutes,
+          diet,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: pairingsTable.id,
+        set: {
+          name: sql`excluded.name`,
+          about: sql`excluded.about`,
+          prepMinutes: sql`excluded.prep_minutes`,
+          diet: sql`excluded.diet`,
+        },
+      })
+      .run();
+
+    // Nothing the user owns points at these rows, so they can be replaced.
+    tx.delete(dishMealTypes).run();
+    tx.delete(dishAllergens).run();
+    tx.delete(pairingAllergens).run();
+    tx.delete(dishPairings).run();
+
+    tx.insert(dishMealTypes)
+      .values(dishes.flatMap((d) => d.meals.map((mealType) => ({ dishId: d.id, mealType }))))
+      .run();
+    tx.insert(dishAllergens)
+      .values(dishes.flatMap((d) => d.allergens.map((allergen) => ({ dishId: d.id, allergen }))))
+      .run();
+    tx.insert(pairingAllergens)
+      .values(
+        pairings.flatMap((p) => p.allergens.map((allergen) => ({ pairingId: p.id, allergen }))),
+      )
+      .run();
+    tx.insert(dishPairings)
+      .values([
+        ...dishes.flatMap((d) =>
+          d.extras.map((pairingId, sortOrder) => ({
+            dishId: d.id,
+            pairingId,
+            role: 'extra' as const,
+            isDefault: d.defaults.includes(pairingId),
+            sortOrder,
+          })),
+        ),
+        ...curries.flatMap((c, sortOrder) =>
+          BASES.map((dishId) => ({
+            dishId,
+            pairingId: c.id,
+            role: 'main' as const,
+            isDefault: c.startsWith === 'both' || c.startsWith === dishId,
+            sortOrder,
+          })),
+        ),
+      ])
+      .run();
+
+    // Meal times belong to the user after the first launch.
+    if (!current) tx.insert(mealSlots).values(defaultSlots).onConflictDoNothing().run();
+
+    tx.insert(appMeta)
+      .values({ key: VERSION_KEY, value: String(CATALOGUE_VERSION) })
+      .onConflictDoUpdate({ target: appMeta.key, set: { value: String(CATALOGUE_VERSION) } })
+      .run();
+  });
+
+  return true;
+}

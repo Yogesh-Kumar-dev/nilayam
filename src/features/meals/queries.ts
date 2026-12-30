@@ -1,0 +1,80 @@
+import { and, asc, eq, inArray } from 'drizzle-orm';
+
+import type { Diet, MealType } from './constants';
+import { dishes, dishMealTypes, dishPairings, pairings } from './schema';
+import type { SyncDb } from './seed';
+
+export type CardOption = { id: string; name: string; isDefault: boolean };
+
+/**
+ * One card in a deck. For a `dish`, the options are its sides. For a `curry`,
+ * they are the bases to eat it with.
+ */
+export type MealCard = {
+  kind: 'dish' | 'curry';
+  id: string;
+  name: string;
+  about: string;
+  prepMinutes: number;
+  diet: Diet;
+  options: CardOption[];
+};
+
+export function getMealCards(db: SyncDb, mealType: MealType): MealCard[] {
+  const dishRows = db
+    .select({ dish: dishes })
+    .from(dishes)
+    .innerJoin(dishMealTypes, eq(dishMealTypes.dishId, dishes.id))
+    .where(eq(dishMealTypes.mealType, mealType))
+    .orderBy(asc(dishes.name))
+    .all()
+    .map((r) => r.dish);
+
+  const baseIds = dishRows.filter((d) => d.isBase).map((d) => d.id);
+  const dishIds = dishRows.filter((d) => !d.isBase).map((d) => d.id);
+
+  const sideRows = dishIds.length
+    ? db
+        .select({ dishId: dishPairings.dishId, pairing: pairings, isDefault: dishPairings.isDefault })
+        .from(dishPairings)
+        .innerJoin(pairings, eq(pairings.id, dishPairings.pairingId))
+        .where(and(eq(dishPairings.role, 'extra'), inArray(dishPairings.dishId, dishIds)))
+        .orderBy(asc(dishPairings.sortOrder))
+        .all()
+    : [];
+
+  const curryRows = baseIds.length
+    ? db
+        .select({ base: dishes, pairing: pairings, isDefault: dishPairings.isDefault })
+        .from(dishPairings)
+        .innerJoin(pairings, eq(pairings.id, dishPairings.pairingId))
+        .innerJoin(dishes, eq(dishes.id, dishPairings.dishId))
+        .where(and(eq(dishPairings.role, 'main'), inArray(dishPairings.dishId, baseIds)))
+        .orderBy(asc(pairings.name), asc(dishes.name))
+        .all()
+    : [];
+
+  const cards = new Map<string, MealCard>();
+
+  for (const { id, name, about, prepMinutes, diet, isBase } of dishRows) {
+    if (isBase) continue;
+    cards.set(`dish:${id}`, { kind: 'dish', id, name, about, prepMinutes, diet, options: [] });
+  }
+  for (const { dishId, pairing, isDefault } of sideRows) {
+    cards
+      .get(`dish:${dishId}`)
+      ?.options.push({ id: pairing.id, name: pairing.name, isDefault });
+  }
+  for (const { base, pairing, isDefault } of curryRows) {
+    const key = `curry:${pairing.id}`;
+    let card = cards.get(key);
+    if (!card) {
+      const { id, name, about, prepMinutes, diet } = pairing;
+      card = { kind: 'curry', id, name, about, prepMinutes, diet, options: [] };
+      cards.set(key, card);
+    }
+    card.options.push({ id: base.id, name: base.name, isDefault });
+  }
+
+  return [...cards.values()].sort((a, b) => a.name.localeCompare(b.name));
+}

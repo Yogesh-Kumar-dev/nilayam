@@ -1,0 +1,69 @@
+# Nilayam
+
+An offline-first home companion app. *Nilayam* (నిలయం) means home: one home, many rooms, where each room is a module.
+
+The first module is **meals**: swipe on the dishes you like, choose what goes with them, and get a plan for the week. Health and home care come later.
+
+## Status
+
+Early development. So far:
+
+- 51 dishes, 30 curries and 15 sides, leaning towards Andhra and South Indian food
+- One drawing per dish and per pairing, combined on the plate
+- An encrypted on-device database with migrations
+- A screen to browse the dishes by meal
+
+Next: the swipe decks, then the weekly plan.
+
+## Run it
+
+You need Node 22 or later.
+
+```sh
+npm install
+npx expo start --go        # quickest look, in Expo Go, without encryption
+npm run android            # development build, needs Android Studio
+```
+
+Expo Go does not include SQLCipher, so development runs there use a separate, unencrypted database. Every other build refuses to start if it can't encrypt.
+
+## Check it
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+```
+
+## How it's organised
+
+```
+src/
+  app/                 routes only
+  features/meals/
+    art/               the drawings, as data
+    components/
+    screens/
+    seed/              dishes, sides and curries
+    schema.ts          tables
+    queries.ts
+  shared/
+    db/                opens, encrypts, migrates and seeds the database
+    theme/colors.js    the only place colours are defined
+```
+
+**Stack:** Expo 58, Expo Router, NativeWind 4, SQLite with SQLCipher, Drizzle and Zustand.
+
+### Changing the dishes
+
+1. Edit `src/features/meals/seed/`.
+2. Add a drawing with the same id in `src/features/meals/art/`. The tests fail if one is missing.
+3. Raise `CATALOGUE_VERSION` in `seed/index.ts`. The next launch updates the dishes and leaves likes and plans alone.
+
+### Changing the tables
+
+Edit a feature's `schema.ts`, then run `npm run db:generate` and commit the new migration.
+
+### Allergens
+
+Dishes and pairings carry allergen tags for the usual recipe. They are a guide, not a guarantee: home recipes vary.
