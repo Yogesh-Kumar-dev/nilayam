@@ -1,4 +1,4 @@
-import { G, Path, Rect } from 'react-native-svg';
+import { Circle, G, Path, Rect } from 'react-native-svg';
 
 import { colors, rooms } from '@/shared/theme/colors';
 
@@ -34,5 +34,15 @@ export const LimitsObject = () => (
       d="M183 157c0-9 8-13 12-17 4 4 12 8 12 17ZM187 113h16c-2 4-6 6-8 9-2-3-6-5-8-9Z"
       fill={colors.lit}
     />
+  </G>
+);
+
+/** A safe with a wheel. */
+export const PasswordsObject = () => (
+  <G stroke={colors.foreground} strokeWidth={3} strokeLinecap="round">
+    <Path d="M171 156v7M219 156v7" strokeWidth={5} />
+    <Rect x={160} y={94} width={70} height={62} rx={9} fill={colors.background} />
+    <Path d="M191 106v38M174.5 115.5l33 19M174.5 134.5l33-19M219 114v22" strokeWidth={4} />
+    <Circle cx={191} cy={125} r={12} fill={colors.lit} />
   </G>
 );

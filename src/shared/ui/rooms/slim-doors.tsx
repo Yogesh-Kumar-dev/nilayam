@@ -83,6 +83,8 @@ function SlimDoor({ name, color, width, open, reachable, onPress }: DoorProps) {
     transform: [{ perspective: 700 }, { rotateY: `${swing.get() * -96}deg` }],
   }));
   const label = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, swing.get() * 2) }));
+  // On a narrow phone two words need two lines.
+  const paddingTop = name.includes(' ') && width < 86 ? 20 : 30;
   return (
     <Pressable
       accessibilityRole="tab"
@@ -93,15 +95,16 @@ function SlimDoor({ name, color, width, open, reachable, onPress }: DoorProps) {
       style={{ width, height: 70 }}
     >
       <View
-        className="absolute inset-0 items-center overflow-hidden rounded-t-[40px] bg-background pt-[30px]"
+        className="absolute inset-0 items-center overflow-hidden rounded-t-[40px] bg-background"
+        style={{ paddingTop }}
       >
-        <Text maxFontSizeMultiplier={1.1} className="font-bold text-sub text-foreground">
+        <Text maxFontSizeMultiplier={1.1} className="text-center font-bold text-sub text-foreground">
           {name}
         </Text>
       </View>
-      <Animated.View style={[styles.leaf, { backgroundColor: color }, leaf]}>
+      <Animated.View style={[styles.leaf, { backgroundColor: color, paddingTop }, leaf]}>
         <Animated.View style={label}>
-          <Text maxFontSizeMultiplier={1.1} className="font-semibold text-sub text-foreground">
+          <Text maxFontSizeMultiplier={1.1} className="text-center font-semibold text-sub text-foreground">
             {name}
           </Text>
         </Animated.View>

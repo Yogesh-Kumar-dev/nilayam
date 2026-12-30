@@ -43,6 +43,13 @@
       "when": 1798649721717,
       "tag": "0005_magical_purifiers",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798652014008,
+      "tag": "0006_strong_butterfly",
+      "breakpoints": true
     }
   ]
 }

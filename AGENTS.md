@@ -23,6 +23,9 @@
 - Chores are counted from their first day. Only the latest one waits, so missed ones never pile up.
 - The one who knocks is drawn in parts in `src/shared/ui/characters`. A new character fills the same `CharacterParts`.
 - `USE_EXACT_ALARM` and full-screen alarms need a declaration before a Play Store release. Google only allows them for alarm and calendar apps.
+- Passwords show only while `useVault` is open. `VaultLock` closes it on leaving the room or the app. The list query never reads a password, and nothing secret goes in a route, a log or a notification.
+- A backup is the whole database, exported by SQLCipher with the person's own password. `finishRestore` swaps a restored one in before the database opens. Ask for the phone's lock before saving or restoring.
+- Anything new that is worth keeping belongs in the database, so the backup has it.
 - Screen time is read from the phone each time and never saved. Only the limits are.
 - Notification text can be read on a locked phone. Never put health details in it unless the person turned names on.
 - Never describe a dish as safe for an allergy. Tags are a guide.

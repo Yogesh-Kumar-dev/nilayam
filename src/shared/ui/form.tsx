@@ -55,6 +55,14 @@ export function Section({ label, hint, action, children }: SectionProps) {
   );
 }
 
+const EXACT = {
+  autoCapitalize: 'none',
+  autoCorrect: false,
+  autoComplete: 'off',
+  spellCheck: false,
+  importantForAutofill: 'no',
+} as const;
+
 type FieldProps = {
   label: string;
   value: string;
@@ -62,12 +70,34 @@ type FieldProps = {
   placeholder: string;
   multiline?: boolean;
   number?: boolean;
+  /** Kept exactly as typed: no capitals, corrections or suggestions. */
+  exact?: boolean;
+  /** Shows dots instead. */
+  hidden?: boolean;
+  maxLength?: number;
+  /** Buttons at the end, such as an eye. */
+  right?: ReactNode;
   className?: string;
 };
 
-export function Field({ label, value, onChange, placeholder, multiline, number, className = '' }: FieldProps) {
+export function Field({
+  label,
+  value,
+  onChange,
+  placeholder,
+  multiline,
+  number,
+  exact,
+  hidden,
+  maxLength = multiline ? 500 : 60,
+  right,
+  className = '',
+}: FieldProps) {
   return (
-    <Tile className={`rounded-2xl px-3.5 pt-2 ${className}`}>
+    <Tile
+      className={`rounded-2xl pl-3.5 pt-2 ${right ? 'flex-row items-center gap-2 pr-2.5' : 'pr-3.5'} ${className}`}
+    >
+      <View className={right ? 'flex-1' : ''}>
       <Text aria-hidden className="text-meta text-muted">
         {label}
       </Text>
@@ -79,13 +109,18 @@ export function Field({ label, value, onChange, placeholder, multiline, number, 
         placeholderTextColor={colors.muted}
         selectionColor={colors.foreground}
         keyboardAppearance="light"
-        maxLength={multiline ? 500 : 60}
+        maxLength={maxLength}
+        {...(exact && EXACT)}
+        secureTextEntry={hidden}
         multiline={multiline}
         keyboardType={number ? 'number-pad' : 'default'}
         className={`min-h-9 pb-2 pt-0.5 text-title text-foreground outline-none ${
           value ? 'font-semibold' : 'font-regular'
         }`}
       />
+      </View>
+      {/* Level with the whole tile, not only with the words. */}
+      {right && <View className="-mt-2">{right}</View>}
     </Tile>
   );
 }

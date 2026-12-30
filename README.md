@@ -7,7 +7,7 @@ It has four modules so far:
 - **Meals**: swipe on the dishes you like, choose what goes with them, and get a plan for the week.
 - **Health**: keep track of health issues and medicines, tick off each dose, and keep foods you avoid out of your meals.
 - **Reminders**: birthdays, anniversaries, water and chores, with someone at the door when it's time.
-- **Digital**: see your screen time, and set daily limits for any app.
+- **Digital**: see your screen time, set daily limits for any app, and keep your passwords behind your fingerprint.
 
 ## Status
 
@@ -31,8 +31,10 @@ Early development. So far:
 - Quiet hours that silence chores and water, but never medicines
 - Screen time for the last seven days, by app, read from the phone and never saved
 - Daily limits for any app, with a notification when the time is up, even while Nilayam is closed (Android only)
+- Passwords for websites, apps and banking, behind the phone's own lock. They hide again after 10 seconds, and screenshots are blocked
+- A backup of everything in one encrypted file, opened with a password only you know
 
-Next: a locked room for passwords in Digital, and more characters to choose from.
+Next: Reminders becomes Household, with a page for each thing you own.
 
 ## Run it
 

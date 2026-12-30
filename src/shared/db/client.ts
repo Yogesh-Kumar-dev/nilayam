@@ -8,10 +8,13 @@ import { Platform } from 'react-native';
 
 import { seedMeals } from '@/features/meals/seed';
 
+import { finishRestore } from '@/shared/backup/restored';
+
 import migrations from '../../../drizzle/migrations';
 import * as schema from './schema';
 
 const KEY_NAME = 'nilayam.db.key';
+const DB_NAME = 'nilayam.db';
 
 const createDb = (client: SQLiteDatabase) => drizzle(client, { schema });
 export type Db = ReturnType<typeof createDb>;
@@ -21,6 +24,9 @@ const canSkipEncryption =
   __DEV__ &&
   (Platform.OS === 'web' ||
     Constants.executionEnvironment === ExecutionEnvironment.StoreClient);
+
+/** As SQLCipher wants it: a raw key, so no slow stretching on each start. */
+export const databaseKey = () => `x'${getOrCreateKey()}'`;
 
 function getOrCreateKey(): string {
   const saved = SecureStore.getItem(KEY_NAME);
@@ -36,10 +42,10 @@ function open(): SQLiteDatabase {
   const options = { enableChangeListener: true };
   if (canSkipEncryption) return openDatabaseSync('nilayam-dev.db', options);
 
-  const client = openDatabaseSync('nilayam.db', options);
+  const client = openDatabaseSync(DB_NAME, options);
   // Must be the first statement. Without SQLCipher it silently does nothing and
   // the file stays readable, so check for SQLCipher and refuse to continue.
-  client.execSync(`PRAGMA key = "x'${getOrCreateKey()}'"`);
+  client.execSync(`PRAGMA key = "${databaseKey()}"`);
   if (!client.getFirstSync('PRAGMA cipher_version')) {
     client.closeSync();
     throw new Error('This build cannot encrypt the database. Rebuild it with SQLCipher enabled.');
@@ -52,6 +58,7 @@ async function prepare(): Promise<Db> {
     // The browser loads SQLite in a worker. Calls that don't wait fail until it's up.
     await (await openDatabaseAsync(':memory:')).closeAsync();
   }
+  if (!canSkipEncryption) await finishRestore(DB_NAME);
   const client = open();
   client.execSync('PRAGMA journal_mode = WAL');
   client.execSync('PRAGMA foreign_keys = ON');

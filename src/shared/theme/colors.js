@@ -10,6 +10,8 @@ const colors = {
   faint: '#C9C4D3',
   off: '#8A8396',
   alert: '#9A2A12',
+  /** Behind a warning to read first. */
+  caution: '#FCEBC3',
   /** A window with its light on. */
   lit: '#F6BE4B',
   /** The outline of an unlit window on a coloured wall. */
@@ -46,8 +48,8 @@ const rooms = {
   digital: {
     accent: '#BCAEF0',
     tint: '#EDE8FC',
-    walls: ['#BCAEF0', '#DDBAEF'],
-    shades: ['#A393DF', '#C7A0DD'],
+    walls: ['#BCAEF0', '#DDBAEF', '#AFC0F5'],
+    shades: ['#A393DF', '#C7A0DD', '#93A6E2'],
   },
 };
 

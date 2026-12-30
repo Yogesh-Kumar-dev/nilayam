@@ -201,7 +201,10 @@ function Door({ side, name, color, panel, across, down, top, time, opening, onPr
             <Circle cx={84} cy={163} r={4.5} fill={colors.foreground} />
           </G>
         </Svg>
-        <View className="absolute inset-0 items-center justify-center pb-2">
+        {/* Two words go on two lines, clear of the door's edge. */}
+        <View
+          className={`absolute inset-0 items-center justify-center pb-2 ${name.includes(' ') ? 'px-3' : ''}`}
+        >
           <Text
             maxFontSizeMultiplier={1.1}
             className={`text-center font-bold text-foreground ${name.length > 8 ? 'text-meta' : 'text-sub'}`}

@@ -4,11 +4,12 @@ import { useState } from 'react';
 import { useToday } from '@/shared/lib/use-today';
 import { RoomsScreen } from '@/shared/ui/rooms';
 
-import { LimitsObject, ScreenTimeObject } from '../components/wall-objects';
+import { LimitsObject, PasswordsObject, ScreenTimeObject } from '../components/wall-objects';
 import { LimitsTab } from './limits-tab';
+import { PasswordsTab } from './passwords-tab';
 import { ScreenTimeTab } from './screen-time-tab';
 
-type Tab = 'time' | 'limits';
+type Tab = 'time' | 'limits' | 'passwords';
 
 export function DigitalScreen() {
   const today = useToday();
@@ -30,12 +31,14 @@ export function DigitalScreen() {
       tabs={[
         { key: 'time', label: 'Screen time', object: <ScreenTimeObject /> },
         { key: 'limits', label: 'Limits', object: <LimitsObject /> },
+        { key: 'passwords', label: 'Passwords', object: <PasswordsObject /> },
       ]}
       value={tab}
       onChange={setTab}
     >
       {tab === 'time' && <ScreenTimeTab key={today} today={today} />}
       {tab === 'limits' && <LimitsTab />}
+      {tab === 'passwords' && <PasswordsTab />}
     </RoomsScreen>
   );
 }
