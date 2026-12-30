@@ -39,6 +39,12 @@ const rooms = {
     walls: ['#F5A6A0', '#F9C5A0'],
     shades: ['#E38C86', '#E8AC82'],
   },
+  digital: {
+    accent: '#BCAEF0',
+    tint: '#EDE8FC',
+    walls: ['#BCAEF0', '#DDBAEF'],
+    shades: ['#A393DF', '#C7A0DD'],
+  },
 };
 
 module.exports = { colors, rooms };

@@ -15,6 +15,8 @@
 - Never guess a dose, a time or how long to take a medicine, and never hide a dose already taken.
 - Notifications are planned in `reminders/plan.ts` from the database alone, then `sync.ts` makes the phone match. Never schedule one from a screen. A new kind of reminder goes in the plan.
 - A notification's id says what it is about. Handling the same tap twice must change nothing.
+- App limits are the exception. `modules/usage` watches them on the phone, because they depend on what is being used while Nilayam is closed. `LimitSync` passes it the limits from the database. Its sums live in `UsageMath.kt`, which has its own tests.
+- Screen time is read from the phone each time and never saved. Only the limits are.
 - Notification text can be read on a locked phone. Never put health details in it unless the person turned names on.
 - Never describe a dish as safe for an allergy. Tags are a guide.
 - Test builds are for 64-bit phones only (`buildArchs` in `app.json`) and drop unused code. Before a store release, add `armeabi-v7a`. A native library that works in development but fails in a build may need a Proguard rule.

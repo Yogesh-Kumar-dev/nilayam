@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { LimitSync } from '@/features/digital/limit-sync';
 import { ReminderSync } from '@/features/reminders/reminder-sync';
 import { DbProvider } from '@/shared/db/provider';
 import { colors } from '@/shared/theme/colors';
@@ -33,6 +34,7 @@ export default function RootLayout() {
           }}
         />
         <ReminderSync />
+        <LimitSync />
       </DbProvider>
     </GestureHandlerRootView>
   );

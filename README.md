@@ -2,11 +2,12 @@
 
 An offline-first home companion app. *Nilayam* (నిలయం) means home: one home, many rooms, where each room is a module.
 
-It has three modules so far:
+It has four modules so far:
 
 - **Meals**: swipe on the dishes you like, choose what goes with them, and get a plan for the week.
 - **Health**: keep track of health issues and medicines, tick off each dose, and keep foods you avoid out of your meals.
 - **Reminders**: birthdays, anniversaries and water.
+- **Digital**: see your screen time, and set daily limits for any app.
 
 ## Status
 
@@ -25,8 +26,10 @@ Early development. So far:
 - Medicines with doses, times, days and a last day, and a list of what to take today
 - Medicine reminders you can answer from the notification, with a second one if a dose is still waiting. Names stay hidden unless you show them
 - Birthdays, anniversaries and other yearly dates, and a daily water goal
+- Screen time for the last seven days, by app, read from the phone and never saved
+- Daily limits for any app, with a notification when the time is up, even while Nilayam is closed (Android only)
 
-Next: a Digital module for screen time.
+Next: chores, as a third room in Reminders.
 
 ## Run it
 
