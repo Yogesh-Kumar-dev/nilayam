@@ -15,7 +15,11 @@ Early development. So far:
 - Your picks for each meal, and a list of dishes you never want
 - A veg, egg or everything setting
 
-Next: meal times and the weekly plan.
+- A weekly plan filled from your picks. Repeats are kept apart and change their sides
+- Swap a meal for this week or for every week, and change or mix up next week
+- Meal times, with up to five snack times and a choice of days
+
+Next: health history.
 
 ## Run it
 

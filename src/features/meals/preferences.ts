@@ -25,6 +25,8 @@ const ALLOWED: Record<Diet, readonly Diet[]> = {
   nonveg: ['veg', 'egg', 'nonveg'],
 };
 
+export const isAllowed = (diet: Diet, food: Diet) => ALLOWED[diet].includes(food);
+
 // ------------------------------------------------------------------- Writing
 
 /** Saves a like with what goes with it: sides for a dish, bases for a curry. */
@@ -192,14 +194,20 @@ export function getDeck(db: SyncDb, meal: MealType, diet: Diet): MealCard[] {
       .map((p) => p.key),
   );
   return getMealCards(db, meal)
-    .filter((c) => ALLOWED[diet].includes(c.diet) && !decided.has(keyOf(c)))
+    .filter((c) => isAllowed(diet, c.diet) && !decided.has(keyOf(c)))
     .sort((a, b) => mixedOrder(meal + keyOf(a)) - mixedOrder(meal + keyOf(b)));
 }
+
+const neverKeys = (preferences: Saved[]) =>
+  new Set(preferences.filter((p) => p.status === 'never').map((p) => p.key));
+
+/** `dish:<id>` or `curry:<id>` for everything on the never list. */
+export const getNeverKeys = (db: SyncDb) => neverKeys(readPreferences(db));
 
 /** Liked cards for each meal. Each card's options are marked as chosen. */
 export function getPicks(db: SyncDb, diet: Diet): Record<MealType, MealCard[]> {
   const preferences = readPreferences(db);
-  const never = new Set(preferences.filter((p) => p.status === 'never').map((p) => p.key));
+  const never = neverKeys(preferences);
 
   const picksFor = (meal: MealType) => {
     const liked = new Map(
@@ -209,7 +217,7 @@ export function getPicks(db: SyncDb, diet: Diet): Record<MealType, MealCard[]> {
     );
     if (liked.size === 0) return [];
     return getMealCards(db, meal)
-      .filter((c) => liked.has(keyOf(c)) && ALLOWED[diet].includes(c.diet))
+      .filter((c) => liked.has(keyOf(c)) && isAllowed(diet, c.diet))
       .map((c) => ({
         ...c,
         options: c.options.map((o) => ({

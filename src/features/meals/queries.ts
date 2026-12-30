@@ -79,3 +79,28 @@ export function getMealCards(db: SyncDb, mealType: MealType): MealCard[] {
 
   return [...cards.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** Sides that go with rice or roti when there is a curry, such as rasam or curd. */
+export function getBaseExtras(db: SyncDb): (CardOption & { baseIds: string[] })[] {
+  const extras = new Map<string, CardOption & { baseIds: string[] }>();
+  for (const { baseId, pairing } of db
+    .select({ baseId: dishes.id, pairing: pairings })
+    .from(dishPairings)
+    .innerJoin(dishes, eq(dishes.id, dishPairings.dishId))
+    .innerJoin(pairings, eq(pairings.id, dishPairings.pairingId))
+    .where(and(eq(dishPairings.role, 'extra'), eq(dishes.isBase, true)))
+    .orderBy(asc(dishes.id), asc(dishPairings.sortOrder))
+    .all()) {
+    const extra = extras.get(pairing.id);
+    if (extra) extra.baseIds.push(baseId);
+    else {
+      extras.set(pairing.id, {
+        id: pairing.id,
+        name: pairing.name,
+        isDefault: false,
+        baseIds: [baseId],
+      });
+    }
+  }
+  return [...extras.values()];
+}

@@ -1,0 +1,101 @@
+import type { MealType } from '../constants';
+import type { MealCard } from '../queries';
+
+/** What is on the plate: a dish with sides, or a base with a curry and extras. */
+export type Meal = { dishIds: string[]; mainId: string | null; extraIds: string[] };
+
+/** One mealtime on one day. `meal` is null while nothing is planned. */
+export type Place = { weekday: number; slotId: string; mealType: MealType; meal: Meal | null };
+export type Picks = Record<MealType, readonly MealCard[]>;
+
+export const mealKey = (meal: Meal) =>
+  meal.mainId ? `curry:${meal.mainId}` : `dish:${meal.dishIds[0]}`;
+const cardKey = (card: MealCard) => `${card.kind}:${card.id}`;
+
+export const sameMeal = (a: Meal | null | undefined, b: Meal | null | undefined) => {
+  if (!a || !b) return !a && !b;
+  const text = (m: Meal) =>
+    JSON.stringify([[...m.dishIds].sort(), m.mainId, [...m.extraIds].sort()]);
+  return text(a) === text(b);
+};
+
+/**
+ * The meal for a pick. A dish that repeats moves on to its next sides, unless
+ * it was picked with none. A curry always keeps the base chosen for it.
+ */
+export function mealFromCard(card: MealCard, repeat = 0): Meal {
+  const chosen = card.options.filter((o) => o.isDefault).map((o) => o.id);
+  if (card.kind === 'curry') return { dishIds: chosen, mainId: card.id, extraIds: [] };
+
+  const all = [...chosen, ...card.options.filter((o) => !o.isDefault).map((o) => o.id)];
+  const extraIds = chosen.map((_, i) => all[(repeat * chosen.length + i) % all.length]);
+  return { dishIds: [card.id], mainId: null, extraIds: [...new Set(extraIds)] };
+}
+
+function shuffled<T>(items: readonly T[], random: () => number): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+/**
+ * Chooses a pick for every empty place and returns only those. In order, it
+ * avoids eating the same thing twice in a day, prefers what has been used
+ * least, then keeps repeats as far apart as it can. Distance wraps around,
+ * because Sunday is followed by the next Monday. Expects places in time order.
+ */
+export function fillPlaces(
+  places: readonly Place[],
+  picks: Picks,
+  random: () => number = Math.random,
+): (Place & { meal: Meal })[] {
+  const result = places.map((p) => ({ ...p }));
+  const filled: (Place & { meal: Meal })[] = [];
+  const order = {
+    breakfast: shuffled(picks.breakfast, random),
+    lunch: shuffled(picks.lunch, random),
+    snack: shuffled(picks.snack, random),
+    dinner: shuffled(picks.dinner, random),
+  };
+
+  for (const place of result) {
+    if (place.meal) continue;
+    const sameType = result.filter((p) => p.mealType === place.mealType);
+    const here = sameType.indexOf(place);
+
+    const ranked = order[place.mealType].map((card, tie) => {
+      const key = cardKey(card);
+      const uses = sameType.flatMap((p, i) => (p.meal && mealKey(p.meal) === key ? [i] : []));
+      const gaps = uses.map((i) => {
+        const gap = Math.abs(i - here);
+        return Math.min(gap, sameType.length - gap);
+      });
+      return {
+        card,
+        tie,
+        uses: uses.length,
+        distance: Math.min(sameType.length, ...gaps),
+        today: result.some(
+          (p) => p.weekday === place.weekday && p.meal !== null && mealKey(p.meal) === key,
+        ),
+      };
+    });
+    ranked.sort(
+      (a, b) =>
+        Number(a.today) - Number(b.today) ||
+        a.uses - b.uses ||
+        b.distance - a.distance ||
+        a.tie - b.tie,
+    );
+
+    const best = ranked.at(0);
+    if (!best) continue;
+    const meal = mealFromCard(best.card, best.uses);
+    place.meal = meal;
+    filled.push({ ...place, meal });
+  }
+  return filled;
+}

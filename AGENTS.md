@@ -10,6 +10,7 @@
 - After changing seed data, raise `CATALOGUE_VERSION`.
 - Never describe a dish as safe for an allergy. Tags are a guide.
 - Run `npm run typecheck`, `npm run lint` and `npm test` before committing.
+- Commit to `main` as you go, but push only when a major change is finished and tested. A push reaches the test app. It uses one of the 15 monthly Expo builds only if native code changed, so group native changes.
 
 ---
 

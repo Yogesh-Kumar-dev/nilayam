@@ -5,8 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { getDiet, setDiet } from '@/shared/profile/diet';
-import { colors } from '@/shared/theme/colors';
-import { Icon } from '@/shared/ui/icon';
+import { LinkRow } from '@/shared/ui/link-row';
 import { Pill } from '@/shared/ui/pill';
 
 import { CardPlate } from '../components/meal-row';
@@ -38,7 +37,7 @@ export function PickMealsScreen() {
   return (
     <ScrollView
       className="flex-1 bg-background"
-      contentContainerStyle={{ paddingTop: insets.top, paddingBottom: insets.bottom + 24 }}
+      contentContainerStyle={{ paddingTop: insets.top, paddingBottom: 24 }}
     >
       <View className="px-4 pb-4 pt-5">
         <Text accessibilityRole="header" className="text-heading font-semibold text-foreground">
@@ -66,6 +65,7 @@ export function PickMealsScreen() {
         <MealSection key={meal} meal={meal} picks={picks[meal]} />
       ))}
 
+      <LinkRow label="Meal times" onPress={() => router.push('/meal-times')} />
       <LinkRow
         label="Dishes you never want"
         detail={String(neverCount)}
@@ -116,25 +116,5 @@ function MealSection({ meal, picks }: { meal: MealType; picks: MealCard[] }) {
         onPress={() => router.push({ pathname: '/deck/[meal]', params: { meal } })}
       />
     </View>
-  );
-}
-
-type LinkRowProps = { label: string; detail?: string; last?: boolean; onPress: () => void };
-
-function LinkRow({ label, detail, last, onPress }: LinkRowProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      className={`h-14 flex-row items-center justify-between border-t border-line px-4 active:opacity-60 ${
-        last ? 'border-b' : ''
-      }`}
-    >
-      <Text className="text-body text-foreground">{label}</Text>
-      <View className="flex-row items-center gap-1.5">
-        {detail && <Text className="text-body text-muted">{detail}</Text>}
-        <Icon name="forward" size={18} color={colors.muted} />
-      </View>
-    </Pressable>
   );
 }

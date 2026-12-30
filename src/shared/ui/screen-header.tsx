@@ -3,11 +3,15 @@ import { Pressable, Text, View } from 'react-native';
 
 import { Icon } from './icon';
 
-type Props = { title: string; action?: { label: string; onPress: () => void } };
+type Props = {
+  title: string;
+  subtitle?: string;
+  action?: { label: string; onPress: () => void };
+};
 
 export const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-export function ScreenHeader({ title, action }: Props) {
+export function ScreenHeader({ title, subtitle, action }: Props) {
   return (
     <View className="h-14 flex-row items-center px-2">
       <View className="w-20 items-start">
@@ -20,12 +24,12 @@ export function ScreenHeader({ title, action }: Props) {
           <Icon name="back" />
         </Pressable>
       </View>
-      <Text
-        accessibilityRole="header"
-        className="flex-1 text-center text-title font-semibold text-foreground"
-      >
-        {title}
-      </Text>
+      <View className="flex-1 items-center">
+        <Text accessibilityRole="header" className="text-title font-semibold text-foreground">
+          {title}
+        </Text>
+        {subtitle && <Text className="text-meta text-muted">{subtitle}</Text>}
+      </View>
       <View className="w-20 items-end">
         {action && (
           <Pressable

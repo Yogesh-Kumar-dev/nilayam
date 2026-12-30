@@ -195,7 +195,9 @@ export const mealSlots = sqliteTable(
  * A week of meals. To find the plan for a week, use the one-off plan starting
  * that Monday if there is one, otherwise the latest repeating plan that starts
  * on or before it. "Just this week" writes a one-off; "every Wednesday" writes
- * a new repeating plan, so past weeks keep showing what was planned then.
+ * a new repeating plan, so past weeks keep showing what was planned then. Once
+ * the latest repeating plan has ended, nothing repeats: an earlier one doesn't
+ * come back.
  */
 export const weekPlans = sqliteTable(
   'week_plans',
@@ -204,6 +206,8 @@ export const weekPlans = sqliteTable(
     /** The Monday it starts on, as YYYY-MM-DD in local time. */
     startsOn: text('starts_on').notNull(),
     repeats: integer('repeats', { mode: 'boolean' }).notNull(),
+    /** For a repeating plan that was stopped: the first Monday without it. */
+    endsBefore: text('ends_before'),
     createdAt: integer('created_at').notNull().default(now),
   },
   (t) => [uniqueIndex('week_plans_start_repeats_uq').on(t.startsOn, t.repeats)],

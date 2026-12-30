@@ -1,20 +1,11 @@
 import { Pressable, Text, View } from 'react-native';
 
-import { colors } from '@/shared/theme/colors';
 import { Pill } from '@/shared/ui/pill';
 import { Tray } from '@/shared/ui/reacticx/tray';
+import { trayPalette } from '@/shared/ui/tray-palette';
 
 import { NEVER_REASONS, type NeverReason } from '../constants';
 import { reasonLabels } from '../labels';
-
-const palette = {
-  surface: colors.surface,
-  border: colors.line,
-  handle: colors.outline,
-  text: colors.foreground,
-  mutedText: colors.muted,
-  backdrop: 'rgba(0,0,0,0.6)',
-};
 
 type Props = {
   open: boolean;
@@ -26,7 +17,7 @@ type Props = {
 /** Asks why, after a dish is swiped away. The "never" is already saved. */
 export function NeverSheet({ open, name, onReason, onClose }: Props) {
   return (
-    <Tray open={open} onOpenChange={(next) => !next && onClose()} theme="dark" palette={palette}>
+    <Tray open={open} onOpenChange={(next) => !next && onClose()} theme="dark" palette={trayPalette}>
       <Tray.Content>
         <View className="px-4 pb-4 pt-3">
           <Text
