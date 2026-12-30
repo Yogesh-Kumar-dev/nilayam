@@ -1,44 +1,39 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, Text, View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
-import { formatTime, WEEKDAYS } from '@/shared/lib/dates';
+import { countDays, formatTime } from '@/shared/lib/dates';
 import { Pill } from '@/shared/ui/pill';
-import { ScreenHeader } from '@/shared/ui/screen-header';
+import { TimeSheet } from '@/shared/ui/time-sheet';
 import { Toggle } from '@/shared/ui/toggle';
+import { WeekdayPicker } from '@/shared/ui/weekday-picker';
 
-import { TimeSheet } from '../components/time-sheet';
 import {
   addSnackSlot,
-  daysCount,
   getSlots,
-  isOnDay,
   MAX_SNACK_SLOTS,
   removeSlot,
-  toggleDay,
   updateSlot,
   type Slot,
 } from '../plan/slots';
 
 /** When you eat, and on which days. Snacks can have several times. */
-export function MealTimesScreen() {
+export function TimesTab() {
   const db = useDb();
-  const insets = useSafeAreaInsets();
   const slots = useQuery(getSlots);
   const [editing, setEditing] = useState<Slot | null>(null);
   const [open, setOpen] = useState(false);
   const snacks = slots.filter((s) => s.mealType === 'snack').length;
 
   return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <ScreenHeader title="Meal times" />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-        {slots.map((slot) => (
+    <View className="flex-1">
+      <ScrollView className="flex-1" contentContainerClassName="pb-6">
+        {slots.map((slot, i) => (
           <SlotRow
             key={slot.id}
             slot={slot}
+            first={i === 0}
             onTime={() => {
               setEditing(slot);
               setOpen(true);
@@ -72,11 +67,11 @@ export function MealTimesScreen() {
   );
 }
 
-function SlotRow({ slot, onTime }: { slot: Slot; onTime: () => void }) {
+function SlotRow({ slot, first, onTime }: { slot: Slot; first: boolean; onTime: () => void }) {
   const db = useDb();
-  const count = daysCount(slot);
+  const count = countDays(slot.daysMask);
   return (
-    <View className="gap-3 border-t border-line p-4">
+    <View className={`gap-3 p-4 ${first ? '' : 'border-t border-line'}`}>
       <View className="flex-row items-center gap-3">
         <View className="flex-1">
           <Text className="text-body font-semibold text-foreground">{slot.name}</Text>
@@ -103,32 +98,11 @@ function SlotRow({ slot, onTime }: { slot: Slot; onTime: () => void }) {
         />
       </View>
       {slot.enabled && (
-        <View className="flex-row justify-between">
-          {WEEKDAYS.map((name, weekday) => {
-            const on = isOnDay(slot, weekday);
-            return (
-              <Pressable
-                key={name}
-                accessibilityRole="checkbox"
-                accessibilityLabel={`${slot.name} on ${name}`}
-                // The last day can't be removed: the switch turns it off.
-                disabled={on && count === 1}
-                accessibilityState={{ checked: on, disabled: on && count === 1 }}
-                hitSlop={3}
-                onPress={() => updateSlot(db, slot.id, { daysMask: toggleDay(slot, weekday) })}
-                className={`h-10 w-10 items-center justify-center rounded-full border active:opacity-80 ${
-                  on ? 'border-foreground bg-foreground' : 'border-outline'
-                }`}
-              >
-                <Text
-                  className={`text-body font-semibold ${on ? 'text-background' : 'text-foreground'}`}
-                >
-                  {name[0]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <WeekdayPicker
+          label={slot.name}
+          value={slot.daysMask}
+          onChange={(daysMask) => updateSlot(db, slot.id, { daysMask })}
+        />
       )}
       {slot.mealType === 'snack' && !slot.enabled && (
         <Pill

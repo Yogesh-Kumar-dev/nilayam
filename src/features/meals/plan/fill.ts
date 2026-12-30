@@ -19,17 +19,23 @@ export const sameMeal = (a: Meal | null | undefined, b: Meal | null | undefined)
   return text(a) === text(b);
 };
 
+/** A card with these options chosen: sides for a dish, bases for a curry. */
+export const mealFromOptions = (card: MealCard, optionIds: readonly string[]): Meal =>
+  card.kind === 'curry'
+    ? { dishIds: [...optionIds], mainId: card.id, extraIds: [] }
+    : { dishIds: [card.id], mainId: null, extraIds: [...optionIds] };
+
 /**
  * The meal for a pick. A dish that repeats moves on to its next sides, unless
  * it was picked with none. A curry always keeps the base chosen for it.
  */
 export function mealFromCard(card: MealCard, repeat = 0): Meal {
   const chosen = card.options.filter((o) => o.isDefault).map((o) => o.id);
-  if (card.kind === 'curry') return { dishIds: chosen, mainId: card.id, extraIds: [] };
+  if (card.kind === 'curry') return mealFromOptions(card, chosen);
 
   const all = [...chosen, ...card.options.filter((o) => !o.isDefault).map((o) => o.id)];
   const extraIds = chosen.map((_, i) => all[(repeat * chosen.length + i) % all.length]);
-  return { dishIds: [card.id], mainId: null, extraIds: [...new Set(extraIds)] };
+  return mealFromOptions(card, [...new Set(extraIds)]);
 }
 
 function shuffled<T>(items: readonly T[], random: () => number): T[] {

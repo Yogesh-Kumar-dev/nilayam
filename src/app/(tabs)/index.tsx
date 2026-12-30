@@ -1,1 +1,1 @@
-export { WeekScreen as default } from '@/features/meals/screens/week-screen';
+export { MealsScreen as default } from '@/features/meals/screens/meals-screen';

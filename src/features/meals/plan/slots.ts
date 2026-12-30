@@ -6,12 +6,6 @@ import { mealSlots } from '../schema';
 
 export type Slot = typeof mealSlots.$inferSelect;
 export const MAX_SNACK_SLOTS = 5;
-export const EVERY_DAY = 127;
-
-export const isOnDay = (slot: Slot, weekday: number) => (slot.daysMask & (1 << weekday)) !== 0;
-export const toggleDay = (slot: Slot, weekday: number) => slot.daysMask ^ (1 << weekday);
-export const daysCount = (slot: Slot) =>
-  [0, 1, 2, 3, 4, 5, 6].filter((weekday) => isOnDay(slot, weekday)).length;
 
 /** Every meal time, in the order you eat. */
 export const getSlots = (db: SyncDb): Slot[] =>

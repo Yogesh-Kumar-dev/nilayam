@@ -1,6 +1,7 @@
 # Nilayam
 
 - Each module lives in `src/features/<name>` with its own tables, queries, seed and screens. `src/app` holds routes only.
+- The bottom bar holds modules only. A module's parts are tabs inside its `ModuleScreen`. Focused tasks and forms are routes of their own, without either bar.
 - Colours come from `src/shared/theme/colors.js`. Never hard-code one in a screen. Food drawings are the exception.
 - The look: near-black background, 1px dividers instead of cards, 15px text, nothing above 20px, pill buttons, and food as the only colour.
 - Put `className` on plain views, not on `Animated.View`, which ignores it. Animate a wrapper.
@@ -8,6 +9,8 @@
 - SQLite is the source of truth. Zustand is for interface state only.
 - After changing a `schema.ts`, run `npm run db:generate`. Never edit a migration that has been pushed.
 - After changing seed data, raise `CATALOGUE_VERSION`.
+- Show dishes through `getSuitability`, so the diet and foods to avoid always apply.
+- Never guess a dose, a time or how long to take a medicine, and never hide a dose already taken.
 - Never describe a dish as safe for an allergy. Tags are a guide.
 - Run `npm run typecheck`, `npm run lint` and `npm test` before committing.
 - Commit to `main` as you go, but push only when a major change is finished and tested. A push reaches the test app. It uses one of the 15 monthly Expo builds only if native code changed, so group native changes.

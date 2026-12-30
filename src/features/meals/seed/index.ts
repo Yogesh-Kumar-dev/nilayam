@@ -13,10 +13,11 @@ import {
   pairings as pairingsTable,
 } from '../schema';
 import { dishes } from './dishes';
+import { DEEP_FRIED } from './deep-fried';
 import { curries, sides } from './pairings';
 
 /** Raise this whenever the dish or pairing data changes. */
-export const CATALOGUE_VERSION = 1;
+export const CATALOGUE_VERSION = 2;
 
 const VERSION_KEY = 'meals.catalogue_version';
 const BASES = ['rice', 'roti'] as const;
@@ -51,6 +52,7 @@ export function seedMeals(db: SyncDb): boolean {
           prepMinutes,
           diet,
           isBase,
+          isDeepFried: DEEP_FRIED.has(id),
         })),
       )
       .onConflictDoUpdate({
@@ -60,6 +62,7 @@ export function seedMeals(db: SyncDb): boolean {
           about: sql`excluded.about`,
           prepMinutes: sql`excluded.prep_minutes`,
           diet: sql`excluded.diet`,
+          isDeepFried: sql`excluded.is_deep_fried`,
           isBase: sql`excluded.is_base`,
         },
       })
@@ -73,6 +76,7 @@ export function seedMeals(db: SyncDb): boolean {
           about,
           prepMinutes,
           diet,
+          isDeepFried: DEEP_FRIED.has(id),
         })),
       )
       .onConflictDoUpdate({
@@ -82,6 +86,7 @@ export function seedMeals(db: SyncDb): boolean {
           about: sql`excluded.about`,
           prepMinutes: sql`excluded.prep_minutes`,
           diet: sql`excluded.diet`,
+          isDeepFried: sql`excluded.is_deep_fried`,
         },
       })
       .run();

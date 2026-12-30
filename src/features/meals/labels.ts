@@ -1,4 +1,4 @@
-import type { Diet, MealType, NeverReason } from './constants';
+import type { Avoidable, Diet, MealType, NeverReason } from './constants';
 
 export const mealLabels: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -20,3 +20,26 @@ export const reasonLabels: Record<NeverReason, string> = {
   time: 'Takes too long to make',
   health: 'Health reasons',
 };
+
+export const avoidableLabels: Record<Avoidable, string> = {
+  peanut: 'Peanuts',
+  tree_nut: 'Tree nuts',
+  dairy: 'Dairy',
+  gluten: 'Wheat and gluten',
+  sesame: 'Sesame',
+  soy: 'Soy',
+  egg: 'Egg',
+  fish: 'Fish',
+  shellfish: 'Prawns and shellfish',
+  deep_fried: 'Deep-fried food',
+};
+
+/** "Usually has peanuts, dairy", or "Usually deep fried". Null when there's nothing to say. */
+export function warningText(foods: readonly Avoidable[]): string | null {
+  const contents = foods.filter((f) => f !== 'deep_fried').map((f) => avoidableLabels[f].toLowerCase());
+  const parts = [
+    ...(contents.length > 0 ? [`has ${contents.join(', ')}`] : []),
+    ...(foods.includes('deep_fried') ? ['is deep fried'] : []),
+  ];
+  return parts.length > 0 ? `Usually ${parts.join(' and ')}` : null;
+}

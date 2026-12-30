@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import { colors } from '@/shared/theme/colors';
 import { Icon } from '@/shared/ui/icon';
 
+/** One entry for each module. A module's own parts are tabs inside its screen. */
 export default function TabsLayout() {
   return (
     <Tabs
@@ -16,11 +17,11 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Week', tabBarIcon: ({ color }) => <Icon name="week" color={String(color)} /> }}
+        options={{ title: 'Meals', tabBarIcon: ({ color }) => <Icon name="meals" color={String(color)} /> }}
       />
       <Tabs.Screen
-        name="meals"
-        options={{ title: 'Meals', tabBarIcon: ({ color }) => <Icon name="meals" color={String(color)} /> }}
+        name="health"
+        options={{ title: 'Health', tabBarIcon: ({ color }) => <Icon name="health" color={String(color)} /> }}
       />
     </Tabs>
   );

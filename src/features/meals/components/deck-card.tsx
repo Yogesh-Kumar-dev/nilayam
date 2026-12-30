@@ -12,11 +12,12 @@ const MAX_PLATE = 280;
 type Props = {
   card: MealCard;
   selected: readonly string[];
+  warning: string | null;
   onSelect: (optionIds: string[]) => void;
 };
 
 /** What's on a swipe card: the plate, the name, and what goes with it. */
-export function DeckCard({ card, selected, onSelect }: Props) {
+export function DeckCard({ card, selected, warning, onSelect }: Props) {
   // Dishes with many sides leave less room, so the plate fits what remains.
   const [plateSize, setPlateSize] = useState(0);
   const shown = {
@@ -50,6 +51,7 @@ export function DeckCard({ card, selected, onSelect }: Props) {
         <Text className="text-body text-muted">
           {card.about}, {card.prepMinutes} min
         </Text>
+        {warning && <Text className="text-body text-muted">{warning}</Text>}
         {card.options.length > 0 && (
           <Text className="mb-2 mt-3 text-meta text-muted">
             {card.kind === 'curry' ? 'Have it with' : 'Goes with'}
@@ -93,5 +95,5 @@ export function DeckCard({ card, selected, onSelect }: Props) {
 
 const baseChoices = (card: MealCard) => [
   ...card.options.map((o) => ({ label: o.name, ids: [o.id] })),
-  { label: 'Both', ids: card.options.map((o) => o.id) },
+  ...(card.options.length > 1 ? [{ label: 'Both', ids: card.options.map((o) => o.id) }] : []),
 ];

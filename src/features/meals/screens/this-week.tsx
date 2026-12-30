@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
@@ -14,7 +13,6 @@ import {
   WEEKDAYS,
   weekdayOf,
 } from '@/shared/lib/dates';
-import { useToday } from '@/shared/lib/use-today';
 import { getDiet } from '@/shared/profile/diet';
 import { colors } from '@/shared/theme/colors';
 import { Icon } from '@/shared/ui/icon';
@@ -34,25 +32,21 @@ import {
   setRepeating,
   type PlannedPlace,
 } from '../plan/plans';
+import { warningText } from '../labels';
 import { getPicks } from '../preferences';
+import { getSuitability } from '../suitability';
 
-export function WeekScreen() {
-  const today = useToday();
-  // A new day starts the screen again on that day.
-  return <ThisWeek key={today} today={today} />;
-}
-
-function ThisWeek({ today }: { today: string }) {
+export function ThisWeek({ today }: { today: string }) {
   const db = useDb();
-  const insets = useSafeAreaInsets();
   const week = mondayOf(today);
   const [day, setDay] = useState(weekdayOf(today));
-  const { diet, picks, names, plan, places, repeats, hadLastWeek } = useQuery((d) => {
+  const { diet, picks, names, suitability, plan, places, repeats, hadLastWeek } = useQuery((d) => {
     const current = getDiet(d);
     return {
       diet: current,
       picks: getPicks(d, current),
       names: getNames(d),
+      suitability: getSuitability(d, current),
       ...getWeek(d, week, current),
       repeats: isRepeating(d, week),
       hadLastWeek: getWeek(d, addDays(week, -7), current).plan !== null,
@@ -61,17 +55,7 @@ function ThisWeek({ today }: { today: string }) {
   const meals = places.filter((p) => p.weekday === day);
 
   return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <View className="flex-row items-center justify-between px-4 pb-4 pt-5">
-        <View>
-          <Text accessibilityRole="header" className="text-heading font-semibold text-foreground">
-            {plan ? 'This week' : 'Plan your week'}
-          </Text>
-          <Text className="text-body text-muted">{formatWeek(week)}</Text>
-        </View>
-        {plan && <Pill label="Next week" size="small" onPress={() => router.push('/next-week')} />}
-      </View>
-
+    <View className="flex-1">
       {plan ? (
         <>
           <DayPicker week={week} today={weekdayOf(today)} value={day} onChange={setDay} />
@@ -82,6 +66,7 @@ function ThisWeek({ today }: { today: string }) {
                 place={place}
                 week={week}
                 names={names}
+                warning={place.meal && warningText(suitability.warnings(place.meal))}
                 last={i === meals.length - 1}
                 hasPicks={picks[place.mealType].length > 0}
               />
@@ -122,6 +107,12 @@ function ThisWeek({ today }: { today: string }) {
         </>
       ) : (
         <ScrollView className="flex-1">
+          <View className="p-4">
+            <Text accessibilityRole="header" className="text-title font-semibold text-foreground">
+              Plan your week
+            </Text>
+            <Text className="text-body text-muted">{formatWeek(week)}</Text>
+          </View>
           <StartWeek
             counts={countPicks(places, picks)}
             fillLabel="Fill my week"
@@ -143,7 +134,7 @@ type DayPickerProps = {
 
 function DayPicker({ week, today, value, onChange }: DayPickerProps) {
   return (
-    <View accessibilityRole="tablist" className="flex-row gap-1 px-3 pb-3">
+    <View accessibilityRole="tablist" className="flex-row gap-1 px-3 py-3">
       {WEEKDAYS.map((name, i) => {
         const selected = i === value;
         return (
@@ -180,12 +171,13 @@ type ThreadRowProps = {
   place: PlannedPlace;
   week: string;
   names: Names;
+  warning: string | null;
   last: boolean;
   hasPicks: boolean;
 };
 
 /** One meal in the day's thread, joined to the next by a line. */
-function ThreadRow({ place, week, names, last, hasPicks }: ThreadRowProps) {
+function ThreadRow({ place, week, names, warning, last, hasPicks }: ThreadRowProps) {
   const { meal, slot, weekday, mealType } = place;
   const text = meal ? describeMeal(meal, names) : null;
   const pickFirst = !meal && !hasPicks;
@@ -222,6 +214,7 @@ function ThreadRow({ place, week, names, last, hasPicks }: ThreadRowProps) {
         <Text className={`text-body ${text ? 'text-foreground' : 'text-muted'}`}>
           {text?.detail ?? (pickFirst ? 'Pick some dishes first' : 'Tap to choose')}
         </Text>
+        {warning && <Text className="text-meta text-muted">{warning}</Text>}
       </View>
       <View className="h-[52px] justify-center">
         <Icon name="forward" size={18} color={colors.muted} />

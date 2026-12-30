@@ -1,17 +1,15 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
-import { getDiet, setDiet } from '@/shared/profile/diet';
+import { getDiet } from '@/shared/profile/diet';
 import { LinkRow } from '@/shared/ui/link-row';
 import { Pill } from '@/shared/ui/pill';
 
 import { CardPlate } from '../components/meal-row';
 import { Plate } from '../components/plate';
-import { DIETS, MEAL_TYPES, type MealType } from '../constants';
-import { dietLabels, mealLabels } from '../labels';
+import { MEAL_TYPES, type MealType } from '../constants';
+import { mealLabels } from '../labels';
 import { getNevers, getPicks, PICKS_FOR_A_WEEK } from '../preferences';
 import type { MealCard } from '../queries';
 
@@ -26,46 +24,22 @@ const covers: Record<MealType, { about: string; dishIds: string[]; pairingIds: s
   dinner: { about: 'Curries, rice dishes', dishIds: ['roti'], pairingIds: ['palak-paneer'] },
 };
 
-export function PickMealsScreen() {
-  const db = useDb();
-  const insets = useSafeAreaInsets();
-  const { diet, picks, neverCount } = useQuery((d) => {
-    const current = getDiet(d);
-    return { diet: current, picks: getPicks(d, current), neverCount: getNevers(d).length };
-  });
+export function DishesTab() {
+  const { picks, neverCount } = useQuery((d) => ({
+    picks: getPicks(d, getDiet(d)),
+    neverCount: getNevers(d).length,
+  }));
 
   return (
-    <ScrollView
-      className="flex-1 bg-background"
-      contentContainerStyle={{ paddingTop: insets.top, paddingBottom: 24 }}
-    >
-      <View className="px-4 pb-4 pt-5">
-        <Text accessibilityRole="header" className="text-heading font-semibold text-foreground">
-          What do you like to eat?
-        </Text>
-        <Text className="text-body text-muted">
-          Pick {PICKS_FOR_A_WEEK} for each meal to avoid repeats.
-        </Text>
-        <View accessibilityRole="radiogroup" accessibilityLabel="I eat" className="mt-4 flex-row gap-2">
-          {DIETS.map((d) => (
-            <Pill
-              key={d}
-              label={dietLabels[d]}
-              size="small"
-              filled={d === diet}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: d === diet }}
-              onPress={() => setDiet(db, d)}
-            />
-          ))}
-        </View>
-      </View>
+    <ScrollView className="flex-1" contentContainerClassName="pb-6">
+      <Text className="p-4 text-body text-muted">
+        Pick {PICKS_FOR_A_WEEK} for each meal to avoid repeats.
+      </Text>
 
       {MEAL_TYPES.map((meal) => (
         <MealSection key={meal} meal={meal} picks={picks[meal]} />
       ))}
 
-      <LinkRow label="Meal times" onPress={() => router.push('/meal-times')} />
       <LinkRow
         label="Dishes you never want"
         detail={String(neverCount)}

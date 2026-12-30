@@ -24,6 +24,10 @@ export const ALLERGENS = [
 ] as const;
 export type Allergen = (typeof ALLERGENS)[number];
 
+/** What a health issue can ask you to avoid. */
+export const AVOIDABLES = [...ALLERGENS, 'deep_fried'] as const;
+export type Avoidable = (typeof AVOIDABLES)[number];
+
 export const PREFERENCE_STATUSES = ['liked', 'never'] as const;
 export type PreferenceStatus = (typeof PREFERENCE_STATUSES)[number];
 

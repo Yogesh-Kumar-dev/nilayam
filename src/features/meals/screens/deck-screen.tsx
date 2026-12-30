@@ -14,7 +14,8 @@ import { DeckCard } from '../components/deck-card';
 import { NeverSheet } from '../components/never-sheet';
 import { SwipeCard, type SwipeCardHandle, type SwipeDirection } from '../components/swipe-card';
 import type { MealType } from '../constants';
-import { mealLabels } from '../labels';
+import { mealLabels, warningText } from '../labels';
+import { mealFromOptions } from '../plan/fill';
 import {
   clearPreference,
   getDeck,
@@ -25,6 +26,7 @@ import {
   setNeverReason,
 } from '../preferences';
 import type { MealCard } from '../queries';
+import { getSuitability } from '../suitability';
 
 type Action = 'liked' | 'never' | 'skipped';
 
@@ -41,6 +43,7 @@ export function DeckScreen({ meal }: { meal: MealType }) {
 
   // The deck is read once. Skipped cards come back the next time it opens.
   const [deck] = useState(() => getDeck(db, meal, getDiet(db)));
+  const [suitability] = useState(() => getSuitability(db, getDiet(db)));
   const [history, setHistory] = useState<Action[]>([]);
   const [liked, setLiked] = useState(() => getPicks(db, getDiet(db))[meal].length);
   const [choices, setChoices] = useState<Record<string, string[]>>({});
@@ -130,6 +133,7 @@ export function DeckScreen({ meal }: { meal: MealType }) {
                   <DeckCard
                     card={c}
                     selected={selectedFor(c)}
+                    warning={warningText(suitability.warnings(mealFromOptions(c, selectedFor(c))))}
                     onSelect={(ids) => setChoices((all) => ({ ...all, [c.id]: ids }))}
                   />
                 </SwipeCard>

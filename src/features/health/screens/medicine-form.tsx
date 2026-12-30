@@ -1,0 +1,271 @@
+import { Redirect } from 'expo-router';
+import { useState } from 'react';
+import { Keyboard, Text, View } from 'react-native';
+
+import { useDb } from '@/shared/db/provider';
+import {
+  addDays,
+  countDays,
+  daysBetween,
+  EVERY_DAY,
+  formatDayFrom,
+  formatTime,
+} from '@/shared/lib/dates';
+import { useToday } from '@/shared/lib/use-today';
+import { DateSheet } from '@/shared/ui/date-sheet';
+import { Choices, DeleteButton, Field, FormScreen, Section, ValueRow } from '@/shared/ui/form';
+import { Pill } from '@/shared/ui/pill';
+import { goBack } from '@/shared/ui/screen-header';
+import { TimeSheet } from '@/shared/ui/time-sheet';
+import { WeekdayPicker } from '@/shared/ui/weekday-picker';
+
+import { FOOD_TIMINGS } from '../constants';
+import { getIssues } from '../issues';
+import { foodLabels, lastDay } from '../labels';
+import {
+  deleteMedicine,
+  getMedicines,
+  isFinished,
+  saveMedicine,
+  type MedicineInput,
+} from '../medicines';
+
+const foods = FOOD_TIMINGS.map((value) => ({ value, label: foodLabels[value] }));
+const USUAL_TIMES = [8 * 60 + 30, 13 * 60 + 30, 20 * 60 + 30];
+const COURSES = [3, 5, 7];
+
+export function MedicineForm({ id, issueId }: { id?: number; issueId?: number }) {
+  const db = useDb();
+  const today = useToday();
+  const [saved] = useState(() => getMedicines(db).find((m) => m.id === id));
+  // Issues you still have, and the one it is already linked to.
+  const [issues] = useState(() =>
+    getIssues(db).filter((i) => !i.endedOn || i.id === saved?.issueId),
+  );
+  const [medicine, setMedicine] = useState<MedicineInput>(
+    saved ?? {
+      name: '',
+      dose: '',
+      issueId: issues.some((i) => i.id === issueId) ? (issueId ?? null) : null,
+      food: 'any',
+      startsOn: today,
+      endsOn: null,
+      daysMask: EVERY_DAY,
+      times: [],
+    },
+  );
+  // How long to take it is never guessed.
+  const [lengthChosen, setLengthChosen] = useState(saved !== undefined);
+  const [sheet, setSheet] = useState<'time' | 'startsOn' | 'endsOn' | null>(null);
+  // A new key each time one opens, so the sheet starts from the current value.
+  const [opened, setOpened] = useState(0);
+  const [picking, setPicking] = useState<'startsOn' | 'endsOn'>('startsOn');
+
+  if (id !== undefined && !saved) return <Redirect href="/health" />;
+
+  const { startsOn, endsOn, times } = medicine;
+  const change = (next: Partial<MedicineInput>) => setMedicine((m) => ({ ...m, ...next }));
+  const openSheet = (which: NonNullable<typeof sheet>) => {
+    Keyboard.dismiss();
+    if (which !== 'time') setPicking(which);
+    setOpened((n) => n + 1);
+    setSheet(which);
+  };
+  const toggleTime = (time: number) =>
+    change({
+      times: times.includes(time)
+        ? times.filter((t) => t !== time)
+        : [...times, time].sort((a, b) => a - b),
+    });
+  const setLength = (last: string | null) => {
+    setLengthChosen(true);
+    change({ endsOn: last });
+  };
+
+  const course = endsOn ? daysBetween(startsOn, endsOn) + 1 : null;
+  const custom = lengthChosen && course !== null && !COURSES.includes(course);
+  const missing = !medicine.name.trim()
+    ? 'Add the medicine’s name.'
+    : !medicine.dose.trim()
+      ? 'Add how much to take.'
+      : times.length === 0
+        ? 'Choose at least one time.'
+        : !lengthChosen
+          ? 'Choose how long to take it.'
+          : null;
+
+  const save = (values: MedicineInput = medicine) => {
+    const { name, dose, food, daysMask } = values;
+    saveMedicine(
+      db,
+      {
+        name,
+        dose,
+        food,
+        daysMask,
+        issueId: values.issueId,
+        startsOn: values.startsOn,
+        endsOn: values.endsOn,
+        times: values.times,
+      },
+      id,
+    );
+    goBack();
+  };
+
+  return (
+    <FormScreen
+      title={id ? 'Medicine' : 'Add a medicine'}
+      saveLabel="Save"
+      missing={missing}
+      onSave={() => save()}
+    >
+      <Field
+        label="Name"
+        value={medicine.name}
+        onChange={(name) => change({ name })}
+        placeholder="As written on the pack"
+      />
+      <Field
+        label="Dose"
+        value={medicine.dose}
+        onChange={(dose) => change({ dose })}
+        placeholder="Such as 1 tablet or 10 ml"
+      />
+      <Section label="When do you take it?">
+        <View className="flex-row flex-wrap gap-x-2 gap-y-2.5">
+          {[...new Set([...USUAL_TIMES, ...times])]
+            .sort((a, b) => a - b)
+            .map((time) => {
+              const on = times.includes(time);
+              return (
+                <Pill
+                  key={time}
+                  label={formatTime(time)}
+                  size="small"
+                  filled={on}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  onPress={() => toggleTime(time)}
+                />
+              );
+            })}
+          <Pill label="Another time" size="small" onPress={() => openSheet('time')} />
+        </View>
+      </Section>
+      <Section label="With food?">
+        <Choices
+          label="With food?"
+          options={foods}
+          value={medicine.food}
+          onChange={(food) => change({ food })}
+        />
+      </Section>
+      <Section
+        label="On which days?"
+        hint={countDays(medicine.daysMask) === 7 ? 'Every day' : 'Only the days marked'}
+      >
+        <WeekdayPicker
+          label="Take it"
+          value={medicine.daysMask}
+          onChange={(daysMask) => change({ daysMask })}
+        />
+      </Section>
+      <ValueRow
+        label="First day"
+        value={startsOn === today ? 'Today' : formatDayFrom(startsOn, today)}
+        onPress={() => openSheet('startsOn')}
+      />
+      <Section
+        label="For how long?"
+        hint={
+          lengthChosen && endsOn ? `Last day is ${formatDayFrom(endsOn, today)}` : undefined
+        }
+      >
+        <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-x-2 gap-y-2.5">
+          {[
+            { label: 'Ongoing', on: lengthChosen && endsOn === null, press: () => setLength(null) },
+            ...COURSES.map((n) => ({
+              label: `${n} days`,
+              on: lengthChosen && course === n,
+              press: () => setLength(lastDay(startsOn, n)),
+            })),
+            { label: 'Until a date', on: custom, press: () => openSheet('endsOn') },
+          ].map(({ label, on, press }) => (
+            <Pill
+              key={label}
+              label={label}
+              size="small"
+              filled={on}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              onPress={press}
+            />
+          ))}
+        </View>
+      </Section>
+      {issues.length > 0 && (
+        <Section label="What is it for?">
+          <Choices
+            label="What is it for?"
+            options={[
+              ...issues.map((i) => ({ value: String(i.id), label: i.name })),
+              { value: 'none', label: 'Something else' },
+            ]}
+            value={medicine.issueId === null ? 'none' : String(medicine.issueId)}
+            onChange={(value) => change({ issueId: value === 'none' ? null : Number(value) })}
+          />
+        </Section>
+      )}
+
+      {saved && id !== undefined && (
+        <View className="gap-3 p-4">
+          {!isFinished(saved, today) && (
+            <>
+              <Text className="text-body text-muted">
+                Check with your doctor before stopping a medicine early.
+              </Text>
+              <Pill
+                label="I’ve stopped taking it"
+                onPress={() => save({ ...saved, endsOn: addDays(today, -1) })}
+              />
+            </>
+          )}
+          <DeleteButton
+            label="Delete with its history"
+            onDelete={() => {
+              deleteMedicine(db, id);
+              goBack();
+            }}
+          />
+        </View>
+      )}
+
+      <TimeSheet
+        key={`time:${opened}`}
+        open={sheet === 'time'}
+        name="Take it"
+        value={9 * 60}
+        onClose={() => setSheet(null)}
+        onSave={(time) => {
+          if (!times.includes(time)) toggleTime(time);
+          setSheet(null);
+        }}
+      />
+      <DateSheet
+        key={`date:${opened}`}
+        open={sheet === picking}
+        title={picking === 'startsOn' ? 'First day' : 'Last day'}
+        value={medicine[picking] ?? startsOn}
+        min={picking === 'endsOn' ? startsOn : undefined}
+        onClose={() => setSheet(null)}
+        onSave={(day) => {
+          if (picking === 'endsOn') setLength(day);
+          // Moving the first day keeps the length of the course.
+          else change({ startsOn: day, endsOn: endsOn && addDays(endsOn, daysBetween(startsOn, day)) });
+          setSheet(null);
+        }}
+      />
+    </FormScreen>
+  );
+}

@@ -72,3 +72,35 @@ export function formatTime(minuteOfDay: number): string {
   const minute = String(minuteOfDay % 60).padStart(2, '0');
   return `${hour % 12 || 12}:${minute} ${hour < 12 ? 'am' : 'pm'}`;
 }
+
+/** Whole days from one day to another. */
+export const daysBetween = (from: string, to: string) =>
+  Math.round((toDate(to).getTime() - toDate(from).getTime()) / 86_400_000);
+
+/** "12 March", or "12 March 2024" in another year than `today`. */
+export const formatDayFrom = (key: string, today: string) =>
+  key.slice(0, 4) === today.slice(0, 4) ? formatDay(key) : `${formatDay(key)} ${key.slice(0, 4)}`;
+
+export const minutesNow = () => {
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes();
+};
+
+/** The first of a month, moved by a number of months. */
+export function addMonths(key: string, months: number): string {
+  const date = toDate(key);
+  return toKey(new Date(date.getFullYear(), date.getMonth() + months, 1, 12));
+}
+
+/** "March 2024" */
+export function formatMonth(key: string): string {
+  const date = toDate(key);
+  return `${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+// A set of weekdays is stored as one bit per day, Monday = 1 up to Sunday = 64.
+export const EVERY_DAY = 127;
+export const hasDay = (mask: number, weekday: number) => (mask & (1 << weekday)) !== 0;
+export const toggleDay = (mask: number, weekday: number) => mask ^ (1 << weekday);
+export const countDays = (mask: number) =>
+  WEEKDAYS.filter((_, weekday) => hasDay(mask, weekday)).length;

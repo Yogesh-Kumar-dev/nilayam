@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { formatTime } from '@/shared/lib/dates';
-import { Pill } from '@/shared/ui/pill';
-import { Tray } from '@/shared/ui/reacticx/tray';
-import { trayPalette } from '@/shared/ui/tray-palette';
+
+import { Pill } from './pill';
+import { Tray } from './reacticx/tray';
+import { trayPalette } from './tray-palette';
 
 type Props = { open: boolean; name: string; value: number; onSave: (v: number) => void; onClose: () => void };
 

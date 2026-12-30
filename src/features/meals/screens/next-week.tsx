@@ -1,14 +1,11 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
-import { addDays, formatDay, formatTime, formatWeek, mondayOf, WEEKDAYS } from '@/shared/lib/dates';
-import { useToday } from '@/shared/lib/use-today';
+import { formatDay, formatTime, formatWeek, WEEKDAYS } from '@/shared/lib/dates';
 import { getDiet } from '@/shared/profile/diet';
 import { Pill } from '@/shared/ui/pill';
-import { ScreenHeader } from '@/shared/ui/screen-header';
 import { Toggle } from '@/shared/ui/toggle';
 
 import { MealPlate } from '../components/meal-plate';
@@ -28,14 +25,8 @@ import {
 import { getSlots } from '../plan/slots';
 import { getPicks } from '../preferences';
 
-export function NextWeekScreen() {
-  const week = addDays(mondayOf(useToday()), 7);
-  return <NextWeek key={week} week={week} />;
-}
-
-function NextWeek({ week }: { week: string }) {
+export function NextWeek({ week }: { week: string }) {
   const db = useDb();
-  const insets = useSafeAreaInsets();
   const { diet, picks, names, slots, plan, places, changes } = useQuery((d) => {
     const current = getDiet(d);
     return {
@@ -50,19 +41,20 @@ function NextWeek({ week }: { week: string }) {
   const special = plan?.startsOn === week;
 
   return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <ScreenHeader title="Next week" subtitle={formatWeek(week)} />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+      <ScrollView className="flex-1" contentContainerClassName="pb-6">
+        <Text className="px-4 pt-3 text-body font-semibold text-foreground">{formatWeek(week)}</Text>
         {!plan ? (
-          <StartWeek
+          <View className="pt-3">
+            <StartWeek
             counts={countPicks(places, picks)}
             fillLabel="Fill next week"
             onFill={() => planWeek(db, week, diet)}
             onCopy={() => copyLastWeek(db, week)}
-          />
+            />
+          </View>
         ) : (
           <>
-            <Text className="px-4 pb-4 pt-2 text-center text-body text-muted">
+            <Text className="px-4 pb-4 text-body text-muted">
               {changes.size === 0
                 ? 'Same as your usual week. Tap a meal to change it.'
                 : `${changes.size} ${changes.size === 1 ? 'meal is' : 'meals are'} different from your usual week.`}
@@ -151,6 +143,5 @@ function NextWeek({ week }: { week: string }) {
           </>
         )}
       </ScrollView>
-    </View>
   );
 }

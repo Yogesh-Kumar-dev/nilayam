@@ -1,20 +1,19 @@
 import { and, desc, eq, gt, lte } from 'drizzle-orm';
 
 import type { SyncDb } from '@/shared/db/types';
-import { addDays } from '@/shared/lib/dates';
+import { addDays, hasDay } from '@/shared/lib/dates';
 
 import type { Diet } from '../constants';
-import { getNeverKeys, getPicks, isAllowed } from '../preferences';
+import { getNeverKeys, getPicks } from '../preferences';
 import {
-  dishes,
-  pairings,
   planEntries,
   planEntryDishes,
   planEntryPairings,
   weekPlans,
 } from '../schema';
+import { getSuitability } from '../suitability';
 import { fillPlaces, mealKey, sameMeal, type Meal, type Place } from './fill';
-import { getSlots, isOnDay, type Slot } from './slots';
+import { getSlots, type Slot } from './slots';
 
 type Plan = typeof weekPlans.$inferSelect;
 export type PlannedPlace = Place & { slot: Slot };
@@ -87,35 +86,27 @@ function readMeals(db: SyncDb, planId: number): Map<string, Meal> {
 }
 
 /**
- * A meal built on something swiped away as "never", or outside the diet, reads
- * as empty. The row stays, so undoing the swipe or the diet brings it back.
+ * A meal built on something swiped away as "never", outside the diet, or left
+ * out for a health issue reads as empty, and sides left out are dropped from
+ * the plate. The rows stay, so changing any of those brings the meal back.
  */
-function unwantedKeys(db: SyncDb, diet: Diet): Set<string> {
-  const keys = getNeverKeys(db);
-  for (const d of db.select().from(dishes).all()) {
-    if (!isAllowed(diet, d.diet)) keys.add(`dish:${d.id}`);
-  }
-  for (const p of db.select().from(pairings).all()) {
-    if (!isAllowed(diet, p.diet)) keys.add(`curry:${p.id}`);
-  }
-  return keys;
-}
-
 function readWeek(db: SyncDb, plan: Plan | null, diet: Diet): Week {
   const meals = plan ? readMeals(db, plan.id) : new Map<string, Meal>();
-  const unwanted = unwantedKeys(db, diet);
+  const never = getNeverKeys(db);
+  const suitability = getSuitability(db, diet);
   const slots = getSlots(db).filter((s) => s.enabled);
   const places = [0, 1, 2, 3, 4, 5, 6].flatMap((weekday) =>
     slots
-      .filter((slot) => isOnDay(slot, weekday))
+      .filter((slot) => hasDay(slot.daysMask, weekday))
       .map((slot) => {
-        const meal = meals.get(placeKey({ weekday, slotId: slot.id })) ?? null;
+        const saved = meals.get(placeKey({ weekday, slotId: slot.id }));
+        const meal = saved && !never.has(mealKey(saved)) ? suitability.meal(saved) : null;
         return {
           weekday,
           slotId: slot.id,
           mealType: slot.mealType,
           slot,
-          meal: meal && !unwanted.has(mealKey(meal)) ? meal : null,
+          meal,
         };
       }),
   );

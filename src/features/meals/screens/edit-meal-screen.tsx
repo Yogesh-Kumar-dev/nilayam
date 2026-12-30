@@ -13,12 +13,13 @@ import { goBack, ScreenHeader } from '@/shared/ui/screen-header';
 
 import { CardPlate } from '../components/meal-row';
 import { MealPlate } from '../components/meal-plate';
-import { mealLabels } from '../labels';
+import { mealLabels, warningText } from '../labels';
 import { describeMeal, getNames } from '../plan/describe';
 import { mealFromCard, mealKey, type Meal } from '../plan/fill';
 import { getWeek, isRepeating, saveMeal, type Scope } from '../plan/plans';
 import { getPicks } from '../preferences';
 import { getBaseExtras, getMealCards, type CardOption, type MealCard } from '../queries';
+import { getSuitability } from '../suitability';
 
 type Props = { week: string; weekday: number; slotId: string };
 
@@ -34,17 +35,20 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
   const db = useDb();
   const insets = useSafeAreaInsets();
   const today = useToday();
-  const { place, picks, all, names, baseExtras, repeats } = useQuery((d) => {
+  const { place, picks, all, names, baseExtras, bases, suitability, repeats } = useQuery((d) => {
     const diet = getDiet(d);
+    const fits = getSuitability(d, diet);
     const found = getWeek(d, week, diet).places.find(
       (p) => p.weekday === weekday && p.slotId === slotId,
     );
     return {
       place: found,
       picks: found ? getPicks(d, diet)[found.mealType] : [],
-      all: found ? getMealCards(d, found.mealType) : [],
+      all: found ? fits.cards(getMealCards(d, found.mealType)) : [],
       names: getNames(d),
-      baseExtras: getBaseExtras(d),
+      baseExtras: getBaseExtras(d).filter((e) => fits.allows('pairing', e.id)),
+      bases: BASES.filter((b) => b.ids.every((id) => fits.allows('dish', id))),
+      suitability: fits,
       repeats: isRepeating(d, week),
     };
   });
@@ -70,6 +74,7 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
       ? baseExtras.filter((e) => e.baseIds.some((id) => meal.dishIds.includes(id)))
       : (card?.options ?? []);
   const text = meal && describeMeal(meal, names);
+  const warning = meal && warningText(suitability.warnings(meal));
 
   const setBases = (ids: string[]) =>
     setMeal(
@@ -114,11 +119,12 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
           <Text className="text-center text-body text-muted">
             {text?.detail ?? 'Choose from your picks'}
           </Text>
+          {warning && <Text className="text-center text-meta text-muted">{warning}</Text>}
         </View>
 
         {meal?.mainId && (
           <Group label="Have it with">
-            {BASES.map(({ label, ids }) => (
+            {bases.map(({ label, ids }) => (
               <Pill
                 key={label}
                 label={label}

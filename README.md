@@ -2,7 +2,10 @@
 
 An offline-first home companion app. *Nilayam* (నిలయం) means home: one home, many rooms, where each room is a module.
 
-The first module is **meals**: swipe on the dishes you like, choose what goes with them, and get a plan for the week. Health and home care come later.
+It has two modules so far:
+
+- **Meals**: swipe on the dishes you like, choose what goes with them, and get a plan for the week.
+- **Health**: keep track of health issues and medicines, tick off each dose, and keep foods you avoid out of your meals.
 
 ## Status
 
@@ -14,12 +17,13 @@ Early development. So far:
 - Swipe decks for breakfast, lunch, snacks and dinner, with undo
 - Your picks for each meal, and a list of dishes you never want
 - A veg, egg or everything setting
-
 - A weekly plan filled from your picks. Repeats are kept apart and change their sides
 - Swap a meal for this week or for every week, and change or mix up next week
 - Meal times, with up to five snack times and a choice of days
+- Long-term, short-term and past health issues, with foods to avoid
+- Medicines with doses, times, days and a last day, and a list of what to take today
 
-Next: health history.
+Next: medicine reminders.
 
 ## Run it
 

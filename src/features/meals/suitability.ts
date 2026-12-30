@@ -1,0 +1,78 @@
+import { getAvoidedFoods } from '@/features/health/issues';
+import type { SyncDb } from '@/shared/db/types';
+
+import type { Avoidable, Diet } from './constants';
+import type { Meal } from './plan/fill';
+import type { MealCard } from './queries';
+import { dishAllergens, dishes, pairingAllergens, pairings } from './schema';
+
+const ALLOWED: Record<Diet, readonly Diet[]> = {
+  veg: ['veg'],
+  egg: ['veg', 'egg'],
+  nonveg: ['veg', 'egg', 'nonveg'],
+};
+
+/**
+ * Fits dishes to the diet and to foods that health issues say to avoid. It goes
+ * by how a dish is usually made, so nothing it lets through is known to be safe.
+ */
+export function getSuitability(db: SyncDb, diet: Diet) {
+  const { hide, warn } = getAvoidedFoods(db);
+  const contains = new Map<string, Avoidable[]>();
+  const blocked = new Set<string>();
+
+  const add = (key: string, food: Avoidable) => {
+    contains.set(key, [...(contains.get(key) ?? []), food]);
+    if (hide.has(food)) blocked.add(key);
+  };
+  for (const row of db.select().from(dishAllergens).all()) add(`dish:${row.dishId}`, row.allergen);
+  for (const row of db.select().from(pairingAllergens).all()) {
+    add(`pairing:${row.pairingId}`, row.allergen);
+  }
+  for (const [kind, rows] of [
+    ['dish', db.select().from(dishes).all()],
+    ['pairing', db.select().from(pairings).all()],
+  ] as const) {
+    for (const row of rows) {
+      const key = `${kind}:${row.id}`;
+      if (!ALLOWED[diet].includes(row.diet)) blocked.add(key);
+      if (row.isDeepFried) add(key, 'deep_fried');
+    }
+  }
+
+  const allows = (kind: 'dish' | 'pairing', id: string) => !blocked.has(`${kind}:${id}`);
+
+  /** Null if the card doesn't fit. Otherwise only the options that do. */
+  const card = (c: MealCard): MealCard | null => {
+    const isCurry = c.kind === 'curry';
+    if (!allows(isCurry ? 'pairing' : 'dish', c.id)) return null;
+    const options = c.options.filter((o) => allows(isCurry ? 'dish' : 'pairing', o.id));
+    if (!isCurry) return { ...c, options };
+    if (options.length === 0) return null;
+    // A curry always needs a base, so take the one that is left.
+    const hasBase = options.some((o) => o.isDefault);
+    return { ...c, options: hasBase ? options : options.map((o) => ({ ...o, isDefault: true })) };
+  };
+
+  const cards = (all: readonly MealCard[]) => all.flatMap((c) => card(c) ?? []);
+
+  const meal = (m: Meal): Meal | null => {
+    if (m.mainId && !allows('pairing', m.mainId)) return null;
+    const dishIds = m.dishIds.filter((id) => allows('dish', id));
+    if (dishIds.length === 0) return null;
+    return { ...m, dishIds, extraIds: m.extraIds.filter((id) => allows('pairing', id)) };
+  };
+
+  /** Foods on the plate that an issue asks to be warned about. */
+  const warnings = (m: Meal): Avoidable[] => {
+    const keys = [
+      ...m.dishIds.map((id) => `dish:${id}`),
+      ...[...(m.mainId ? [m.mainId] : []), ...m.extraIds].map((id) => `pairing:${id}`),
+    ];
+    return [...warn].filter((food) => keys.some((key) => contains.get(key)?.includes(food)));
+  };
+
+  return { allows, cards, meal, warnings };
+}
+
+export type Suitability = ReturnType<typeof getSuitability>;

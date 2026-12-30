@@ -31,6 +31,7 @@ export const dishes = sqliteTable('dishes', {
   diet: text('diet', { enum: DIETS }).notNull(),
   /** Rice and roti. Never swiped on: at lunch and dinner you swipe on curries. */
   isBase: integer('is_base', { mode: 'boolean' }).notNull().default(false),
+  isDeepFried: integer('is_deep_fried', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const dishMealTypes = sqliteTable(
@@ -64,6 +65,7 @@ export const pairings = sqliteTable('pairings', {
   about: text('about').notNull(),
   prepMinutes: integer('prep_minutes').notNull(),
   diet: text('diet', { enum: DIETS }).notNull(),
+  isDeepFried: integer('is_deep_fried', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const pairingAllergens = sqliteTable(

@@ -10,6 +10,7 @@ import {
   pairingPreferenceBases,
   pairingPreferences,
 } from './schema';
+import { getSuitability } from './suitability';
 
 /** Enough different picks to fill a week without a repeat. */
 export const PICKS_FOR_A_WEEK = 7;
@@ -18,14 +19,6 @@ export type CardRef = Pick<MealCard, 'kind' | 'id'>;
 export type NeverCard = { card: MealCard; meals: MealType[]; reason: NeverReason | null };
 
 const keyOf = (ref: CardRef) => `${ref.kind}:${ref.id}`;
-
-const ALLOWED: Record<Diet, readonly Diet[]> = {
-  veg: ['veg'],
-  egg: ['veg', 'egg'],
-  nonveg: ['veg', 'egg', 'nonveg'],
-};
-
-export const isAllowed = (diet: Diet, food: Diet) => ALLOWED[diet].includes(food);
 
 // ------------------------------------------------------------------- Writing
 
@@ -193,8 +186,9 @@ export function getDeck(db: SyncDb, meal: MealType, diet: Diet): MealCard[] {
       .filter((p) => p.status === 'never' || p.mealType === meal)
       .map((p) => p.key),
   );
-  return getMealCards(db, meal)
-    .filter((c) => isAllowed(diet, c.diet) && !decided.has(keyOf(c)))
+  return getSuitability(db, diet)
+    .cards(getMealCards(db, meal))
+    .filter((c) => !decided.has(keyOf(c)))
     .sort((a, b) => mixedOrder(meal + keyOf(a)) - mixedOrder(meal + keyOf(b)));
 }
 
@@ -208,6 +202,7 @@ export const getNeverKeys = (db: SyncDb) => neverKeys(readPreferences(db));
 export function getPicks(db: SyncDb, diet: Diet): Record<MealType, MealCard[]> {
   const preferences = readPreferences(db);
   const never = neverKeys(preferences);
+  const suitability = getSuitability(db, diet);
 
   const picksFor = (meal: MealType) => {
     const liked = new Map(
@@ -216,8 +211,8 @@ export function getPicks(db: SyncDb, diet: Diet): Record<MealType, MealCard[]> {
         .map((p) => [p.key, p.options]),
     );
     if (liked.size === 0) return [];
-    return getMealCards(db, meal)
-      .filter((c) => liked.has(keyOf(c)) && isAllowed(diet, c.diet))
+    const chosen = getMealCards(db, meal)
+      .filter((c) => liked.has(keyOf(c)))
       .map((c) => ({
         ...c,
         options: c.options.map((o) => ({
@@ -225,6 +220,7 @@ export function getPicks(db: SyncDb, diet: Diet): Record<MealType, MealCard[]> {
           isDefault: liked.get(keyOf(c))?.has(o.id) ?? false,
         })),
       }));
+    return suitability.cards(chosen);
   };
 
   return {
