@@ -10,11 +10,16 @@ export const getNames = (db: SyncDb): Names => ({
   pairings: new Map(db.select().from(pairings).all().map((p) => [p.id, p.name])),
 });
 
-/** "Gutti vankaya" and "With rice, rasam", or "Idli" and "With sambar". */
+/** ["rice", "rasam"] as "Rice, rasam". */
+export const listBeside = (names: string[]) => {
+  const text = names.join(', ').toLowerCase();
+  return text ? text[0].toUpperCase() + text.slice(1) : 'On its own';
+};
+
+/** "Gutti vankaya" and "Rice, rasam", or "Idli" and "Sambar". */
 export function describeMeal(meal: Meal, names: Names): { title: string; detail: string } {
   const dishNames = meal.dishIds.map((id) => names.dishes.get(id) ?? id);
   const extras = meal.extraIds.map((id) => names.pairings.get(id) ?? id);
   const title = meal.mainId ? (names.pairings.get(meal.mainId) ?? meal.mainId) : dishNames.join('');
-  const beside = [...(meal.mainId ? dishNames : []), ...extras].map((name) => name.toLowerCase());
-  return { title, detail: beside.length > 0 ? `With ${beside.join(', ')}` : 'On its own' };
+  return { title, detail: listBeside([...(meal.mainId ? dishNames : []), ...extras]) };
 }

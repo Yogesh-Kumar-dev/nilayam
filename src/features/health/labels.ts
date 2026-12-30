@@ -24,6 +24,9 @@ export const foodLabels: Record<FoodTiming, string> = {
 const list = (items: string[]) =>
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
+/** "8:30 am and 8:30 pm" */
+export const listTimes = (times: number[]) => list(times.map(formatTime));
+
 /** "Since 12 March 2024", "Started 28 December, day 3" or "3 to 6 August" */
 export function describeIssue(issue: Issue, today: string): string {
   const { startedOn, endedOn, kind } = issue;
@@ -44,7 +47,7 @@ export function describeMedicine(m: Medicine): string {
     countDays(m.daysMask) === 7
       ? ''
       : ` on ${list(WEEKDAYS.filter((_, i) => hasDay(m.daysMask, i)).map((d) => d.slice(0, 3)))}`;
-  return `${m.dose}${food}, ${list(m.times.map(formatTime))}${days}`;
+  return `${m.dose}${food}, ${listTimes(m.times)}${days}`;
 }
 
 /** What is left of a course: "2 days left", "Last day" or "Starts 4 January". */

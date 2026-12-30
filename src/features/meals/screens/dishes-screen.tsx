@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDb } from '@/shared/db/provider';
-import { ScreenHeader } from '@/shared/ui/screen-header';
+import { TaskScreen } from '@/shared/ui/task-screen';
 
 import { MealRow } from '../components/meal-row';
 import { MealTabs } from '../components/meal-tabs';
@@ -18,16 +18,16 @@ export function DishesScreen() {
   const cards = useMemo(() => getMealCards(db, meal), [db, meal]);
 
   return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <ScreenHeader title="All dishes" />
+    <TaskScreen room="meals" title="All dishes" scroll={false}>
       <MealTabs value={meal} onChange={setMeal} />
       <FlatList
         key={meal}
         data={cards}
         keyExtractor={(card) => `${card.kind}:${card.id}`}
         renderItem={({ item }) => <MealRow card={item} />}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
+        contentContainerClassName="gap-2.5 px-4 pt-3"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       />
-    </View>
+    </TaskScreen>
   );
 }

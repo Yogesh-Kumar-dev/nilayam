@@ -1,14 +1,18 @@
 import { useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TextInput, View } from 'react-native';
 
+import type { RoomName } from '@/shared/theme/colors';
 import { colors } from '@/shared/theme/colors';
 
+import { Button } from './button';
+import { Chip } from './chip';
 import { Icon } from './icon';
-import { Pill } from './pill';
-import { ScreenHeader } from './screen-header';
+import { TaskScreen } from './task-screen';
+import { Text } from './text';
+import { Lines, Tile } from './tile';
 
 type FormScreenProps = {
+  room: RoomName;
   title: string;
   saveLabel: string;
   /** What is still needed. Shown above the button, which waits for it. */
@@ -17,36 +21,36 @@ type FormScreenProps = {
   children: ReactNode;
 };
 
-export function FormScreen({ title, saveLabel, missing, onSave, children }: FormScreenProps) {
-  const insets = useSafeAreaInsets();
+export function FormScreen({ room, title, saveLabel, missing, onSave, children }: FormScreenProps) {
   return (
-    <KeyboardAvoidingView
-      behavior="padding"
-      style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}
+    <TaskScreen
+      room={room}
+      title={title}
+      footer={
+        <>
+          {missing && <Text className="text-center text-sub text-muted">{missing}</Text>}
+          <Button label={saveLabel} main disabled={missing !== null} onPress={onSave} />
+        </>
+      }
     >
-      <ScreenHeader title={title} />
-      <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
-        {children}
-      </ScrollView>
-      <View
-        className="border-t border-line px-4 pt-3"
-        style={{ paddingBottom: insets.bottom + 12 }}
-      >
-        {missing && <Text className="mb-3 text-center text-body text-muted">{missing}</Text>}
-        <Pill label={saveLabel} filled disabled={missing !== null} onPress={onSave} />
-      </View>
-    </KeyboardAvoidingView>
+      {children}
+    </TaskScreen>
   );
 }
 
-type SectionProps = { label: string; hint?: string; children: ReactNode };
+type SectionProps = { label: string; hint?: string; action?: ReactNode; children?: ReactNode };
 
-export function Section({ label, hint, children }: SectionProps) {
+export function Section({ label, hint, action, children }: SectionProps) {
   return (
-    <View className="border-b border-line px-4 py-4">
-      <Text className="text-body font-semibold text-foreground">{label}</Text>
-      {hint && <Text className="text-body text-muted">{hint}</Text>}
-      <View className="mt-3">{children}</View>
+    <View className="gap-2.5 pt-1.5">
+      <View className="flex-row items-center gap-3">
+        <View className="flex-1">
+          <Text className="font-semibold text-body text-foreground">{label}</Text>
+          {hint && <Text className="text-sub text-muted">{hint}</Text>}
+        </View>
+        {action}
+      </View>
+      {children}
     </View>
   );
 }
@@ -58,12 +62,15 @@ type FieldProps = {
   placeholder: string;
   multiline?: boolean;
   number?: boolean;
+  className?: string;
 };
 
-export function Field({ label, value, onChange, placeholder, multiline, number }: FieldProps) {
+export function Field({ label, value, onChange, placeholder, multiline, number, className = '' }: FieldProps) {
   return (
-    <View className="border-b border-line px-4 pb-1 pt-4">
-      <Text className="text-body font-semibold text-foreground">{label}</Text>
+    <Tile className={`rounded-2xl px-3.5 pt-2 ${className}`}>
+      <Text aria-hidden className="text-meta text-muted">
+        {label}
+      </Text>
       <TextInput
         accessibilityLabel={label}
         value={value}
@@ -71,35 +78,47 @@ export function Field({ label, value, onChange, placeholder, multiline, number }
         placeholder={placeholder}
         placeholderTextColor={colors.muted}
         selectionColor={colors.foreground}
-        keyboardAppearance="dark"
+        keyboardAppearance="light"
         maxLength={multiline ? 500 : 60}
         multiline={multiline}
         keyboardType={number ? 'number-pad' : 'default'}
-        className="min-h-11 py-2.5 text-body text-foreground outline-none"
+        className={`min-h-9 pb-2 pt-0.5 text-title text-foreground outline-none ${
+          value ? 'font-semibold' : 'font-regular'
+        }`}
       />
-    </View>
+    </Tile>
   );
 }
+
+/** Choices that wrap onto as many lines as they need. */
+export const Wrap = ({ children }: { children: ReactNode }) => (
+  <View className="flex-row flex-wrap gap-2">{children}</View>
+);
 
 type ChoicesProps<T extends string> = {
   label: string;
   options: readonly { value: T; label: string }[];
   value: T | null;
   onChange: (value: T) => void;
+  /** Shares one row equally. For two or three short ones. */
+  wide?: boolean;
 };
 
 /** One of a few. */
-export function Choices<T extends string>({ label, options, value, onChange }: ChoicesProps<T>) {
+export function Choices<T extends string>({ label, options, value, onChange, wide }: ChoicesProps<T>) {
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} className="flex-row flex-wrap gap-2">
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      className={`flex-row gap-2 ${wide ? '' : 'flex-wrap'}`}
+    >
       {options.map((o) => (
-        <Pill
+        <Chip
           key={o.value}
           label={o.label}
-          size="small"
-          filled={o.value === value}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: o.value === value }}
+          on={o.value === value}
+          role="radio"
+          wide={wide}
           onPress={() => onChange(o.value)}
         />
       ))}
@@ -111,17 +130,11 @@ type ValueRowProps = { label: string; value: string; onPress: () => void };
 
 export function ValueRow({ label, value, onPress }: ValueRowProps) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      className="h-14 flex-row items-center justify-between border-b border-line px-4 active:opacity-60"
-    >
-      <Text className="text-body font-semibold text-foreground">{label}</Text>
-      <View className="flex-row items-center gap-1.5">
-        <Text className="text-body text-muted">{value}</Text>
-        <Icon name="forward" size={18} color={colors.muted} />
-      </View>
-    </Pressable>
+    <Tile onPress={onPress}>
+      <Lines title={label} />
+      <Text className="text-body text-muted">{value}</Text>
+      <Icon name="forward" size={18} />
+    </Tile>
   );
 }
 
@@ -129,7 +142,7 @@ export function ValueRow({ label, value, onPress }: ValueRowProps) {
 export function DeleteButton({ label, onDelete }: { label: string; onDelete: () => void }) {
   const [sure, setSure] = useState(false);
   return (
-    <Pill
+    <Button
       label={sure ? 'Tap again to delete' : label}
       onPress={() => (sure ? onDelete() : setSure(true))}
     />

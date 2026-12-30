@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { Fragment } from 'react';
 
 import { avoidableLabels } from '@/features/meals/labels';
 import { useQuery } from '@/shared/db/use-query';
+import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
-import { Pill } from '@/shared/ui/pill';
+import { GroupTitle, Row } from '@/shared/ui/tile';
 
-import { GroupTitle, Row } from '../components/list';
 import { getIssues, type Issue } from '../issues';
 import { describeIssue, kindLabels } from '../labels';
 import { getMedicines, isFinished } from '../medicines';
@@ -49,10 +49,10 @@ export function IssuesTab({ today }: { today: string }) {
   };
 
   return (
-    <ScrollView className="flex-1" contentContainerClassName="pb-6">
+    <>
       {groups.map(({ label, items, past }) =>
         items.length === 0 ? null : (
-          <View key={label}>
+          <Fragment key={label}>
             <GroupTitle label={label} />
             {items.map((issue) => (
               <Row
@@ -69,12 +69,10 @@ export function IssuesTab({ today }: { today: string }) {
                 onPress={() => router.push({ pathname: '/issue', params: { id: String(issue.id) } })}
               />
             ))}
-          </View>
+          </Fragment>
         ),
       )}
-      <View className="p-4">
-        <Pill label="Add a health issue" onPress={add} />
-      </View>
-    </ScrollView>
+      <Button label="Add a health issue" main onPress={add} />
+    </>
   );
 }

@@ -1,5 +1,8 @@
 import { createContext, use, useEffect, useState, type PropsWithChildren } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
+
+import { Button } from '@/shared/ui/button';
+import { Text } from '@/shared/ui/text';
 
 import { getDb, type Db } from './client';
 
@@ -32,20 +35,18 @@ export function DbProvider({ children, onSettled }: Props) {
   if (error) {
     return (
       <View className="flex-1 items-center justify-center gap-3 bg-background px-8">
-        <Text className="text-center text-title font-semibold text-foreground">
+        <Text className="text-center font-display text-heading text-foreground">
           Your data couldn’t be opened
         </Text>
         <Text className="text-center text-body text-muted">{error.message}</Text>
-        <Pressable
-          accessibilityRole="button"
-          className="mt-2 h-11 justify-center rounded-full bg-foreground px-6 active:opacity-80"
+        <Button
+          label="Try again"
+          main
           onPress={() => {
             setError(null);
             setAttempt((n) => n + 1);
           }}
-        >
-          <Text className="text-body font-semibold text-background">Try again</Text>
-        </Pressable>
+        />
       </View>
     );
   }

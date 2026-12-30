@@ -1,12 +1,16 @@
 import { router } from 'expo-router';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
-import { formatDay, formatTime, minutesNow, timeOn, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
+import { formatTime, minutesNow, timeOn, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
 import { useMinute } from '@/shared/lib/use-minute';
+import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
-import { Pill } from '@/shared/ui/pill';
+import { Icon } from '@/shared/ui/icon';
+import { Text } from '@/shared/ui/text';
+import { Lines, Tile } from '@/shared/ui/tile';
+import { Windows } from '@/shared/ui/windows';
 
 import { foodLabels } from '../labels';
 import { getDoses, getMedicines, markDose, undoDose, type Dose } from '../medicines';
@@ -28,8 +32,19 @@ export function TodayTab({ today }: { today: string }) {
     const minutes = Math.floor((now - due) / 60_000);
     return minutes >= LATE_AFTER ? minutes : 0;
   };
-  const left = doses.filter((d) => d.outcome === null).length;
+  const count = (outcome: Dose['outcome']) => doses.filter((d) => d.outcome === outcome).length;
+  const taken = count('taken');
+  const skipped = count('skipped');
   const late = doses.filter((d) => lateness(d) > 0).length;
+  const coming = count(null) - late;
+  const summary = [
+    taken > 0 && `${taken} taken`,
+    skipped > 0 && `${skipped} skipped`,
+    late > 0 && `${late} late`,
+    coming > 0 && `${coming} to come`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   if (doses.length === 0) {
     return hasMedicines ? (
@@ -44,17 +59,22 @@ export function TodayTab({ today }: { today: string }) {
   }
 
   return (
-    <ScrollView className="flex-1" contentContainerClassName="pb-6">
-      <View className="border-b border-line p-4">
-        <Text className="text-body font-semibold text-foreground">
-          {WEEKDAYS[weekdayOf(today)]}, {formatDay(today)}
-        </Text>
-        <Text accessibilityLiveRegion="polite" className="text-body text-muted">
-          {left === 0 ? 'Nothing left to take' : `${left} left to take${late > 0 ? `, ${late} late` : ''}`}
-        </Text>
+    <>
+      <View className="flex-row items-center justify-between gap-3 pb-1">
+        <View className="flex-1">
+          <Text accessibilityRole="header" className="font-display text-heading text-foreground">
+            {WEEKDAYS[weekdayOf(today)]}
+          </Text>
+          <Text accessibilityLiveRegion="polite" className="text-sub text-muted">
+            {summary}
+          </Text>
+        </View>
+        {doses.length <= 6 && (
+          <Windows count={doses.length} lit={taken} width={26} height={36} gap={5} />
+        )}
       </View>
       {doses.map((dose) => (
-        <DoseRow
+        <DoseTile
           key={`${dose.medicineId}:${dose.minuteOfDay}`}
           dose={dose}
           late={lateness(dose)}
@@ -64,16 +84,16 @@ export function TodayTab({ today }: { today: string }) {
         />
       ))}
       {late > 0 && (
-        <Text className="p-4 text-body text-muted">
+        <Text className="px-1 pt-1.5 text-sub text-muted">
           Missed a dose? Follow the leaflet or ask your pharmacist. Don’t double the next one unless
           they say so.
         </Text>
       )}
-    </ScrollView>
+    </>
   );
 }
 
-type DoseRowProps = {
+type DoseTileProps = {
   dose: Dose;
   /** Minutes late, or 0. */
   late: number;
@@ -85,44 +105,45 @@ type DoseRowProps = {
 const lateText = (minutes: number) =>
   minutes < 60 ? `${minutes} min late` : `${Math.floor(minutes / 60)} hr late`;
 
-function DoseRow({ dose, late, onTake, onSkip, onUndo }: DoseRowProps) {
+function DoseTile({ dose, late, onTake, onSkip, onUndo }: DoseTileProps) {
   const { name, food, issueName, minuteOfDay, takenAt, outcome } = dose;
   const done = outcome !== null;
   const how = food === 'any' ? dose.dose : `${dose.dose} ${foodLabels[food].toLowerCase()}`;
   const about = `${name}, ${how}, ${formatTime(minuteOfDay)}`;
+  const above = [
+    formatTime(minuteOfDay),
+    late > 0 && lateText(late),
+    takenAt !== null && `${outcome} at ${formatTime(takenAt)}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
-    <View className="flex-row items-center gap-3 border-b border-line px-4 py-3.5">
-      <View className="flex-1">
-        <Text className={`text-meta ${late > 0 ? 'font-semibold text-foreground' : 'text-muted'}`}>
-          {formatTime(minuteOfDay)}
-          {late > 0 ? `, ${lateText(late)}` : ''}
-          {takenAt !== null ? `, ${outcome} at ${formatTime(takenAt)}` : ''}
-        </Text>
-        <Text className={`text-body font-semibold ${done ? 'text-muted' : 'text-foreground'}`}>
-          {name}
-        </Text>
-        <Text className={`text-body ${done ? 'text-muted' : 'text-foreground'}`}>{how}</Text>
-        {issueName && <Text className="text-body text-muted">For {issueName}</Text>}
-      </View>
+    <Tile>
+      <Lines
+        above={above}
+        alert={late > 0}
+        title={name}
+        lines={[how, issueName && `For ${issueName}`]}
+        quiet={outcome === 'skipped'}
+      />
       {late > 0 && (
-        <Pill label="Skip" accessibilityLabel={`Skip ${about}`} size="small" onPress={onSkip} />
+        <Button label="Skip" accessibilityLabel={`Skip ${about}`} size="small" onPress={onSkip} />
       )}
       {done ? (
-        <Pill
-          label={outcome === 'taken' ? 'Taken' : 'Skipped'}
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel={`${outcome === 'taken' ? 'Taken' : 'Skipped'}, undo ${about}`}
-          size="small"
           onPress={onUndo}
-        />
+          className="min-h-11 flex-row items-center gap-1.5 pl-2 active:opacity-60"
+        >
+          {outcome === 'taken' && <Icon name="check" size={20} strong />}
+          <Text className="font-semibold text-body text-foreground">
+            {outcome === 'taken' ? 'Taken' : 'Skipped'}
+          </Text>
+        </Pressable>
       ) : (
-        <Pill
-          label="Take"
-          accessibilityLabel={`Take ${about}`}
-          size="small"
-          filled
-          onPress={onTake}
-        />
+        <Button label="Take" accessibilityLabel={`Take ${about}`} size="small" main onPress={onTake} />
       )}
-    </View>
+    </Tile>
   );
 }

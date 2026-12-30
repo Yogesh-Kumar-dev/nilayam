@@ -1,9 +1,11 @@
 # Nilayam
 
 - Each module lives in `src/features/<name>` with its own tables, queries, seed and screens. `src/app` holds routes only.
-- The bottom bar holds modules only. A module's parts are tabs inside its `ModuleScreen`. Focused tasks and forms are routes of their own, without either bar.
-- Colours come from `src/shared/theme/colors.js`. Never hard-code one in a screen. Food drawings are the exception.
-- The look: near-black background, 1px dividers instead of cards, 15px text, nothing above 20px, pill buttons, and food as the only colour.
+- Nilayam means home, and each module is a room. The bottom bar holds modules only. A module's parts are the rooms inside its `RoomsScreen`: side doors at the top, a slim row of doors once scrolled. Focused tasks and forms are routes of their own on a `TaskScreen`, without either.
+- `RoomsScreen` does the scrolling, so a tab returns its parts without a `ScrollView`.
+- Colours come from `src/shared/theme/colors.js`. Never hard-code one in a screen. Food and wall drawings are the exception. Take a room's own colours from `useRoom`.
+- The look: coloured walls, white floor, things on pale `Tile`s, one dark main `Button` for each task, arches for doors, days and dates. `Windows` light up for progress, always beside words that say the same.
+- Use `Text` from `src/shared/ui/text.tsx`, not React Native's. Weights are font files: `font-medium`, `font-semibold`, `font-bold`, and `font-display` for names and numbers.
 - Put `className` on plain views, not on `Animated.View`, which ignores it. Animate a wrapper.
 - Gesture Handler 3: use the hooks (`usePanGesture`), not the `Gesture` builder.
 - SQLite is the source of truth. Zustand is for interface state only.

@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   interpolate,
@@ -9,6 +9,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+
+import { Text } from '@/shared/ui/text';
 
 export type SwipeDirection = 'left' | 'right';
 export type SwipeCardHandle = { swipe: (direction: SwipeDirection) => void };
@@ -32,6 +34,7 @@ type Props = {
 export function SwipeCard({ ref, active, enterFrom, onSwiped, children }: Props) {
   const { width } = useWindowDimensions();
   const away = width * 1.3;
+  const arch = (width - 32) / 2;
   const x = useSharedValue(enterFrom === 'left' ? -away : enterFrom === 'right' ? away : 0);
   const front = useSharedValue(active ? 1 : 0);
   const leaving = useRef(false);
@@ -83,7 +86,7 @@ export function SwipeCard({ ref, active, enterFrom, onSwiped, children }: Props)
   const cardStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: x.get() },
-      { translateY: interpolate(front.get(), [0, 1], [12, 0]) },
+      { translateY: interpolate(front.get(), [0, 1], [-6, 0]) },
       { rotate: `${x.get() / 24}deg` },
       { scale: interpolate(front.get(), [0, 1], [0.94, 1]) },
     ],
@@ -104,17 +107,21 @@ export function SwipeCard({ ref, active, enterFrom, onSwiped, children }: Props)
         pointerEvents={active ? 'auto' : 'none'}
         style={[styles.card, cardStyle]}
       >
-        <View className="flex-1 overflow-hidden rounded-3xl border border-line bg-surface">
+        {/* A doorway: its top is a half circle as wide as the card. */}
+        <View
+          className="flex-1 overflow-hidden bg-background"
+          style={{ borderTopLeftRadius: arch, borderTopRightRadius: arch }}
+        >
           {children}
         </View>
         <Animated.View aria-hidden pointerEvents="none" style={[styles.like, likeStyle]}>
-          <View className="rounded-full bg-foreground px-4 py-1.5">
-            <Text className="text-body font-semibold text-background">Like</Text>
+          <View className="rounded-[13px] bg-foreground px-4 py-2">
+            <Text className="font-semibold text-title text-background">Like</Text>
           </View>
         </Animated.View>
         <Animated.View aria-hidden pointerEvents="none" style={[styles.never, neverStyle]}>
-          <View className="rounded-full border border-outline bg-background px-4 py-1.5">
-            <Text className="text-body font-semibold text-foreground">Never</Text>
+          <View className="rounded-[13px] bg-foreground px-4 py-2">
+            <Text className="font-semibold text-title text-background">Never</Text>
           </View>
         </Animated.View>
       </Animated.View>
@@ -127,10 +134,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     right: 0,
-    bottom: 12,
+    bottom: 0,
     left: 0,
     transformOrigin: 'bottom',
   },
-  like: { position: 'absolute', top: 16, left: 16 },
-  never: { position: 'absolute', top: 16, right: 16 },
+  like: { position: 'absolute', top: 40, alignSelf: 'center' },
+  never: { position: 'absolute', top: 40, alignSelf: 'center' },
 });

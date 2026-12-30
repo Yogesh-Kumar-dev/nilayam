@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import {
   addDays,
@@ -10,11 +10,11 @@ import {
   WEEKDAYS,
   weekdayOf,
 } from '@/shared/lib/dates';
-import { colors } from '@/shared/theme/colors';
+import { useRoom } from '@/shared/theme/room';
 
 import { Icon } from './icon';
-import { Tray } from './reacticx/tray';
-import { trayPalette } from './tray-palette';
+import { Sheet } from './sheet';
+import { Text } from './text';
 
 type Props = {
   open: boolean;
@@ -28,6 +28,7 @@ type Props = {
 
 /** A month to tap a day in, with arrows for months and years. */
 export function DateSheet({ open, title, value, min, max, onSave, onClose }: Props) {
+  const { accent } = useRoom();
   const [month, setMonth] = useState(() => addMonths(value, 0));
   const blanks = weekdayOf(month);
   const next = addMonths(month, 1);
@@ -46,17 +47,15 @@ export function DateSheet({ open, title, value, min, max, onSave, onClose }: Pro
     >
       {Array.from({ length: icons }, (_, i) => (
         <View key={i} className={i > 0 ? '-ml-3' : ''}>
-          <Icon name={months < 0 ? 'back' : 'forward'} size={20} color={colors.foreground} />
+          <Icon name={months < 0 ? 'back' : 'forward'} size={22} />
         </View>
       ))}
     </Pressable>
   );
 
   return (
-    <Tray open={open} onOpenChange={(o) => !o && onClose()} theme="dark" palette={trayPalette}>
-      <Tray.Content>
-        <View className="px-4 pb-4 pt-3">
-          <Text className="text-center text-body text-muted">{title}</Text>
+    <Sheet open={open} onClose={onClose} title={title}>
+      <View>
           <View className="flex-row items-center justify-between">
             <View className="flex-row">
               {step('Previous year', -12, 2)}
@@ -65,7 +64,7 @@ export function DateSheet({ open, title, value, min, max, onSave, onClose }: Pro
             <Text
               accessibilityRole="header"
               accessibilityLiveRegion="polite"
-              className="text-title font-semibold text-foreground"
+              className="font-semibold text-title text-foreground"
             >
               {formatMonth(month)}
             </Text>
@@ -98,11 +97,12 @@ export function DateSheet({ open, title, value, min, max, onSave, onClose }: Pro
                     className="h-11 flex-1 items-center justify-center active:opacity-60"
                   >
                     <View
-                      className={`h-10 w-10 items-center justify-center rounded-full ${on ? 'bg-foreground' : ''} ${
+                      style={on ? { backgroundColor: accent } : undefined}
+                      className={`h-10 w-10 items-center justify-center rounded-b-lg rounded-t-3xl ${
                         off ? 'opacity-30' : ''
                       }`}
                     >
-                      <Text className={`text-body ${on ? 'font-semibold text-background' : 'text-foreground'}`}>
+                      <Text className={`text-body text-foreground ${on ? 'font-semibold' : 'font-regular'}`}>
                         {dayOfMonth(day)}
                       </Text>
                     </View>
@@ -111,8 +111,7 @@ export function DateSheet({ open, title, value, min, max, onSave, onClose }: Pro
               })}
             </View>
           ))}
-        </View>
-      </Tray.Content>
-    </Tray>
+      </View>
+    </Sheet>
   );
 }

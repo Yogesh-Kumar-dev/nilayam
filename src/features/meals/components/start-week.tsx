@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
 
-import { Pill } from '@/shared/ui/pill';
+import { Button } from '@/shared/ui/button';
+import { Text } from '@/shared/ui/text';
+import { Lines, Tile } from '@/shared/ui/tile';
 
 import { MEAL_TYPES } from '../constants';
 import { mealLabels } from '../labels';
@@ -27,36 +28,32 @@ export function StartWeek({ counts, fillLabel, onFill, onCopy }: Props) {
   const hasPicks = MEAL_TYPES.some((meal) => counts[meal].picked > 0 && counts[meal].needed > 0);
 
   return (
-    <View>
+    <>
       {MEAL_TYPES.map((meal) => {
         const { picked, needed } = counts[meal];
         return (
-          <View key={meal} className="flex-row items-center gap-3 border-t border-line p-4">
-            <View className="flex-1">
-              <Text className="text-body font-semibold text-foreground">{mealLabels[meal]}</Text>
-              <Text className="text-body text-muted">{summary(picked, needed)}</Text>
-            </View>
+          <Tile key={meal}>
+            <Lines title={mealLabels[meal]} lines={[summary(picked, needed)]} />
             {picked < needed && (
-              <Pill
+              <Button
                 label={picked === 0 ? 'Pick' : 'Pick more'}
                 accessibilityLabel={`Pick ${mealLabels[meal].toLowerCase()} dishes`}
                 size="small"
+                main={picked === 0 && !hasPicks}
                 onPress={() => router.push({ pathname: '/deck/[meal]', params: { meal } })}
               />
             )}
-          </View>
+          </Tile>
         );
       })}
-      <View className="gap-3 border-t border-line p-4">
-        {hasPicks ? (
-          <Pill label={fillLabel} filled onPress={onFill} />
-        ) : (
-          <Text className="text-body text-muted">
-            Pick at least one dish, then come back here to fill your week.
-          </Text>
-        )}
-        {onCopy && <Pill label="Same as last week" onPress={onCopy} />}
-      </View>
-    </View>
+      {hasPicks ? (
+        <Button label={fillLabel} main onPress={onFill} />
+      ) : (
+        <Text className="px-1 text-body text-muted">
+          Pick at least one dish, then come back here to fill your week.
+        </Text>
+      )}
+      {onCopy && <Button label="Same as last week" onPress={onCopy} />}
+    </>
   );
 }

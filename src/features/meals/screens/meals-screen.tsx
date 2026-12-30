@@ -1,24 +1,35 @@
 import { useState } from 'react';
 
-import { ModuleScreen } from '@/shared/ui/module-screen';
+import { weekdayOf } from '@/shared/lib/dates';
+import { useToday } from '@/shared/lib/use-today';
+import { RoomsScreen } from '@/shared/ui/rooms';
 
+import { DishesObject, TimesObject, WeekObject } from '../components/wall-objects';
 import { DishesTab } from './dishes-tab';
 import { TimesTab } from './times-tab';
 import { WeekTab } from './week-tab';
 
-const TABS = [
-  { key: 'week', label: 'Week' },
-  { key: 'dishes', label: 'Dishes' },
-  { key: 'times', label: 'Times' },
-] as const;
+type Tab = 'week' | 'dishes' | 'times';
 
 export function MealsScreen() {
-  const [tab, setTab] = useState<(typeof TABS)[number]['key']>('week');
+  const today = useToday();
+  const [tab, setTab] = useState<Tab>('week');
   return (
-    <ModuleScreen title="Meals" tabs={TABS} value={tab} onChange={setTab}>
-      {tab === 'week' && <WeekTab />}
+    <RoomsScreen
+      room="meals"
+      title="Meals"
+      tabs={[
+        { key: 'week', label: 'Week', object: <WeekObject weekday={weekdayOf(today)} /> },
+        { key: 'dishes', label: 'Dishes', object: <DishesObject /> },
+        { key: 'times', label: 'Times', object: <TimesObject /> },
+      ]}
+      value={tab}
+      onChange={setTab}
+    >
+      {/* A new day starts again from today. */}
+      {tab === 'week' && <WeekTab key={today} today={today} />}
       {tab === 'dishes' && <DishesTab />}
       {tab === 'times' && <TimesTab />}
-    </ModuleScreen>
+    </RoomsScreen>
   );
 }

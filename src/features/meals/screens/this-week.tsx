@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
@@ -8,19 +8,20 @@ import {
   addDays,
   dayOfMonth,
   formatTime,
-  formatWeek,
   mondayOf,
   WEEKDAYS,
   weekdayOf,
 } from '@/shared/lib/dates';
 import { getDiet } from '@/shared/profile/diet';
-import { colors } from '@/shared/theme/colors';
-import { Icon } from '@/shared/ui/icon';
-import { Pill } from '@/shared/ui/pill';
-import { Toggle } from '@/shared/ui/toggle';
+import { useRoom } from '@/shared/theme/room';
+import { Button } from '@/shared/ui/button';
+import { Text } from '@/shared/ui/text';
+import { Lines, Tile } from '@/shared/ui/tile';
+import { ToggleRow } from '@/shared/ui/toggle';
 
 import { MealPlate } from '../components/meal-plate';
 import { StartWeek } from '../components/start-week';
+import { WeekTitle } from '../components/week-title';
 import { canFill, countPicks } from '../plan/counts';
 import { describeMeal, getNames, type Names } from '../plan/describe';
 import {
@@ -36,7 +37,7 @@ import { warningText } from '../labels';
 import { getPicks } from '../preferences';
 import { getSuitability } from '../suitability';
 
-export function ThisWeek({ today }: { today: string }) {
+export function ThisWeek({ today, onNext }: { today: string; onNext: () => void }) {
   const db = useDb();
   const week = mondayOf(today);
   const [day, setDay] = useState(weekdayOf(today));
@@ -54,74 +55,54 @@ export function ThisWeek({ today }: { today: string }) {
   });
   const meals = places.filter((p) => p.weekday === day);
 
+  if (!plan) {
+    return (
+      <>
+        <WeekTitle title="Plan your week" week={week} />
+        <StartWeek
+          counts={countPicks(places, picks)}
+          fillLabel="Fill my week"
+          onFill={() => planWeek(db, week, diet)}
+          onCopy={hadLastWeek ? () => copyLastWeek(db, week) : undefined}
+        />
+      </>
+    );
+  }
   return (
-    <View className="flex-1">
-      {plan ? (
-        <>
-          <DayPicker week={week} today={weekdayOf(today)} value={day} onChange={setDay} />
-          <ScrollView className="flex-1" contentContainerClassName="pb-6">
-            {meals.map((place, i) => (
-              <ThreadRow
-                key={place.slotId}
-                place={place}
-                week={week}
-                names={names}
-                warning={place.meal && warningText(suitability.warnings(place.meal))}
-                last={i === meals.length - 1}
-                hasPicks={picks[place.mealType].length > 0}
-              />
-            ))}
-            {meals.length === 0 && (
-              <Text className="px-8 py-12 text-center text-body text-muted">
-                No meal times on {WEEKDAYS[day]}.
-              </Text>
-            )}
-            {canFill(places, picks) && (
-              <View className="border-t border-line p-4">
-                <Text className="mb-3 text-body text-muted">Some meals this week are empty.</Text>
-                <Pill
-                  label="Fill them from my picks"
-                  filled
-                  onPress={() => fillGaps(db, week, diet)}
-                />
-              </View>
-            )}
-            <View className="flex-row items-center gap-3 border-y border-line p-4">
-              <View className="flex-1">
-                <Text className="text-body font-semibold text-foreground">Repeat every week</Text>
-                <Text className="text-body text-muted">
-                  {!repeats
-                    ? 'Next week starts empty'
-                    : plan.repeats
-                      ? 'Same meals until you change them'
-                      : 'Changes made just for this week don’t repeat'}
-                </Text>
-              </View>
-              <Toggle
-                label="Repeat every week"
-                value={repeats}
-                onChange={(on) => setRepeating(db, week, on)}
-              />
-            </View>
-          </ScrollView>
-        </>
-      ) : (
-        <ScrollView className="flex-1">
-          <View className="p-4">
-            <Text accessibilityRole="header" className="text-title font-semibold text-foreground">
-              Plan your week
-            </Text>
-            <Text className="text-body text-muted">{formatWeek(week)}</Text>
-          </View>
-          <StartWeek
-            counts={countPicks(places, picks)}
-            fillLabel="Fill my week"
-            onFill={() => planWeek(db, week, diet)}
-            onCopy={hadLastWeek ? () => copyLastWeek(db, week) : undefined}
-          />
-        </ScrollView>
+    <>
+      <WeekTitle title="This week" action={{ label: 'Next week', onPress: onNext }} />
+      <DayPicker week={week} today={weekdayOf(today)} value={day} onChange={setDay} />
+      {meals.map((place) => (
+        <MealTile
+          key={place.slotId}
+          place={place}
+          week={week}
+          names={names}
+          warning={place.meal && warningText(suitability.warnings(place.meal))}
+          hasPicks={picks[place.mealType].length > 0}
+        />
+      ))}
+      {meals.length === 0 && (
+        <Text className="px-6 py-8 text-center text-body text-muted">
+          No meal times on {WEEKDAYS[day]}.
+        </Text>
       )}
-    </View>
+      {canFill(places, picks) && (
+        <Button label="Fill the empty meals" main onPress={() => fillGaps(db, week, diet)} />
+      )}
+      <ToggleRow
+        label="Repeat every week"
+        detail={
+          !repeats
+            ? 'Next week starts empty'
+            : plan.repeats
+              ? 'Same meals until you change them'
+              : 'Changes made just for this week don’t repeat'
+        }
+        value={repeats}
+        onChange={(on) => setRepeating(db, week, on)}
+      />
+    </>
   );
 }
 
@@ -133,8 +114,9 @@ type DayPickerProps = {
 };
 
 function DayPicker({ week, today, value, onChange }: DayPickerProps) {
+  const { accent, tint } = useRoom();
   return (
-    <View accessibilityRole="tablist" className="flex-row gap-1 px-3 py-3">
+    <View accessibilityRole="tablist" className="flex-row gap-[5px]">
       {WEEKDAYS.map((name, i) => {
         const selected = i === value;
         return (
@@ -144,20 +126,16 @@ function DayPicker({ week, today, value, onChange }: DayPickerProps) {
             accessibilityState={{ selected }}
             accessibilityLabel={`${name}${i === today ? ', today' : ''}`}
             onPress={() => onChange(i)}
-            className={`h-14 flex-1 items-center justify-center rounded-2xl border active:opacity-80 ${
-              selected
-                ? 'border-foreground bg-foreground'
-                : i === today
-                  ? 'border-outline'
-                  : 'border-transparent'
-            }`}
+            style={{
+              backgroundColor: selected ? accent : tint,
+              borderColor: i === today ? accent : tint,
+            }}
+            className="h-[66px] flex-1 items-center justify-center rounded-b-lg rounded-t-[26px] border-2 pt-2 active:opacity-70"
           >
-            <Text className={`text-meta ${selected ? 'text-background' : 'text-muted'}`}>
+            <Text maxFontSizeMultiplier={1.2} className="font-medium text-fine text-foreground">
               {name.slice(0, 3)}
             </Text>
-            <Text
-              className={`text-body font-semibold ${selected ? 'text-background' : 'text-foreground'}`}
-            >
+            <Text maxFontSizeMultiplier={1.2} className="font-display text-[18px] leading-[22px] text-foreground">
               {dayOfMonth(addDays(week, i))}
             </Text>
           </Pressable>
@@ -167,20 +145,19 @@ function DayPicker({ week, today, value, onChange }: DayPickerProps) {
   );
 }
 
-type ThreadRowProps = {
+type MealTileProps = {
   place: PlannedPlace;
   week: string;
   names: Names;
   warning: string | null;
-  last: boolean;
   hasPicks: boolean;
 };
 
-/** One meal in the day's thread, joined to the next by a line. */
-function ThreadRow({ place, week, names, warning, last, hasPicks }: ThreadRowProps) {
+function MealTile({ place, week, names, warning, hasPicks }: MealTileProps) {
   const { meal, slot, weekday, mealType } = place;
   const text = meal ? describeMeal(meal, names) : null;
   const pickFirst = !meal && !hasPicks;
+  const time = formatTime(slot.minuteOfDay);
   const open = () =>
     pickFirst
       ? router.push({ pathname: '/deck/[meal]', params: { meal: mealType } })
@@ -190,35 +167,22 @@ function ThreadRow({ place, week, names, warning, last, hasPicks }: ThreadRowPro
         });
 
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Tile
+      accessibilityLabel={`${slot.name}, ${time}, ${text ? `${text.title}, ${text.detail}` : 'nothing planned'}${warning ? `. ${warning}` : ''}`}
       accessibilityHint={pickFirst ? 'Opens dishes to pick from' : 'Changes this meal'}
       onPress={open}
-      className="flex-row gap-3 px-4 pt-3 active:opacity-60"
+      className="flex-row items-center gap-3 py-2 pl-2.5 pr-3.5"
     >
-      <View className="items-center">
-        {meal ? (
-          <MealPlate meal={meal} size={52} />
-        ) : (
-          <View className="h-[52px] w-[52px] rounded-full border border-dashed border-outline" />
-        )}
-        <View className={`mt-2 w-0.5 flex-1 rounded-full ${last ? '' : 'bg-line'}`} />
-      </View>
-      <View className="flex-1 pb-5">
-        <Text className="text-meta text-muted">
-          {slot.name}, {formatTime(slot.minuteOfDay)}
-        </Text>
-        <Text className="text-body font-semibold text-foreground">
-          {text?.title ?? 'Nothing planned'}
-        </Text>
-        <Text className={`text-body ${text ? 'text-foreground' : 'text-muted'}`}>
-          {text?.detail ?? (pickFirst ? 'Pick some dishes first' : 'Tap to choose')}
-        </Text>
-        {warning && <Text className="text-meta text-muted">{warning}</Text>}
-      </View>
-      <View className="h-[52px] justify-center">
-        <Icon name="forward" size={18} color={colors.muted} />
-      </View>
-    </Pressable>
+      {meal ? (
+        <MealPlate meal={meal} size={54} />
+      ) : (
+        <View className="h-[54px] w-[54px] rounded-full border-2 border-dashed border-faint" />
+      )}
+      <Lines
+        title={text?.title ?? slot.name}
+        lines={[text?.detail ?? (pickFirst ? 'Pick some dishes first' : 'Tap to choose'), warning]}
+      />
+      <Text className="text-sub text-muted">{time}</Text>
+    </Tile>
   );
 }

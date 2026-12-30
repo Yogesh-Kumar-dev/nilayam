@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
-import { Keyboard, Text, View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
 import {
@@ -13,16 +13,18 @@ import {
 } from '@/shared/lib/dates';
 import { useToday } from '@/shared/lib/use-today';
 import { DateSheet } from '@/shared/ui/date-sheet';
-import { Choices, DeleteButton, Field, FormScreen, Section, ValueRow } from '@/shared/ui/form';
-import { Pill } from '@/shared/ui/pill';
+import { Choices, DeleteButton, Field, FormScreen, Section, ValueRow, Wrap } from '@/shared/ui/form';
+import { Button } from '@/shared/ui/button';
+import { Chip } from '@/shared/ui/chip';
 import { goBack } from '@/shared/ui/screen-header';
+import { Text } from '@/shared/ui/text';
 import { TimeSheet } from '@/shared/ui/time-sheet';
-import { ToggleRow } from '@/shared/ui/toggle-row';
+import { ToggleRow } from '@/shared/ui/toggle';
 import { WeekdayPicker } from '@/shared/ui/weekday-picker';
 
 import { FOOD_TIMINGS } from '../constants';
 import { getIssues } from '../issues';
-import { foodLabels, lastDay } from '../labels';
+import { foodLabels, lastDay, listTimes } from '../labels';
 import {
   deleteMedicine,
   getMedicines,
@@ -31,7 +33,7 @@ import {
   type MedicineInput,
 } from '../medicines';
 
-const foods = FOOD_TIMINGS.map((value) => ({ value, label: foodLabels[value] }));
+const foods = FOOD_TIMINGS.map((value) => ({ value, label: foodLabels[value].replace(' food', '') }));
 const USUAL_TIMES = [8 * 60 + 30, 13 * 60 + 30, 20 * 60 + 30];
 const COURSES = [3, 5, 7];
 
@@ -118,73 +120,56 @@ export function MedicineForm({ id, issueId }: { id?: number; issueId?: number })
 
   return (
     <FormScreen
+      room="health"
       title={id ? 'Medicine' : 'Add a medicine'}
-      saveLabel="Save"
+      saveLabel="Save medicine"
       missing={missing}
       onSave={() => save()}
     >
-      <Field
-        label="Name"
-        value={medicine.name}
-        onChange={(name) => change({ name })}
-        placeholder="As written on the pack"
-      />
-      <Field
-        label="Dose"
-        value={medicine.dose}
-        onChange={(dose) => change({ dose })}
-        placeholder="Such as 1 tablet or 10 ml"
-      />
+      <View className="flex-row gap-2">
+        <Field
+          label="Name"
+          value={medicine.name}
+          onChange={(name) => change({ name })}
+          placeholder="As on the pack"
+          className="flex-1"
+        />
+        <Field
+          label="Dose"
+          value={medicine.dose}
+          onChange={(dose) => change({ dose })}
+          placeholder="Such as 10 ml"
+          className="flex-1"
+        />
+      </View>
       <Section label="When do you take it?">
-        <View className="flex-row flex-wrap gap-x-2 gap-y-2.5">
+        <Wrap>
           {[...new Set([...USUAL_TIMES, ...times])]
             .sort((a, b) => a - b)
             .map((time) => {
               const on = times.includes(time);
               return (
-                <Pill
+                <Chip
                   key={time}
                   label={formatTime(time)}
-                  size="small"
-                  filled={on}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
+                  on={on}
+                  role="checkbox"
                   onPress={() => toggleTime(time)}
                 />
               );
             })}
-          <Pill label="Another time" size="small" onPress={() => openSheet('time')} />
-        </View>
+          <Button label="Another time" size="small" onPress={() => openSheet('time')} />
+        </Wrap>
       </Section>
-      <ToggleRow
-        label="Remind me"
-        detail={medicine.remind ? 'At each time you take it' : 'No notifications for this one'}
-        value={medicine.remind}
-        onChange={(remind) => change({ remind })}
-      />
       <Section label="With food?">
         <Choices
           label="With food?"
           options={foods}
+          wide
           value={medicine.food}
           onChange={(food) => change({ food })}
         />
       </Section>
-      <Section
-        label="On which days?"
-        hint={countDays(medicine.daysMask) === 7 ? 'Every day' : 'Only the days marked'}
-      >
-        <WeekdayPicker
-          label="Take it"
-          value={medicine.daysMask}
-          onChange={(daysMask) => change({ daysMask })}
-        />
-      </Section>
-      <ValueRow
-        label="First day"
-        value={startsOn === today ? 'Today' : formatDayFrom(startsOn, today)}
-        onPress={() => openSheet('startsOn')}
-      />
       <Section
         label="For how long?"
         hint={
@@ -201,17 +186,30 @@ export function MedicineForm({ id, issueId }: { id?: number; issueId?: number })
             })),
             { label: 'Until a date', on: custom, press: () => openSheet('endsOn') },
           ].map(({ label, on, press }) => (
-            <Pill
+            <Chip
               key={label}
               label={label}
-              size="small"
-              filled={on}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
+              on={on}
+              role="radio"
               onPress={press}
             />
           ))}
         </View>
+      </Section>
+      <ValueRow
+        label="First day"
+        value={startsOn === today ? 'Today' : formatDayFrom(startsOn, today)}
+        onPress={() => openSheet('startsOn')}
+      />
+      <Section
+        label="On which days?"
+        hint={countDays(medicine.daysMask) === 7 ? 'Every day' : 'Only the days marked'}
+      >
+        <WeekdayPicker
+          label="Take it"
+          value={medicine.daysMask}
+          onChange={(daysMask) => change({ daysMask })}
+        />
       </Section>
       {issues.length > 0 && (
         <Section label="What is it for?">
@@ -227,14 +225,21 @@ export function MedicineForm({ id, issueId }: { id?: number; issueId?: number })
         </Section>
       )}
 
+      <ToggleRow
+        label="Remind me"
+        detail={medicine.remind ? times.length > 0 ? `At ${listTimes(times)}` : 'At each time you take it' : 'No notifications for this one'}
+        value={medicine.remind}
+        plain
+        onChange={(remind) => change({ remind })}
+      />
       {saved && id !== undefined && (
-        <View className="gap-3 p-4">
+        <View className="gap-2.5 pt-3">
           {!isFinished(saved, today) && (
             <>
-              <Text className="text-body text-muted">
+              <Text className="text-sub text-muted">
                 Check with your doctor before stopping a medicine early.
               </Text>
-              <Pill
+              <Button
                 label="I’ve stopped taking it"
                 onPress={() => save({ ...saved, endsOn: addDays(today, -1) })}
               />

@@ -1,4 +1,6 @@
-import { Pressable, ScrollView, Text } from 'react-native';
+import { ScrollView } from 'react-native';
+
+import { Chip } from '@/shared/ui/chip';
 
 import { MEAL_TYPES, type MealType } from '../constants';
 import { mealLabels } from '../labels';
@@ -10,31 +12,20 @@ export function MealTabs({ value, onChange }: Props) {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      accessibilityRole="tablist"
+      accessibilityRole="radiogroup"
+      accessibilityLabel="Meal"
       className="shrink-0 grow-0"
-      contentContainerClassName="gap-2 px-4 pb-3"
+      contentContainerClassName="gap-2 px-4 pb-1 pt-[18px]"
     >
-      {MEAL_TYPES.map((meal) => {
-        const selected = meal === value;
-        return (
-          <Pressable
-            key={meal}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            hitSlop={4}
-            onPress={() => onChange(meal)}
-            className={`h-10 justify-center rounded-full border px-4 active:opacity-80 ${
-              selected ? 'border-foreground bg-foreground' : 'border-outline'
-            }`}
-          >
-            <Text
-              className={`text-body font-semibold ${selected ? 'text-background' : 'text-foreground'}`}
-            >
-              {mealLabels[meal]}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {MEAL_TYPES.map((meal) => (
+        <Chip
+          key={meal}
+          label={mealLabels[meal]}
+          on={meal === value}
+          role="radio"
+          onPress={() => onChange(meal)}
+        />
+      ))}
     </ScrollView>
   );
 }

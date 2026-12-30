@@ -5,6 +5,8 @@ import { colors } from '@/shared/theme/colors';
 const paths = {
   back: 'M15 18l-6-6 6-6',
   forward: 'M9 6l6 6-6 6',
+  check: 'm5 12.5 4.5 4.5L19 7.5',
+  down: 'm6 9 6 6 6-6',
   close: 'M18 6 6 18M6 6l12 12',
   meals: 'M4 11h16a8 8 0 0 1-5 7.4V20H9v-1.6A8 8 0 0 1 4 11ZM9 7.5c0-1.5 1.5-1.5 1.5-3M13.5 7.5c0-1.5 1.5-1.5 1.5-3',
   health: 'M3 12h4l3-8 4 16 3-8h4',
@@ -13,15 +15,16 @@ const paths = {
   heart: 'M12 20.5 4.2 12.8a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1Z',
 };
 
-type Props = { name: keyof typeof paths; size?: number; color?: string };
+export type IconName = keyof typeof paths;
+type Props = { name: IconName; size?: number; color?: string; strong?: boolean };
 
-export function Icon({ name, size = 22, color = colors.foreground }: Props) {
+export function Icon({ name, size = 24, color = colors.foreground, strong }: Props) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d={paths[name]}
         stroke={color}
-        strokeWidth={2}
+        strokeWidth={strong ? 3 : 2.2}
         strokeLinecap="round"
         strokeLinejoin="round"
       />

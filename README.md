@@ -26,7 +26,7 @@ Early development. So far:
 - Medicine reminders you can answer from the notification, with a second one if a dose is still waiting. Names stay hidden unless you show them
 - Birthdays, anniversaries and other yearly dates, and a daily water goal
 
-Next: themes.
+Next: a Digital module for screen time.
 
 ## Run it
 

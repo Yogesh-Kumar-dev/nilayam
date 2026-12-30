@@ -110,3 +110,13 @@ export function timeOn(day: string, minuteOfDay: number): number {
   const [year, month, date] = day.split('-').map(Number);
   return new Date(year, month - 1, date, 0, minuteOfDay).getTime();
 }
+
+/** "Every day", "Monday to Friday", "Weekends", or "Mon, Wed, Fri". */
+export function formatDays(mask: number): string {
+  if (mask === EVERY_DAY) return 'Every day';
+  if (mask === 31) return 'Monday to Friday';
+  if (mask === 96) return 'Weekends';
+  return WEEKDAYS.filter((_, weekday) => hasDay(mask, weekday))
+    .map((name) => name.slice(0, 3))
+    .join(', ');
+}

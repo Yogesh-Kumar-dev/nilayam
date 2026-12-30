@@ -1,10 +1,22 @@
 export declare const colors: {
   readonly background: string;
-  readonly surface: string;
-  readonly raised: string;
   readonly foreground: string;
   readonly muted: string;
-  readonly line: string;
-  readonly outline: string;
-  readonly water: string;
+  readonly faint: string;
+  readonly off: string;
+  readonly alert: string;
+  readonly lit: string;
+  readonly dim: string;
+  readonly scrim: string;
 };
+
+export type RoomColors = {
+  readonly accent: string;
+  readonly tint: string;
+  readonly walls: readonly string[];
+  readonly shades: readonly string[];
+};
+
+export type RoomName = 'hall' | 'meals' | 'health' | 'reminders';
+
+export declare const rooms: Readonly<Record<RoomName, RoomColors>>;

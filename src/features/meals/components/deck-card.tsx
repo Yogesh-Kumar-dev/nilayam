@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Pill } from '@/shared/ui/pill';
+import { Chip } from '@/shared/ui/chip';
+import { Text } from '@/shared/ui/text';
 
 import type { MealCard } from '../queries';
 import { CardPlate } from './meal-row';
 
 const MAX_SIDES = 2;
-const MAX_PLATE = 280;
+const MAX_PLATE = 236;
 
 type Props = {
   card: MealCard;
@@ -35,40 +36,34 @@ export function DeckCard({ card, selected, warning, onSelect }: Props) {
   return (
     <View className="flex-1">
       <View
-        className="flex-1 items-center justify-center"
+        className="flex-1 items-center justify-center pt-[22px]"
         onLayout={({ nativeEvent: { layout } }) =>
           setPlateSize(
-            Math.max(0, Math.min(layout.width - 80, layout.height - 32, MAX_PLATE)),
+            Math.max(0, Math.min(layout.width - 100, layout.height - 44, MAX_PLATE)),
           )
         }
       >
         {plateSize > 0 && <CardPlate card={shown} size={plateSize} />}
       </View>
-      <View className="px-5 pb-5">
-        <Text accessibilityRole="header" className="text-heading font-semibold text-foreground">
+      <View className="px-[18px] pb-3">
+        <Text accessibilityRole="header" className="font-display text-display text-foreground">
           {card.name}
         </Text>
         <Text className="text-body text-muted">
           {card.about}, {card.prepMinutes} min
         </Text>
-        {warning && <Text className="text-body text-muted">{warning}</Text>}
-        {card.options.length > 0 && (
-          <Text className="mb-2 mt-3 text-meta text-muted">
-            {card.kind === 'curry' ? 'Have it with' : 'Goes with'}
-          </Text>
-        )}
-        <View className="flex-row flex-wrap gap-x-2 gap-y-2.5">
+        {warning && <Text className="text-sub text-muted">{warning}</Text>}
+        <View accessibilityLabel={card.kind === 'curry' ? 'Have it with' : 'Goes with'}
+          className="mt-2.5 flex-row flex-wrap gap-2">
           {card.kind === 'curry'
             ? baseChoices(card).map(({ label, ids }) => {
                 const on = ids.length === selected.length && ids.every((id) => selected.includes(id));
                 return (
-                  <Pill
+                  <Chip
                     key={label}
                     label={label}
-                    size="small"
-                    filled={on}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: on }}
+                    on={on}
+                    role="radio"
                     onPress={() => onSelect(ids)}
                   />
                 );
@@ -76,13 +71,11 @@ export function DeckCard({ card, selected, warning, onSelect }: Props) {
             : card.options.map((o) => {
                 const on = selected.includes(o.id);
                 return (
-                  <Pill
+                  <Chip
                     key={o.id}
                     label={o.name}
-                    size="small"
-                    filled={on}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on }}
+                    on={on}
+                    role="checkbox"
                     onPress={() => toggleSide(o.id)}
                   />
                 );

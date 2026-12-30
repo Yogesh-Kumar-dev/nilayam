@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Pressable, View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
@@ -8,11 +7,12 @@ import { formatTime, timeOn } from '@/shared/lib/dates';
 import { useMinute } from '@/shared/lib/use-minute';
 import { askToNotify } from '@/shared/notifications/device';
 import { useNotificationStatus } from '@/shared/notifications/use-status';
-import { colors } from '@/shared/theme/colors';
+import { Button } from '@/shared/ui/button';
 import { Choices, Section, ValueRow } from '@/shared/ui/form';
-import { Pill } from '@/shared/ui/pill';
+import { Text } from '@/shared/ui/text';
+import { Lines, Tile } from '@/shared/ui/tile';
 import { TimeSheet } from '@/shared/ui/time-sheet';
-import { ToggleRow } from '@/shared/ui/toggle-row';
+import { ToggleRow } from '@/shared/ui/toggle';
 
 import { BlockedNotice } from '../components/blocked-notice';
 import { changeWaterSettings, getWaterSettings } from '../settings';
@@ -42,12 +42,13 @@ export function WaterTab({ today }: { today: string }) {
 
   const { goal, remind, everyMinutes, from, to } = water;
   const next = waterTimes(water).find((time) => timeOn(today, time) > now);
+  const often = everyMinutes === 60 ? 'Every hour' : `Every ${everyMinutes / 60} hours`;
   const note =
     glasses >= goal
-      ? 'That’s your goal for today'
+      ? 'Every window is lit. That’s your goal.'
       : remind && status?.allowed && next !== undefined
         ? `Next reminder at ${formatTime(next)}`
-        : `${goal - glasses} more to reach your goal`;
+        : 'Each glass lights a window';
 
   const edit = (which: typeof editing) => {
     setEditing(which);
@@ -65,92 +66,87 @@ export function WaterTab({ today }: { today: string }) {
   };
 
   return (
-    <View className="flex-1">
-      <ScrollView className="flex-1" contentContainerClassName="pb-6">
-        <View className="items-center gap-4 border-b border-line px-4 pb-3 pt-6">
-          <View className="items-center">
-            <Text
-              accessibilityLiveRegion="polite"
-              className="text-heading font-semibold text-foreground"
-            >
-              {glasses} of {goal} {goal === 1 ? 'glass' : 'glasses'}
-            </Text>
-            <Text className="text-body text-muted">{note}</Text>
-          </View>
-          <View aria-hidden className="flex-row flex-wrap justify-center gap-1.5">
-            {Array.from({ length: goal }, (_, i) => (
-              <Glass key={i} full={i < glasses} />
-            ))}
-          </View>
-          <Pill
-            label="I drank a glass"
-            filled
-            className="w-full"
-            onPress={() => drinkGlass(db, today, Date.now())}
-          />
+    <>
+      <Tile className="gap-3.5 rounded-3xl px-4 pb-1.5 pt-[18px]">
+        <View>
+          <Text
+            accessibilityLiveRegion="polite"
+            className="font-display text-[30px] leading-9 text-foreground"
+          >
+            {glasses} of {goal} {goal === 1 ? 'glass' : 'glasses'}
+          </Text>
+          <Text className="text-body text-muted">{note}</Text>
+        </View>
+        <Panes goal={goal} glasses={glasses} />
+        <View>
+          <Button label="I drank a glass" main onPress={() => drinkGlass(db, today, Date.now())} />
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ disabled: glasses === 0 }}
             disabled={glasses === 0}
             onPress={() => undoGlass(db, today)}
-            className={`-mt-2 h-11 justify-center px-4 active:opacity-60 ${glasses === 0 ? 'opacity-40' : ''}`}
+            className={`h-12 items-center justify-center active:opacity-60 ${glasses === 0 ? 'opacity-40' : ''}`}
           >
-            <Text className="text-body font-semibold text-foreground">Undo</Text>
+            <Text className="font-semibold text-body text-foreground">Undo</Text>
           </Pressable>
         </View>
+      </Tile>
 
-        <ToggleRow
-          label="Remind me"
-          detail="Stops for the day when you reach your goal"
-          value={remind}
-          onChange={async (on) => {
-            changeWaterSettings(db, { remind: on });
-            if (on) {
-              await askToNotify();
-              refresh();
-              await syncReminders(db);
-            }
-          }}
+      <ToggleRow
+        label="Remind me"
+        detail={remind ? `${often}, ${formatTime(from)} to ${formatTime(to)}` : 'Off'}
+        value={remind}
+        onChange={async (on) => {
+          changeWaterSettings(db, { remind: on });
+          if (on) {
+            await askToNotify();
+            refresh();
+            await syncReminders(db);
+          }
+        }}
+      />
+      {remind && <BlockedNotice status={status} onChange={refresh} />}
+      <Tile className="flex-row items-center gap-3 px-3.5 py-2.5">
+        <Lines title="Glasses a day" />
+        <Button
+          label="−"
+          accessibilityLabel="One glass less"
+          size="small"
+          disabled={goal <= MIN_GOAL}
+          onPress={() => changeWaterSettings(db, { goal: goal - 1 })}
         />
-        {remind && <BlockedNotice status={status} onChange={refresh} />}
-        <View className="flex-row items-center gap-3 border-b border-line p-4">
-          <Text className="flex-1 text-body font-semibold text-foreground">Glasses a day</Text>
-          <Pill
-            label="−"
-            accessibilityLabel="One glass less"
-            size="small"
-            disabled={goal <= MIN_GOAL}
-            onPress={() => changeWaterSettings(db, { goal: goal - 1 })}
-          />
-          <Text
-            accessibilityLiveRegion="polite"
-            className="w-7 text-center text-body font-semibold text-foreground"
-          >
-            {goal}
+        <Text
+          accessibilityLiveRegion="polite"
+          className="w-7 text-center font-display text-[20px] leading-6 text-foreground"
+        >
+          {goal}
+        </Text>
+        <Button
+          label="+"
+          accessibilityLabel="One glass more"
+          size="small"
+          disabled={goal >= MAX_GOAL}
+          onPress={() => changeWaterSettings(db, { goal: goal + 1 })}
+        />
+      </Tile>
+      {remind && (
+        <>
+          <Section label="How often?">
+            <Choices
+              label="How often?"
+              options={EVERY}
+              value={String(everyMinutes) as (typeof EVERY)[number]['value']}
+              onChange={(value) => changeWaterSettings(db, { everyMinutes: Number(value) })}
+              wide
+            />
+          </Section>
+          <ValueRow label="From" value={formatTime(from)} onPress={() => edit('from')} />
+          <ValueRow label="Until" value={formatTime(to)} onPress={() => edit('to')} />
+          <Text className="px-1 text-sub text-muted">
+            Reminders stop for the day when you reach your goal.
           </Text>
-          <Pill
-            label="+"
-            accessibilityLabel="One glass more"
-            size="small"
-            disabled={goal >= MAX_GOAL}
-            onPress={() => changeWaterSettings(db, { goal: goal + 1 })}
-          />
-        </View>
-        {remind && (
-          <>
-            <Section label="How often">
-              <Choices
-                label="How often"
-                options={EVERY}
-                value={String(everyMinutes) as (typeof EVERY)[number]['value']}
-                onChange={(value) => changeWaterSettings(db, { everyMinutes: Number(value) })}
-              />
-            </Section>
-            <ValueRow label="From" value={formatTime(from)} onPress={() => edit('from')} />
-            <ValueRow label="Until" value={formatTime(to)} onPress={() => edit('to')} />
-          </>
-        )}
-      </ScrollView>
+        </>
+      )}
       <TimeSheet
         key={opened}
         open={open}
@@ -159,18 +155,33 @@ export function WaterTab({ today }: { today: string }) {
         onSave={saveTime}
         onClose={() => setOpen(false)}
       />
-    </View>
+    </>
   );
 }
 
-const Glass = ({ full }: { full: boolean }) => (
-  <Svg width={34} height={34} viewBox="0 0 24 24">
-    <Path
-      d="M6 4h12l-1.6 16.2a1 1 0 0 1-1 .8H8.6a1 1 0 0 1-1-.8Z"
-      fill={full ? colors.water : 'none'}
-      stroke={full ? colors.water : colors.outline}
-      strokeWidth={1.6}
-      strokeLinejoin="round"
-    />
-  </Svg>
-);
+/** A window for each glass, eight to a row. */
+const Panes = ({ goal, glasses }: { goal: number; glasses: number }) => {
+  const across = Math.min(goal, 8);
+  const rows = Math.ceil(goal / 8);
+  return (
+    <View aria-hidden className="gap-1.5">
+      {Array.from({ length: rows }, (_, row) => (
+        <View key={row} className="flex-row gap-1.5">
+          {Array.from({ length: across }, (_, column) => {
+            const i = row * 8 + column;
+            if (i >= goal) return <View key={i} className="flex-1" />;
+            return (
+              <View
+                key={i}
+                style={{ height: rows > 1 ? 54 : 74 }}
+                className={`max-w-16 flex-1 rounded-b-lg rounded-t-[32px] border-2 ${
+                  i < glasses ? 'border-foreground bg-lit' : 'border-faint bg-background'
+                }`}
+              />
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+};

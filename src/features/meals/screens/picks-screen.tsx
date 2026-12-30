@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { getDiet } from '@/shared/profile/diet';
-import { Pill } from '@/shared/ui/pill';
-import { ScreenHeader } from '@/shared/ui/screen-header';
+import { Button } from '@/shared/ui/button';
+import { TaskScreen } from '@/shared/ui/task-screen';
+import { Text } from '@/shared/ui/text';
 
 import { describeSelection, MealRow } from '../components/meal-row';
 import type { MealType } from '../constants';
@@ -21,11 +22,12 @@ export function PicksScreen({ meal }: { meal: MealType }) {
   const openDeck = () => router.replace({ pathname: '/deck/[meal]', params: { meal } });
 
   return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <ScreenHeader
-        title={`${mealLabels[meal]} picks`}
-        action={{ label: 'Add', onPress: openDeck }}
-      />
+    <TaskScreen
+      room="meals"
+      title={`${mealLabels[meal]} picks`}
+      action={{ label: 'Add', onPress: openDeck }}
+      scroll={false}
+    >
       <FlatList
         data={picks}
         keyExtractor={(card) => `${card.kind}:${card.id}`}
@@ -34,7 +36,7 @@ export function PicksScreen({ meal }: { meal: MealType }) {
             card={item}
             detail={describeSelection(item)}
             action={
-              <Pill
+              <Button
                 label="Remove"
                 accessibilityLabel={`Remove ${item.name}`}
                 size="small"
@@ -48,8 +50,9 @@ export function PicksScreen({ meal }: { meal: MealType }) {
             Nothing picked yet. Tap Add to start choosing.
           </Text>
         }
-        contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
+        contentContainerClassName="gap-2.5 px-4 pt-[18px]"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       />
-    </View>
+    </TaskScreen>
   );
 }

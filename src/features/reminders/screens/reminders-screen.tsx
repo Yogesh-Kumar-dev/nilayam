@@ -2,17 +2,13 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { useToday } from '@/shared/lib/use-today';
-import { ModuleScreen } from '@/shared/ui/module-screen';
+import { RoomsScreen } from '@/shared/ui/rooms';
 
+import { DatesObject, WaterObject } from '../components/wall-objects';
 import { DatesTab } from './dates-tab';
 import { WaterTab } from './water-tab';
 
-const TABS = [
-  { key: 'dates', label: 'Dates' },
-  { key: 'water', label: 'Water' },
-] as const;
-
-type Tab = (typeof TABS)[number]['key'];
+type Tab = 'dates' | 'water';
 
 export function RemindersScreen() {
   const today = useToday();
@@ -27,9 +23,18 @@ export function RemindersScreen() {
   }
 
   return (
-    <ModuleScreen title="Reminders" tabs={TABS} value={tab} onChange={setTab}>
+    <RoomsScreen
+      room="reminders"
+      title="Reminders"
+      tabs={[
+        { key: 'dates', label: 'Dates', object: <DatesObject /> },
+        { key: 'water', label: 'Water', object: <WaterObject key={today} today={today} /> },
+      ]}
+      value={tab}
+      onChange={setTab}
+    >
       {tab === 'dates' && <DatesTab today={today} />}
       {tab === 'water' && <WaterTab key={today} today={today} />}
-    </ModuleScreen>
+    </RoomsScreen>
   );
 }

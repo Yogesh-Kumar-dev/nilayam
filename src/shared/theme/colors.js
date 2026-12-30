@@ -1,17 +1,44 @@
 /**
- * The only place colours are defined. Tailwind classes (`bg-surface`) and
- * components that take colours as props both read from here, so adding another
- * theme later means changing this file and not the screens.
+ * The only place colours are defined. Tailwind classes (`bg-background`) read
+ * `colors`. Each module is a room with its own `accent` and `tint`, reached
+ * through `useRoom`, so shared parts take on the colour of the room they are in.
  */
 const colors = {
-  background: '#101010',
-  surface: '#1C1C1C',
-  raised: '#262626',
-  foreground: '#F3F5F7',
-  muted: '#9E9E9E',
-  line: '#2D2D2D',
-  outline: '#5C5C5C',
-  water: '#7FB2D9',
+  background: '#FFFFFF',
+  foreground: '#1F1A2B',
+  muted: '#5B5468',
+  faint: '#C9C4D3',
+  off: '#8A8396',
+  alert: '#9A2A12',
+  /** A window with its light on. */
+  lit: '#F6BE4B',
+  /** The outline of an unlit window on a coloured wall. */
+  dim: 'rgba(31,26,43,0.4)',
+  /** Behind a sheet. */
+  scrim: 'rgba(31,26,43,0.55)',
 };
 
-module.exports = { colors };
+/** `walls` and `shades` go in the order of the room's own tabs. */
+const rooms = {
+  hall: { accent: '#DAD4E6', tint: '#F3F0F8', walls: ['#DAD4E6'], shades: ['#BFB6D1'] },
+  meals: {
+    accent: '#F6BE4B',
+    tint: '#FDF1D2',
+    walls: ['#F6BE4B', '#F3A95C', '#FAD98A'],
+    shades: ['#E3A732', '#DE9143', '#E8C166'],
+  },
+  health: {
+    accent: '#9CC5EC',
+    tint: '#E4F0FB',
+    walls: ['#9CC5EC', '#A5D8CE', '#C3CEF7'],
+    shades: ['#82AFDB', '#88C2B7', '#A7B5E6'],
+  },
+  reminders: {
+    accent: '#F5A6A0',
+    tint: '#FDE6E3',
+    walls: ['#F5A6A0', '#F9C5A0'],
+    shades: ['#E38C86', '#E8AC82'],
+  },
+};
+
+module.exports = { colors, rooms };

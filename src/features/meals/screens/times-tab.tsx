@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
-import { countDays, formatTime } from '@/shared/lib/dates';
-import { Pill } from '@/shared/ui/pill';
+import { formatDays, formatTime } from '@/shared/lib/dates';
+import { Button } from '@/shared/ui/button';
+import { Icon } from '@/shared/ui/icon';
+import { Text } from '@/shared/ui/text';
+import { Tile } from '@/shared/ui/tile';
 import { TimeSheet } from '@/shared/ui/time-sheet';
 import { Toggle } from '@/shared/ui/toggle';
 import { WeekdayPicker } from '@/shared/ui/weekday-picker';
@@ -24,32 +27,31 @@ export function TimesTab() {
   const slots = useQuery(getSlots);
   const [editing, setEditing] = useState<Slot | null>(null);
   const [open, setOpen] = useState(false);
+  // The one whose days are showing.
+  const [expanded, setExpanded] = useState<string | null>(null);
   const snacks = slots.filter((s) => s.mealType === 'snack').length;
 
   return (
-    <View className="flex-1">
-      <ScrollView className="flex-1" contentContainerClassName="pb-6">
-        {slots.map((slot, i) => (
-          <SlotRow
-            key={slot.id}
-            slot={slot}
-            first={i === 0}
-            onTime={() => {
-              setEditing(slot);
-              setOpen(true);
-            }}
-          />
-        ))}
-        <View className="border-t border-line p-4">
-          {snacks < MAX_SNACK_SLOTS ? (
-            <Pill label="Add a snack time" onPress={() => addSnackSlot(db)} />
-          ) : (
-            <Text className="text-center text-body text-muted">
-              {MAX_SNACK_SLOTS} snack times is the most you can have.
-            </Text>
-          )}
-        </View>
-      </ScrollView>
+    <>
+      {slots.map((slot) => (
+        <SlotTile
+          key={slot.id}
+          slot={slot}
+          expanded={slot.id === expanded}
+          onDays={() => setExpanded(slot.id === expanded ? null : slot.id)}
+          onTime={() => {
+            setEditing(slot);
+            setOpen(true);
+          }}
+        />
+      ))}
+      {snacks < MAX_SNACK_SLOTS ? (
+        <Button label="Add a snack time" onPress={() => addSnackSlot(db)} />
+      ) : (
+        <Text className="text-center text-body text-muted">
+          {MAX_SNACK_SLOTS} snack times is the most you can have.
+        </Text>
+      )}
       {editing && (
         <TimeSheet
           key={`${editing.id}:${editing.minuteOfDay}`}
@@ -63,56 +65,63 @@ export function TimesTab() {
           }}
         />
       )}
-    </View>
+    </>
   );
 }
 
-function SlotRow({ slot, first, onTime }: { slot: Slot; first: boolean; onTime: () => void }) {
+type SlotTileProps = { slot: Slot; expanded: boolean; onDays: () => void; onTime: () => void };
+
+function SlotTile({ slot, expanded, onDays, onTime }: SlotTileProps) {
   const db = useDb();
-  const count = countDays(slot.daysMask);
+  const { id, name, enabled, daysMask, minuteOfDay, mealType } = slot;
+  const days = enabled ? formatDays(daysMask) : 'Off';
+  const canOpen = enabled || mealType === 'snack';
   return (
-    <View className={`gap-3 p-4 ${first ? '' : 'border-t border-line'}`}>
+    <Tile className="gap-3 px-3.5 py-2.5">
       <View className="flex-row items-center gap-3">
-        <View className="flex-1">
-          <Text className="text-body font-semibold text-foreground">{slot.name}</Text>
-          <Text className="text-body text-muted">
-            {!slot.enabled
-              ? 'Off'
-              : count === 7
-                ? 'Every day'
-                : `${count} ${count === 1 ? 'day' : 'days'} a week`}
-          </Text>
-        </View>
-        {slot.enabled && (
-          <Pill
-            label={formatTime(slot.minuteOfDay)}
-            accessibilityLabel={`${slot.name} time, ${formatTime(slot.minuteOfDay)}`}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${name}, ${days}`}
+          accessibilityHint={enabled ? 'Shows the days' : undefined}
+          accessibilityState={{ expanded }}
+          disabled={!canOpen}
+          onPress={onDays}
+          className="min-h-11 flex-1 justify-center active:opacity-60"
+        >
+          <Text className="font-semibold text-title text-foreground">{name}</Text>
+          <View className="flex-row items-center gap-1">
+            <Text className="shrink text-sub text-muted">{days}</Text>
+            {canOpen && (
+              <View className={expanded ? 'rotate-180' : ''}>
+                <Icon name="down" size={16} />
+              </View>
+            )}
+          </View>
+        </Pressable>
+        {enabled && (
+          <Button
+            label={formatTime(minuteOfDay)}
+            accessibilityLabel={`${name} time, ${formatTime(minuteOfDay)}`}
             size="small"
             onPress={onTime}
           />
         )}
-        <Toggle
-          label={slot.name}
-          value={slot.enabled}
-          onChange={(enabled) => updateSlot(db, slot.id, { enabled })}
-        />
+        <Toggle label={name} value={enabled} onChange={(on) => updateSlot(db, id, { enabled: on })} />
       </View>
-      {slot.enabled && (
+      {expanded && enabled && (
         <WeekdayPicker
-          label={slot.name}
-          value={slot.daysMask}
-          onChange={(daysMask) => updateSlot(db, slot.id, { daysMask })}
+          label={name}
+          value={daysMask}
+          onChange={(mask) => updateSlot(db, id, { daysMask: mask })}
         />
       )}
-      {slot.mealType === 'snack' && !slot.enabled && (
-        <Pill
-          label="Remove"
-          accessibilityLabel={`Remove ${slot.name}`}
+      {expanded && mealType === 'snack' && !enabled && (
+        <Button
+          label={`Remove ${name.toLowerCase()}`}
           size="small"
-          className="self-start"
-          onPress={() => removeSlot(db, slot.id)}
+          onPress={() => removeSlot(db, id)}
         />
       )}
-    </View>
+    </Tile>
   );
 }

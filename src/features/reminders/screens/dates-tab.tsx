@@ -1,11 +1,14 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Fragment } from 'react';
+import { View } from 'react-native';
 
 import { useQuery } from '@/shared/db/use-query';
-import { formatDay, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
+import { dayOfMonth, formatDay } from '@/shared/lib/dates';
 import { useNotificationStatus } from '@/shared/notifications/use-status';
+import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
-import { Pill } from '@/shared/ui/pill';
+import { Text } from '@/shared/ui/text';
+import { GroupTitle, Lines, Tile } from '@/shared/ui/tile';
 
 import { BlockedNotice } from '../components/blocked-notice';
 import { describeYears, getUpcoming, type Upcoming } from '../dates';
@@ -45,56 +48,47 @@ export function DatesTab({ today }: { today: string }) {
   ];
 
   return (
-    <ScrollView className="flex-1" contentContainerClassName="pb-6">
+    <>
       {remind && dates.some((d) => d.notices > 0) && (
         <BlockedNotice status={status} onChange={refresh} />
       )}
       {groups.map(({ label, items }) =>
         items.length === 0 ? null : (
-          <View key={label}>
-            <Text
-              accessibilityRole="header"
-              className="border-b border-line px-4 pb-2 pt-5 text-meta text-muted"
-            >
-              {label}
-            </Text>
+          <Fragment key={label}>
+            <GroupTitle label={label} />
             {items.map((date) => (
-              <DateRow key={date.id} date={date} />
+              <DateTile key={date.id} date={date} />
             ))}
-          </View>
+          </Fragment>
         ),
       )}
-      <View className="p-4">
-        <Pill label="Add a date" onPress={add} />
-      </View>
-    </ScrollView>
+      <Button label="Add a date" main onPress={add} />
+    </>
   );
 }
 
-function DateRow({ date }: { date: Upcoming }) {
+function DateTile({ date }: { date: Upcoming }) {
   const { id, name, kind, year, on, daysAway } = date;
   const years = describeYears(kind, year, on)?.toLowerCase();
+  const about = `${kindText[kind]}${years ? `, ${years}` : ''}`;
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Tile
+      accessibilityLabel={`${name}, ${about}, ${formatDay(on)}, ${awayText(daysAway)}`}
       onPress={() => router.push({ pathname: '/special-date', params: { id: String(id) } })}
-      className="flex-row items-center gap-3 border-b border-line px-4 py-3.5 active:opacity-60"
+      className="flex-row items-center gap-3 py-2.5 pl-2.5 pr-3.5"
     >
-      <View className="flex-1">
-        <Text className="text-meta text-muted">
-          {WEEKDAYS[weekdayOf(on)]}, {formatDay(on)}
+      <View className="h-16 w-[54px] items-center justify-center rounded-b-lg rounded-t-[27px] bg-background pt-2">
+        <Text maxFontSizeMultiplier={1.2} className="text-fine text-muted">
+          {formatDay(on).split(' ')[1].slice(0, 3)}
         </Text>
-        <Text className="text-body font-semibold text-foreground">{name}</Text>
-        <Text className="text-body text-muted">
-          {kindText[kind]}
-          {years ? `, ${years}` : ''}
+        <Text maxFontSizeMultiplier={1.2} className="font-display text-[20px] leading-6 text-foreground">
+          {dayOfMonth(on)}
         </Text>
       </View>
-      <Text
-        className={`text-body ${daysAway === 0 ? 'font-semibold text-foreground' : 'text-muted'}`}
-      >
+      <Lines title={name} lines={[about]} />
+      <Text className={`text-sub ${daysAway === 0 ? 'font-semibold text-foreground' : 'text-muted'}`}>
         {awayText(daysAway)}
       </Text>
-    </Pressable>
+    </Tile>
   );
 }

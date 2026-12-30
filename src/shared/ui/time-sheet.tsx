@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { formatTime } from '@/shared/lib/dates';
 
-import { Pill } from './pill';
-import { Tray } from './reacticx/tray';
-import { trayPalette } from './tray-palette';
+import { Button } from './button';
+import { Chip } from './chip';
+import { Sheet } from './sheet';
 
 type Props = { open: boolean; name: string; value: number; onSave: (v: number) => void; onClose: () => void };
 
@@ -22,47 +22,35 @@ export function TimeSheet({ open, name, value, onSave, onClose }: Props) {
   const set = (h: number, m: number, p: number) => setTime(p * 720 + h * 60 + m);
 
   const choice = (label: string, on: boolean, onPress: () => void, spoken = label) => (
-    <Pill
+    <Chip
       key={label}
       label={label}
-      size="small"
-      filled={on}
+      on={on}
+      role="radio"
+      wide
       accessibilityLabel={spoken}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: on }}
       onPress={onPress}
-      className="flex-1 px-0"
     />
   );
 
   return (
-    <Tray open={open} onOpenChange={(next) => !next && onClose()} theme="dark" palette={trayPalette}>
-      <Tray.Content>
-        <View className="gap-3 px-4 pb-4 pt-3">
-          <Text
-            accessibilityRole="header"
-            className="text-center text-title font-semibold text-foreground"
-          >
-            {name} at {formatTime(time)}
-          </Text>
-          {[HOURS.slice(0, 6), HOURS.slice(6)].map((row, i) => (
-            <View key={i} className="flex-row gap-2">
-              {row.map((h) =>
-                choice(String(h), h % 12 === hour, () => set(h % 12, minute, half), `${h} o’clock`),
-              )}
-            </View>
-          ))}
-          <View className="mt-2 flex-row gap-2">
-            {MINUTES.map((m) =>
-              choice(`:${String(m).padStart(2, '0')}`, m === minute, () => set(hour, m, half), `${m} minutes past`),
-            )}
-          </View>
-          <View className="mt-2 flex-row gap-2">
-            {HALVES.map((p, i) => choice(p, i === half, () => set(hour, minute, i)))}
-          </View>
-          <Pill label="Save time" filled className="mt-2" onPress={() => onSave(time)} />
+    <Sheet open={open} onClose={onClose} title={`${name} at ${formatTime(time)}`}>
+      {[HOURS.slice(0, 6), HOURS.slice(6)].map((row, i) => (
+        <View key={i} className="flex-row gap-2">
+          {row.map((h) =>
+            choice(String(h), h % 12 === hour, () => set(h % 12, minute, half), `${h} o’clock`),
+          )}
         </View>
-      </Tray.Content>
-    </Tray>
+      ))}
+      <View className="mt-1 flex-row gap-2">
+        {MINUTES.map((m) =>
+          choice(`:${String(m).padStart(2, '0')}`, m === minute, () => set(hour, m, half), `${m} minutes past`),
+        )}
+      </View>
+      <View className="mb-1 mt-1 flex-row gap-2">
+        {HALVES.map((p, i) => choice(p, i === half, () => set(hour, minute, i)))}
+      </View>
+      <Button label="Save time" main onPress={() => onSave(time)} />
+    </Sheet>
   );
 }

@@ -1,6 +1,6 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Keyboard, Text, View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 
 import { AVOIDABLES, type Avoidable } from '@/features/meals/constants';
 import { avoidableLabels } from '@/features/meals/labels';
@@ -9,11 +9,13 @@ import { useQuery } from '@/shared/db/use-query';
 import { formatDayFrom } from '@/shared/lib/dates';
 import { useToday } from '@/shared/lib/use-today';
 import { DateSheet } from '@/shared/ui/date-sheet';
-import { Choices, DeleteButton, Field, FormScreen, Section, ValueRow } from '@/shared/ui/form';
-import { Pill } from '@/shared/ui/pill';
+import { Choices, DeleteButton, Field, FormScreen, Section, ValueRow, Wrap } from '@/shared/ui/form';
+import { Button } from '@/shared/ui/button';
+import { Chip } from '@/shared/ui/chip';
 import { goBack } from '@/shared/ui/screen-header';
+import { Text } from '@/shared/ui/text';
+import { Row } from '@/shared/ui/tile';
 
-import { Row } from '../components/list';
 import { ISSUE_KINDS } from '../constants';
 import { deleteIssue, getIssues, saveIssue, type IssueInput } from '../issues';
 import { describeCourse, describeMedicine, kindLabels } from '../labels';
@@ -69,8 +71,9 @@ export function IssueForm({ id }: { id?: number }) {
 
   return (
     <FormScreen
+      room="health"
       title={id ? 'Health issue' : 'Add a health issue'}
-      saveLabel="Save"
+      saveLabel={id ? 'Save changes' : 'Save health issue'}
       missing={issue.name.trim() ? null : 'Give it a name to save it.'}
       onSave={save}
     >
@@ -85,6 +88,7 @@ export function IssueForm({ id }: { id?: number }) {
           label="How long does it last?"
           options={kinds}
           value={issue.kind}
+          wide
           onChange={(kind) =>
             change({ kind, startedOn: issue.startedOn ?? (kind === 'short' ? today : null) })
           }
@@ -104,22 +108,20 @@ export function IssueForm({ id }: { id?: number }) {
       )}
 
       <Section label="Foods to avoid" hint="Only if your doctor or your own experience says so.">
-        <View className="flex-row flex-wrap gap-x-2 gap-y-2.5">
+        <Wrap>
           {AVOIDABLES.map((food) => {
             const on = issue.avoids.includes(food);
             return (
-              <Pill
+              <Chip
                 key={food}
                 label={avoidableLabels[food]}
-                size="small"
-                filled={on}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on }}
+                on={on}
+                role="checkbox"
                 onPress={() => toggle(food)}
               />
             );
           })}
-        </View>
+        </Wrap>
       </Section>
       {issue.avoids.length > 0 && (
         <Section label="In my meals">
@@ -127,9 +129,10 @@ export function IssueForm({ id }: { id?: number }) {
             label="In my meals"
             options={actions}
             value={issue.avoidAction}
+            wide
             onChange={(avoidAction) => change({ avoidAction })}
           />
-          <Text className="mt-3 text-body text-muted">
+          <Text className="text-sub text-muted">
             This goes by how dishes are usually made. Recipes differ, so if you have an allergy,
             always check the ingredients.
           </Text>
@@ -154,14 +157,14 @@ export function IssueForm({ id }: { id?: number }) {
               onPress={() => router.push({ pathname: '/medicine', params: { id: String(m.id) } })}
             />
           ))}
-          <View className="gap-3 p-4">
+          <View className="gap-2.5 pt-3">
             {!issue.endedOn && (
-              <Pill
+              <Button
                 label="Add a medicine for this"
                 onPress={() => router.push({ pathname: '/medicine', params: { issue: String(id) } })}
               />
             )}
-            <Pill
+            <Button
               label={issue.endedOn ? 'I have it again' : 'I no longer have this'}
               onPress={() => change({ endedOn: issue.endedOn ? null : today })}
             />

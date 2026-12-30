@@ -1,43 +1,44 @@
 import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Icon } from './icon';
+import { Text } from './text';
 
-type Props = {
-  title: string;
-  subtitle?: string;
-  action?: { label: string; onPress: () => void };
-};
+export type HeaderAction = { label: string; onPress: () => void; disabled?: boolean };
+type Props = { title: string; action?: HeaderAction };
 
 export const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-export function ScreenHeader({ title, subtitle, action }: Props) {
+/** Back, a title and one action, on a room's wall. */
+export function ScreenHeader({ title, action }: Props) {
   return (
-    <View className="h-14 flex-row items-center px-2">
+    <View className="h-16 flex-row items-center px-2 pt-2">
       <View className="w-20 items-start">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back"
           onPress={goBack}
-          className="h-11 w-11 items-center justify-center active:opacity-60"
+          className="h-12 w-12 items-center justify-center active:opacity-60"
         >
-          <Icon name="back" />
+          <Icon name="back" size={26} />
         </Pressable>
       </View>
-      <View className="flex-1 items-center">
-        <Text accessibilityRole="header" className="text-title font-semibold text-foreground">
-          {title}
-        </Text>
-        {subtitle && <Text className="text-meta text-muted">{subtitle}</Text>}
-      </View>
+      <Text
+        accessibilityRole="header"
+        className="flex-1 text-center font-semibold text-title text-foreground"
+      >
+        {title}
+      </Text>
       <View className="w-20 items-end">
         {action && (
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled: action.disabled }}
+            disabled={action.disabled}
             onPress={action.onPress}
-            className="h-11 justify-center px-2 active:opacity-60"
+            className={`h-11 justify-center px-2.5 active:opacity-60 ${action.disabled ? 'opacity-40' : ''}`}
           >
-            <Text className="text-body font-semibold text-foreground">{action.label}</Text>
+            <Text className="font-semibold text-body text-foreground">{action.label}</Text>
           </Pressable>
         )}
       </View>

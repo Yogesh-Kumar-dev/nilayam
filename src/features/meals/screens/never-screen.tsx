@@ -1,10 +1,11 @@
-import { FlatList, Text, View } from 'react-native';
+import { FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
-import { Pill } from '@/shared/ui/pill';
-import { ScreenHeader } from '@/shared/ui/screen-header';
+import { Button } from '@/shared/ui/button';
+import { TaskScreen } from '@/shared/ui/task-screen';
+import { Text } from '@/shared/ui/text';
 
 import { MealRow } from '../components/meal-row';
 import { reasonLabels } from '../labels';
@@ -17,8 +18,7 @@ export function NeverScreen() {
   const nevers = useQuery(getNevers);
 
   return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <ScreenHeader title="Never want" />
+    <TaskScreen room="meals" title="Never want" scroll={false}>
       <FlatList
         data={nevers}
         keyExtractor={({ card }) => `${card.kind}:${card.id}`}
@@ -27,7 +27,7 @@ export function NeverScreen() {
             card={card}
             detail={reason ? reasonLabels[reason] : 'No reason given'}
             action={
-              <Pill
+              <Button
                 label="Bring back"
                 accessibilityLabel={`Bring back ${card.name}`}
                 size="small"
@@ -41,8 +41,9 @@ export function NeverScreen() {
             Nothing here. Dishes you swipe left on will show up in this list.
           </Text>
         }
-        contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
+        contentContainerClassName="gap-2.5 px-4 pt-[18px]"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       />
-    </View>
+    </TaskScreen>
   );
 }

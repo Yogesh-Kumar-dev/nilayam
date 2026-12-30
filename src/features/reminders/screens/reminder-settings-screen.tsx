@@ -1,15 +1,13 @@
-import { ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { formatTime } from '@/shared/lib/dates';
 import { askForExactTimes, askToNotify } from '@/shared/notifications/device';
 import { useNotificationStatus } from '@/shared/notifications/use-status';
+import { Button } from '@/shared/ui/button';
 import { Choices, Section } from '@/shared/ui/form';
-import { Pill } from '@/shared/ui/pill';
-import { ScreenHeader } from '@/shared/ui/screen-header';
-import { ToggleRow } from '@/shared/ui/toggle-row';
+import { TaskScreen } from '@/shared/ui/task-screen';
+import { GroupTitle, Lines, Tile } from '@/shared/ui/tile';
+import { ToggleRow } from '@/shared/ui/toggle';
 
 import { BlockedNotice } from '../components/blocked-notice';
 import {
@@ -29,7 +27,6 @@ const AGAIN = [
 
 export function ReminderSettingsScreen() {
   const db = useDb();
-  const insets = useSafeAreaInsets();
   const { status, refresh } = useNotificationStatus();
   const { settings, water } = useQuery((d) => ({
     settings: getReminderSettings(d),
@@ -47,9 +44,7 @@ export function ReminderSettingsScreen() {
   };
 
   return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <ScreenHeader title="Reminders" />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+    <TaskScreen room="reminders" title="Reminders">
         {anyOn && <BlockedNotice status={status} onChange={refresh} />}
         <ToggleRow
           label="Medicines"
@@ -74,12 +69,7 @@ export function ReminderSettingsScreen() {
 
         {settings.medicines && (
           <>
-            <Text
-              accessibilityRole="header"
-              className="border-b border-line px-4 pb-2 pt-5 text-meta text-muted"
-            >
-              Medicine reminders
-            </Text>
+            <GroupTitle label="Medicine reminders" />
             <Section label="Remind me again if I haven’t taken it">
               <Choices
                 label="Remind me again if I haven’t taken it"
@@ -103,15 +93,13 @@ export function ReminderSettingsScreen() {
               onChange={(showNames) => changeReminderSettings(db, { showNames })}
             />
             {status && (
-              <View className="flex-row items-center gap-3 border-b border-line p-4">
-                <View className="flex-1">
-                  <Text className="text-body font-semibold text-foreground">Exact times</Text>
-                  <Text className="text-body text-muted">
-                    {status.exact ? 'On' : 'Off, so reminders can come late'}
-                  </Text>
-                </View>
+              <Tile>
+                <Lines
+                  title="Exact times"
+                  lines={[status.exact ? 'On' : 'Off, so reminders can come late']}
+                />
                 {!status.exact && (
-                  <Pill
+                  <Button
                     label="Allow"
                     accessibilityLabel="Allow exact times"
                     size="small"
@@ -122,11 +110,10 @@ export function ReminderSettingsScreen() {
                     }}
                   />
                 )}
-              </View>
+              </Tile>
             )}
           </>
         )}
-      </ScrollView>
-    </View>
+    </TaskScreen>
   );
 }

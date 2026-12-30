@@ -7,8 +7,8 @@ import { formatDay, formatTime } from '@/shared/lib/dates';
 import { useToday } from '@/shared/lib/use-today';
 import { askToNotify } from '@/shared/notifications/device';
 import { DateSheet } from '@/shared/ui/date-sheet';
-import { Choices, DeleteButton, Field, FormScreen, Section, ValueRow } from '@/shared/ui/form';
-import { Pill } from '@/shared/ui/pill';
+import { Choices, DeleteButton, Field, FormScreen, Section, ValueRow, Wrap } from '@/shared/ui/form';
+import { Chip } from '@/shared/ui/chip';
 import { goBack } from '@/shared/ui/screen-header';
 import { TimeSheet } from '@/shared/ui/time-sheet';
 
@@ -84,8 +84,9 @@ export function DateForm({ id }: { id?: number }) {
 
   return (
     <FormScreen
+      room="reminders"
       title={id ? kindLabels[kind] : 'Add a date'}
-      saveLabel="Save"
+      saveLabel="Save date"
       missing={missing}
       onSave={save}
     >
@@ -109,28 +110,26 @@ export function DateForm({ id }: { id?: number }) {
         />
       )}
       <Section label="Remind me" hint={notices === 0 ? 'No reminders for this one' : undefined}>
-        <View className="flex-row flex-wrap gap-x-2 gap-y-2.5">
+        <Wrap>
           {NOTICES.map(({ bit, label }) => {
             const chosen = (notices & bit) !== 0;
             return (
-              <Pill
+              <Chip
                 key={bit}
                 label={label}
-                size="small"
-                filled={chosen}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: chosen }}
+                on={chosen}
+                role="checkbox"
                 onPress={() => setNotices(notices ^ bit)}
               />
             );
           })}
-        </View>
+        </Wrap>
       </Section>
       {notices > 0 && (
         <ValueRow label="At" value={formatTime(minuteOfDay)} onPress={() => openSheet('time')} />
       )}
       {id !== undefined && (
-        <View className="p-4">
+        <View className="pt-3">
           <DeleteButton
             label="Delete this date"
             onDelete={() => {

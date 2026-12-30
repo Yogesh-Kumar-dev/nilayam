@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import {
   changeReminderSettings,
@@ -8,16 +8,17 @@ import {
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { askToNotify } from '@/shared/notifications/device';
+import { useRoom } from '@/shared/theme/room';
+import { Button } from '@/shared/ui/button';
 import { Icon } from '@/shared/ui/icon';
-import { Pill } from '@/shared/ui/pill';
-import { Tray } from '@/shared/ui/reacticx/tray';
-import { trayPalette } from '@/shared/ui/tray-palette';
+import { Sheet } from '@/shared/ui/sheet';
 
 import { getMedicines, isFinished } from '../medicines';
 
 /** Offers reminders once, as soon as there is a medicine to be reminded of. */
 export function ReminderOffer({ today }: { today: string }) {
   const db = useDb();
+  const { accent } = useRoom();
   const focused = useIsFocused();
   const due = useQuery(
     (d) =>
@@ -27,34 +28,21 @@ export function ReminderOffer({ today }: { today: string }) {
   const answer = (medicines: boolean) => changeReminderSettings(db, { asked: true, medicines });
 
   return (
-    <Tray
+    <Sheet
       open={due && focused}
-      onOpenChange={(open) => !open && answer(false)}
-      theme="dark"
-      palette={trayPalette}
+      onClose={() => answer(false)}
+      title="Remind you when it’s time?"
+      text="You’ll get a notification for each dose. Your phone will ask you to allow it."
     >
-      <Tray.Content>
-        <View className="gap-3 px-4 pb-4 pt-5">
-          <View className="items-center">
-            <Icon name="bell" size={32} />
-          </View>
-          <Text
-            accessibilityRole="header"
-            className="text-center text-title font-semibold text-foreground"
-          >
-            Remind you when it’s time?
-          </Text>
-          <Text className="mb-2 text-center text-body text-muted">
-            You’ll get a notification for each dose. Your phone will ask you to allow it.
-          </Text>
-          <Pill
-            label="Turn on reminders"
-            filled
-            onPress={async () => answer(await askToNotify())}
-          />
-          <Pill label="Not now" onPress={() => answer(false)} />
-        </View>
-      </Tray.Content>
-    </Tray>
+      <View
+        aria-hidden
+        style={{ backgroundColor: accent }}
+        className="mb-2 h-[76px] w-[68px] items-center justify-center self-center rounded-b-xl rounded-t-[34px]"
+      >
+        <Icon name="bell" size={34} />
+      </View>
+      <Button label="Turn on reminders" main onPress={async () => answer(await askToNotify())} />
+      <Button label="Not now" onPress={() => answer(false)} />
+    </Sheet>
   );
 }

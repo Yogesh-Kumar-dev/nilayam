@@ -1,0 +1,215 @@
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+
+import { colors } from '@/shared/theme/colors';
+import { useRoom } from '@/shared/theme/room';
+
+import { Text } from '../text';
+import {
+  DOOR,
+  DOOR_FLOOR,
+  DOOR_PANELS,
+  DOOR_SHAPE,
+  GRID,
+  neighbours,
+  WALK,
+  type Side,
+} from './geometry';
+
+const SIDES = ['left', 'right'] as const;
+const MIRROR = `matrix(-1 0 0 1 ${GRID.width} 0)`;
+
+function progress(time: number, [from, to]: readonly [number, number]) {
+  'worklet';
+  return Math.min(1, Math.max(0, (time - from) / (to - from)));
+}
+
+type Props = {
+  module: string;
+  names: readonly string[];
+  index: number;
+  /** What hangs on the back wall, drawn on the grid. */
+  object: ReactNode;
+  width: number;
+  /** One grid unit down the screen, in points. */
+  scale: number;
+  /** The status bar's height. The walls carry on behind it. */
+  top: number;
+  /** Milliseconds since a door was tapped. */
+  time: SharedValue<number>;
+  /** Set while walking out through that side, or in. */
+  leaving?: Side;
+  entering?: boolean;
+  onEnter: (index: number, side: Side) => void;
+};
+
+/** One room, seen from inside: its name and object ahead, a door on each side. */
+export function Scene({
+  module,
+  names,
+  index,
+  object,
+  width,
+  scale,
+  top,
+  time,
+  leaving,
+  entering,
+  onEnter,
+}: Props) {
+  const { walls, shades } = useRoom();
+  const wall = walls[index];
+  const shade = shades[index];
+  const doors = neighbours(index, names.length);
+  const above = top / scale;
+  const height = GRID.height * scale + top;
+
+  const style = useAnimatedStyle(() => {
+    if (leaving) {
+      const p = progress(time.get(), WALK.leave) ** 2;
+      return { opacity: 1 - p, transform: [{ scale: 1 + p * 2.2 }] };
+    }
+    if (entering) {
+      const p = 1 - (1 - progress(time.get(), WALK.enter)) ** 2;
+      return { opacity: p, transform: [{ scale: 0.55 + p * 0.45 }] };
+    }
+    return { opacity: 1, transform: [{ scale: 1 }] };
+  });
+  const origin = leaving === 'left' ? '13% 62%' : leaving === 'right' ? '87% 62%' : '50% 72%';
+
+  return (
+    <Animated.View
+      pointerEvents={leaving ? 'none' : 'auto'}
+      aria-hidden={leaving !== undefined}
+      style={[StyleSheet.absoluteFill, { transformOrigin: origin }, style]}
+    >
+      <View aria-hidden pointerEvents="none">
+        <Svg
+          width={width}
+          height={height}
+          viewBox={`0 ${-above} ${GRID.width} ${GRID.height + above}`}
+          preserveAspectRatio="none"
+        >
+          <Rect y={-above} width={GRID.width} height={GRID.height + above} fill={wall} />
+          <Path d={`M0 ${-above}H104V171L0 236ZM390 ${-above}H286V171L390 236Z`} fill={shade} />
+          <Path d="M0 237 104 171H286L390 237Z" fill={colors.background} />
+          {SIDES.map((side) => {
+            const to = doors[side];
+            return (
+              <G key={side} transform={side === 'right' ? MIRROR : undefined}>
+                {to === null ? (
+                  <Window />
+                ) : (
+                  <>
+                    <Path d={DOOR_SHAPE} fill={walls[to]} />
+                    <Path d={DOOR_FLOOR} fill={colors.background} />
+                  </>
+                )}
+              </G>
+            );
+          })}
+          {object}
+        </Svg>
+      </View>
+      <View
+        pointerEvents="none"
+        className="absolute items-center"
+        style={{ top: top + 18 * scale, left: 0, right: 0 }}
+      >
+        <Text maxFontSizeMultiplier={1.1} className="font-semibold text-sub text-foreground">
+          {module}
+        </Text>
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={1.1}
+          numberOfLines={1}
+          className={`font-display text-foreground ${names[index].length < 9 ? 'text-display' : 'text-name'}`}
+        >
+          {names[index]}
+        </Text>
+      </View>
+      {SIDES.map((side) => {
+        const to = doors[side];
+        return to === null ? null : (
+          <Door
+            key={side}
+            side={side}
+            name={names[to]}
+            color={shades[to]}
+            panel={walls[to]}
+            across={width / GRID.width}
+            down={scale}
+            top={top}
+            time={time}
+            opening={leaving === side}
+            onPress={() => onEnter(to, side)}
+          />
+        );
+      })}
+    </Animated.View>
+  );
+}
+
+const Window = () => (
+  <G stroke={colors.foreground} strokeWidth={3}>
+    <Path d="M26 160V104C26 72 78 80 78 114V146Z" fill={colors.background} />
+    <Path d="M52 84V153M26 128 78 126" fill="none" />
+  </G>
+);
+
+type DoorProps = {
+  side: Side;
+  name: string;
+  color: string;
+  panel: string;
+  across: number;
+  down: number;
+  top: number;
+  time: SharedValue<number>;
+  opening: boolean;
+  onPress: () => void;
+};
+
+function Door({ side, name, color, panel, across, down, top, time, opening, onPress }: DoorProps) {
+  const width = DOOR.width * across;
+  const height = DOOR.height * down;
+  const swing = useAnimatedStyle(() => {
+    const p = opening ? 1 - (1 - progress(time.get(), WALK.swing)) ** 2 : 0;
+    return { transform: [{ scaleX: 1 - p * 0.88 }] };
+  });
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityLabel={name}
+      accessibilityState={{ selected: false }}
+      onPress={onPress}
+      className="absolute active:opacity-80"
+      style={{ [side]: DOOR.x * across, top: top + DOOR.y * down, width, height }}
+    >
+      <Animated.View style={[{ width, height, transformOrigin: side }, swing]}>
+        <Svg
+          width={width}
+          height={height}
+          viewBox={`${side === 'left' ? DOOR.x : GRID.width - DOOR.x - DOOR.width} ${DOOR.y} ${DOOR.width} ${DOOR.height}`}
+          preserveAspectRatio="none"
+        >
+          <G transform={side === 'right' ? MIRROR : undefined}>
+            <Path d={DOOR_SHAPE} fill={color} />
+            <Path d={DOOR_PANELS} fill={panel} />
+            <Circle cx={84} cy={163} r={4.5} fill={colors.foreground} />
+          </G>
+        </Svg>
+        <View className="absolute inset-0 items-center justify-center pb-2">
+          <Text
+            maxFontSizeMultiplier={1.1}
+            className={`text-center font-bold text-foreground ${name.length > 8 ? 'text-meta' : 'text-sub'}`}
+          >
+            {name}
+          </Text>
+        </View>
+      </Animated.View>
+    </Pressable>
+  );
+}

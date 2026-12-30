@@ -1,15 +1,19 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { mondayOf, WEEKDAYS } from '@/shared/lib/dates';
 import { useToday } from '@/shared/lib/use-today';
 import { getDiet } from '@/shared/profile/diet';
-import { Pill } from '@/shared/ui/pill';
-import { goBack, ScreenHeader } from '@/shared/ui/screen-header';
+import { rooms } from '@/shared/theme/colors';
+import { Button } from '@/shared/ui/button';
+import { Chip } from '@/shared/ui/chip';
+import { Choices, Section, Wrap } from '@/shared/ui/form';
+import { goBack } from '@/shared/ui/screen-header';
+import { TaskScreen } from '@/shared/ui/task-screen';
+import { Text } from '@/shared/ui/text';
 
 import { CardPlate } from '../components/meal-row';
 import { MealPlate } from '../components/meal-plate';
@@ -24,16 +28,16 @@ import { getSuitability } from '../suitability';
 type Props = { week: string; weekday: number; slotId: string };
 
 const BASES = [
-  { label: 'Rice', ids: ['rice'] },
-  { label: 'Roti', ids: ['roti'] },
-  { label: 'Both', ids: ['rice', 'roti'] },
+  { value: 'rice', label: 'Rice', ids: ['rice'] },
+  { value: 'roti', label: 'Roti', ids: ['roti'] },
+  { value: 'both', label: 'Both', ids: ['rice', 'roti'] },
 ];
 const sameIds = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id) => b.includes(id));
 
 export function EditMealScreen({ week, weekday, slotId }: Props) {
   const db = useDb();
-  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const today = useToday();
   const { place, picks, all, names, baseExtras, bases, suitability, repeats } = useQuery((d) => {
     const diet = getDiet(d);
@@ -62,10 +66,10 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
   const key = meal && mealKey(meal);
   const keyOf = (c: MealCard) => `${c.kind}:${c.id}`;
 
-  // What is planned now stays in the list even if it is no longer a pick.
+  // What is planned now comes first, even if it is no longer a pick.
   const planned = place.meal && mealKey(place.meal);
-  const extraCard = all.find((c) => keyOf(c) === planned && !picks.some((p) => keyOf(p) === planned));
-  const choices = extraCard ? [extraCard, ...picks] : picks;
+  const now = all.find((c) => keyOf(c) === planned);
+  const choices = now ? [now, ...picks.filter((p) => keyOf(p) !== planned)] : picks;
 
   const card = all.find((c) => keyOf(c) === key);
   const extras: CardOption[] = !meal
@@ -103,129 +107,118 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
     goBack();
   };
 
-  return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <ScreenHeader title={`${day} ${slotName}`} />
-      <ScrollView className="flex-1">
-        <View className="items-center px-4 pb-5 pt-2">
-          {meal ? (
-            <MealPlate meal={meal} size={132} />
-          ) : (
-            <View className="h-[132px] w-[132px] rounded-full border border-dashed border-outline" />
-          )}
-          <Text className="mt-3 text-title font-semibold text-foreground">
-            {text?.title ?? 'Nothing planned'}
-          </Text>
-          <Text className="text-center text-body text-muted">
-            {text?.detail ?? 'Choose from your picks'}
-          </Text>
-          {warning && <Text className="text-center text-meta text-muted">{warning}</Text>}
-        </View>
+  // Three fit side by side. With more, the next one peeks in to show there are others.
+  const choiceWidth = (width - 32 - 16) / 3 - (choices.length > 3 ? 12 : 0);
 
-        {meal?.mainId && (
-          <Group label="Have it with">
-            {bases.map(({ label, ids }) => (
-              <Pill
-                key={label}
-                label={label}
-                size="small"
-                filled={sameIds(meal.dishIds, ids)}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: sameIds(meal.dishIds, ids) }}
-                onPress={() => setBases(ids)}
+  return (
+    <TaskScreen
+      room="meals"
+      title={`${day} ${slotName}`}
+      wall={
+        <View className="flex-row items-center gap-4 px-5 pb-[18px] pt-1">
+          {meal ? (
+            <MealPlate meal={meal} size={116} />
+          ) : (
+            <View className="h-[116px] w-[116px] rounded-full border-2 border-dashed border-foreground" />
+          )}
+          <View className="flex-1">
+            <Text accessibilityRole="header" className="font-display text-name text-foreground">
+              {text?.title ?? 'Nothing planned'}
+            </Text>
+            <Text className="text-body text-foreground">
+              {text?.detail ?? 'Choose from your picks'}
+            </Text>
+            {warning && <Text className="text-sub text-foreground">{warning}</Text>}
+          </View>
+        </View>
+      }
+      footer={<Button label={`Save ${slotName}`} main disabled={!meal} onPress={save} />}
+    >
+      {meal?.mainId && (
+        <Section label="Have it with">
+          <Choices
+            label="Have it with"
+            options={bases}
+            value={bases.find((b) => sameIds(meal.dishIds, b.ids))?.value ?? null}
+            onChange={(value) => setBases(BASES.find((b) => b.value === value)?.ids ?? [])}
+            wide
+          />
+        </Section>
+      )}
+      {extras.length > 0 && (
+        <Section label="Extras">
+          <Wrap>
+            {extras.map(({ id, name }) => (
+              <Chip
+                key={id}
+                label={name}
+                on={meal?.extraIds.includes(id) ?? false}
+                role="checkbox"
+                onPress={() => toggleExtra(id)}
               />
             ))}
-          </Group>
-        )}
-        {extras.length > 0 && (
-          <Group label="Extras">
-            {extras.map(({ id, name }) => {
-              const on = meal?.extraIds.includes(id) ?? false;
-              return (
-                <Pill
-                  key={id}
-                  label={name}
-                  size="small"
-                  filled={on}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
-                  onPress={() => toggleExtra(id)}
-                />
-              );
-            })}
-          </Group>
-        )}
+          </Wrap>
+        </Section>
+      )}
 
-        <View className="flex-row items-center justify-between border-t border-line px-4 py-3">
-          <Text className="text-body font-semibold text-foreground">Swap for</Text>
-          <Pill
+      <Section
+        label="Swap for"
+        action={
+          <Button
             label="Pick more"
             accessibilityLabel={`Pick more ${mealLabels[mealType].toLowerCase()} dishes`}
             size="small"
             onPress={() => router.push({ pathname: '/deck/[meal]', params: { meal: mealType } })}
           />
-        </View>
-        {choices.map((choice) => {
-          const on = keyOf(choice) === key;
-          return (
-            <Pressable
-              key={keyOf(choice)}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-              onPress={() => !on && setMeal(mealFromCard(choice))}
-              className="flex-row items-center gap-3 border-t border-line px-4 py-3 active:opacity-60"
-            >
-              <CardPlate card={choice} size={44} />
-              <Text className="flex-1 text-body text-foreground">{choice.name}</Text>
-              <View
-                className={`h-6 w-6 items-center justify-center rounded-full border-2 ${
-                  on ? 'border-foreground' : 'border-outline'
-                }`}
-              >
-                {on && <View className="h-3 w-3 rounded-full bg-foreground" />}
-              </View>
-            </Pressable>
-          );
-        })}
-        <View className="border-t border-line" />
-      </ScrollView>
-
-      <View
-        className="gap-3 border-t border-line px-4 pt-3"
-        style={{ paddingBottom: insets.bottom + 12 }}
+        }
       >
-        {repeats && (
-          <View accessibilityRole="radiogroup" accessibilityLabel="Change it for" className="flex-row gap-2">
-            {(
-              [
-                ['week', week === mondayOf(today) ? 'Just this week' : 'Just next week'],
-                ['every', `Every ${day}`],
-              ] as const
-            ).map(([value, label]) => (
-              <Pill
-                key={value}
-                label={label}
-                size="small"
-                className="flex-1"
-                filled={scope === value}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Swap for"
+          className="-mx-4"
+          contentContainerClassName="gap-2 px-4"
+        >
+          {choices.map((choice) => {
+            const on = keyOf(choice) === key;
+            return (
+              <Pressable
+                key={keyOf(choice)}
                 accessibilityRole="radio"
-                accessibilityState={{ checked: scope === value }}
-                onPress={() => setScope(value)}
-              />
-            ))}
-          </View>
-        )}
-        <Pill label={`Save ${slotName}`} filled disabled={!meal} onPress={save} />
-      </View>
-    </View>
-  );
-}
+                accessibilityLabel={choice.name}
+                accessibilityState={{ checked: on }}
+                onPress={() => !on && setMeal(mealFromCard(choice))}
+                style={{
+                  width: choiceWidth,
+                  backgroundColor: on ? rooms.meals.accent : rooms.meals.tint,
+                }}
+                className="items-center gap-2 rounded-b-[14px] rounded-t-[60px] px-1 pb-2.5 pt-3.5 active:opacity-70"
+              >
+                <CardPlate card={choice} size={68} />
+                <Text className="text-center font-semibold text-sub text-foreground">
+                  {choice.name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </Section>
 
-function Group({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <View className="px-4 pb-5">
-      <Text className="mb-2 text-body font-semibold text-foreground">{label}</Text>
-      <View className="flex-row flex-wrap gap-2">{children}</View>
-    </View>
+      {repeats && (
+        <Section label="Change it for">
+          <Choices
+            label="Change it for"
+            options={[
+              { value: 'week', label: week === mondayOf(today) ? 'Just this week' : 'Just next week' },
+              { value: 'every', label: `Every ${day}` },
+            ]}
+            value={scope}
+            onChange={setScope}
+            wide
+          />
+        </Section>
+      )}
+    </TaskScreen>
   );
 }
