@@ -10,7 +10,7 @@ import {
   getDoses,
   getMedicines,
   saveMedicine,
-  takeDose,
+  markDose,
   undoDose,
   type MedicineInput,
 } from '@/features/health/medicines';
@@ -45,6 +45,7 @@ const medicine = (o: Partial<MedicineInput> = {}): MedicineInput => ({
   startsOn: WED,
   endsOn: null,
   daysMask: 127,
+  remind: true,
   times: [510, 1230],
   ...o,
 });
@@ -100,8 +101,8 @@ describe('doses', () => {
   it('are ticked off once a day and can be undone', () => {
     saveMedicine(db, medicine());
     const [first] = getDoses(db, WED);
-    takeDose(db, WED, first, 515);
-    takeDose(db, WED, first, 700);
+    markDose(db, WED, first, 515);
+    markDose(db, WED, first, 700);
     expect(getDoses(db, WED).map((d) => d.takenAt)).toEqual([515, null]);
     expect(open(THU)).toHaveLength(2);
     undoDose(db, WED, first);
@@ -110,7 +111,7 @@ describe('doses', () => {
 
   it('keep what was taken when the medicine changes or stops', () => {
     const id = saveMedicine(db, medicine());
-    takeDose(db, WED, getDoses(db, WED)[0], 515);
+    markDose(db, WED, getDoses(db, WED)[0], 515);
     saveMedicine(db, medicine({ dose: '2 tablets', times: [540, 1230] }), id);
     expect(getDoses(db, WED).map((d) => [d.minuteOfDay, d.dose, d.takenAt])).toEqual([
       [510, '1 tablet', 515],
@@ -129,6 +130,14 @@ describe('doses', () => {
     expect(getMedicines(db)[0].issueName).toBe('Fever');
     deleteIssue(db, issueId);
     expect(getMedicines(db)).toMatchObject([{ issueId: null, issueName: null }]);
+  });
+
+  it('can be skipped, and the first answer stands', () => {
+    saveMedicine(db, medicine());
+    const [first] = getDoses(db, WED);
+    markDose(db, WED, first, 515, 'skipped');
+    markDose(db, WED, first, 520, 'taken');
+    expect(getDoses(db, WED)[0]).toMatchObject({ outcome: 'skipped', takenAt: 515 });
   });
 
   it('need a time', () => {

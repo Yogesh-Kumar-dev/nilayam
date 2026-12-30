@@ -23,6 +23,10 @@ export default function TabsLayout() {
         name="health"
         options={{ title: 'Health', tabBarIcon: ({ color }) => <Icon name="health" color={String(color)} /> }}
       />
+      <Tabs.Screen
+        name="reminders"
+        options={{ title: 'Reminders', tabBarIcon: ({ color }) => <Icon name="bell" color={String(color)} /> }}
+      />
     </Tabs>
   );
 }

@@ -3,6 +3,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { SyncDb } from '@/shared/db/types';
 import { hasDay, weekdayOf } from '@/shared/lib/dates';
 
+import type { DoseOutcome } from './constants';
 import { doseLogs, healthIssues, medicines, medicineTimes } from './schema';
 
 export type Medicine = typeof medicines.$inferSelect & {
@@ -12,7 +13,7 @@ export type Medicine = typeof medicines.$inferSelect & {
 };
 export type MedicineInput = Pick<
   Medicine,
-  'name' | 'dose' | 'issueId' | 'food' | 'startsOn' | 'endsOn' | 'daysMask' | 'times'
+  'name' | 'dose' | 'issueId' | 'food' | 'startsOn' | 'endsOn' | 'daysMask' | 'remind' | 'times'
 >;
 
 export type Dose = {
@@ -22,9 +23,15 @@ export type Dose = {
   food: Medicine['food'];
   issueName: string | null;
   minuteOfDay: number;
-  /** Null until it is taken. */
+  remind: boolean;
+  /** When the medicine was added, in seconds. */
+  addedAt: number;
+  /** Null while it is still waiting. */
+  outcome: DoseOutcome | null;
+  /** When it was marked as taken or skipped. */
   takenAt: number | null;
 };
+export type DoseLog = typeof doseLogs.$inferSelect;
 
 export function getMedicines(db: SyncDb): Medicine[] {
   const times = db.select().from(medicineTimes).orderBy(asc(medicineTimes.minuteOfDay)).all();
@@ -73,29 +80,57 @@ const isDue = (m: Medicine, day: string) =>
   m.startsOn <= day && !isFinished(m, day) && hasDay(m.daysMask, weekdayOf(day));
 
 /**
- * Everything to take on a day, in order. A dose already taken stays listed even
+ * Everything to take on a day, in order. A dose already marked stays listed even
  * if the medicine has since been stopped or moved to another time.
  */
-export function getDoses(db: SyncDb, day: string): Dose[] {
-  const logs = db.select().from(doseLogs).where(eq(doseLogs.day, day)).all();
-  const doses = getMedicines(db).flatMap((m) => {
-    const about = { medicineId: m.id, name: m.name, food: m.food, issueName: m.issueName };
-    const taken = logs.filter((log) => log.medicineId === m.id);
+export function dosesOn(all: readonly Medicine[], logs: readonly DoseLog[], day: string): Dose[] {
+  const doses = all.flatMap((m) => {
+    const about = {
+      medicineId: m.id,
+      name: m.name,
+      food: m.food,
+      issueName: m.issueName,
+      remind: m.remind,
+      addedAt: m.createdAt,
+    };
+    const marked = logs.filter((log) => log.medicineId === m.id && log.day === day);
     const waiting = isDue(m, day)
-      ? m.times.filter((time) => !taken.some((log) => log.minuteOfDay === time))
+      ? m.times.filter((time) => !marked.some((log) => log.minuteOfDay === time))
       : [];
     return [
-      ...taken.map(({ dose, minuteOfDay, takenAt }) => ({ ...about, dose, minuteOfDay, takenAt })),
-      ...waiting.map((minuteOfDay) => ({ ...about, dose: m.dose, minuteOfDay, takenAt: null })),
+      ...marked.map(({ dose, minuteOfDay, takenAt, outcome }) => ({
+        ...about,
+        dose,
+        minuteOfDay,
+        takenAt,
+        outcome,
+      })),
+      ...waiting.map((minuteOfDay) => ({
+        ...about,
+        dose: m.dose,
+        minuteOfDay,
+        takenAt: null,
+        outcome: null,
+      })),
     ];
   });
   return doses.sort((a, b) => a.minuteOfDay - b.minuteOfDay || a.name.localeCompare(b.name));
 }
 
-export function takeDose(db: SyncDb, day: string, dose: Dose, takenAt: number) {
+export const getDoses = (db: SyncDb, day: string): Dose[] =>
+  dosesOn(getMedicines(db), db.select().from(doseLogs).where(eq(doseLogs.day, day)).all(), day);
+
+/** Records a dose as taken or skipped. The first answer stands until it is undone. */
+export function markDose(
+  db: SyncDb,
+  day: string,
+  dose: Dose,
+  takenAt: number,
+  outcome: DoseOutcome = 'taken',
+) {
   const { medicineId, minuteOfDay } = dose;
   db.insert(doseLogs)
-    .values({ medicineId, day, minuteOfDay, dose: dose.dose, takenAt })
+    .values({ medicineId, day, minuteOfDay, dose: dose.dose, takenAt, outcome })
     .onConflictDoNothing()
     .run();
 }

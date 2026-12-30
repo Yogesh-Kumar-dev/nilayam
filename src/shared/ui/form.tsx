@@ -57,9 +57,10 @@ type FieldProps = {
   onChange: (value: string) => void;
   placeholder: string;
   multiline?: boolean;
+  number?: boolean;
 };
 
-export function Field({ label, value, onChange, placeholder, multiline }: FieldProps) {
+export function Field({ label, value, onChange, placeholder, multiline, number }: FieldProps) {
   return (
     <View className="border-b border-line px-4 pb-1 pt-4">
       <Text className="text-body font-semibold text-foreground">{label}</Text>
@@ -73,6 +74,7 @@ export function Field({ label, value, onChange, placeholder, multiline }: FieldP
         keyboardAppearance="dark"
         maxLength={multiline ? 500 : 60}
         multiline={multiline}
+        keyboardType={number ? 'number-pad' : 'default'}
         className="min-h-11 py-2.5 text-body text-foreground outline-none"
       />
     </View>

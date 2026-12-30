@@ -11,6 +11,7 @@ const colors = {
   muted: '#9E9E9E',
   line: '#2D2D2D',
   outline: '#5C5C5C',
+  water: '#7FB2D9',
 };
 
 module.exports = { colors };

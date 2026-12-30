@@ -5,6 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { ReminderSync } from '@/features/reminders/reminder-sync';
 import { DbProvider } from '@/shared/db/provider';
 import { colors } from '@/shared/theme/colors';
 
@@ -24,6 +25,7 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: colors.background },
           }}
         />
+        <ReminderSync />
       </DbProvider>
     </GestureHandlerRootView>
   );

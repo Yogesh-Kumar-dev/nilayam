@@ -104,3 +104,9 @@ export const hasDay = (mask: number, weekday: number) => (mask & (1 << weekday))
 export const toggleDay = (mask: number, weekday: number) => mask ^ (1 << weekday);
 export const countDays = (mask: number) =>
   WEEKDAYS.filter((_, weekday) => hasDay(mask, weekday)).length;
+
+/** A local time on a day, in milliseconds. Right across clock changes too. */
+export function timeOn(day: string, minuteOfDay: number): number {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, month - 1, date, 0, minuteOfDay).getTime();
+}

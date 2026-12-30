@@ -6,4 +6,5 @@ export declare const colors: {
   readonly muted: string;
   readonly line: string;
   readonly outline: string;
+  readonly water: string;
 };

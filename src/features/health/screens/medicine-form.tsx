@@ -17,6 +17,7 @@ import { Choices, DeleteButton, Field, FormScreen, Section, ValueRow } from '@/s
 import { Pill } from '@/shared/ui/pill';
 import { goBack } from '@/shared/ui/screen-header';
 import { TimeSheet } from '@/shared/ui/time-sheet';
+import { ToggleRow } from '@/shared/ui/toggle-row';
 import { WeekdayPicker } from '@/shared/ui/weekday-picker';
 
 import { FOOD_TIMINGS } from '../constants';
@@ -51,6 +52,7 @@ export function MedicineForm({ id, issueId }: { id?: number; issueId?: number })
       startsOn: today,
       endsOn: null,
       daysMask: EVERY_DAY,
+      remind: true,
       times: [],
     },
   );
@@ -95,7 +97,7 @@ export function MedicineForm({ id, issueId }: { id?: number; issueId?: number })
           : null;
 
   const save = (values: MedicineInput = medicine) => {
-    const { name, dose, food, daysMask } = values;
+    const { name, dose, food, daysMask, remind } = values;
     saveMedicine(
       db,
       {
@@ -103,6 +105,7 @@ export function MedicineForm({ id, issueId }: { id?: number; issueId?: number })
         dose,
         food,
         daysMask,
+        remind,
         issueId: values.issueId,
         startsOn: values.startsOn,
         endsOn: values.endsOn,
@@ -153,6 +156,12 @@ export function MedicineForm({ id, issueId }: { id?: number; issueId?: number })
           <Pill label="Another time" size="small" onPress={() => openSheet('time')} />
         </View>
       </Section>
+      <ToggleRow
+        label="Remind me"
+        detail={medicine.remind ? 'At each time you take it' : 'No notifications for this one'}
+        value={medicine.remind}
+        onChange={(remind) => change({ remind })}
+      />
       <Section label="With food?">
         <Choices
           label="With food?"

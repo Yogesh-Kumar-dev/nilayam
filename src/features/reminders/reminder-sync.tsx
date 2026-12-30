@@ -1,0 +1,45 @@
+import { addDatabaseChangeListener } from 'expo-sqlite';
+import { router } from 'expo-router';
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+
+import { useDb } from '@/shared/db/provider';
+import { onResponse } from '@/shared/notifications/device';
+
+import { handleResponse, syncReminders } from './sync';
+
+const WAIT_MS = 500;
+
+/** Keeps the phone's reminders up to date and handles taps on them. */
+export function ReminderSync() {
+  const db = useDb();
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sync = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void syncReminders(db).catch(() => {}), WAIT_MS);
+    };
+    sync();
+    const changes = addDatabaseChangeListener(sync);
+    const appState = AppState.addEventListener('change', (state) => state === 'active' && sync());
+    const stop = onResponse((response) => {
+      if (response.action !== 'open') {
+        void handleResponse(db, response).catch(() => {});
+      } else if (/^(date|water):/.test(response.id)) {
+        const tab = response.id.startsWith('water') ? 'water' : 'dates';
+        router.navigate({ pathname: '/reminders', params: { tab, from: response.id } });
+      } else {
+        router.navigate({ pathname: '/health', params: { tab: 'today', from: response.id } });
+      }
+    });
+    return () => {
+      clearTimeout(timer);
+      changes.remove();
+      appState.remove();
+      stop();
+    };
+  }, [db]);
+
+  return null;
+}

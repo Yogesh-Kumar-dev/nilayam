@@ -3,7 +3,7 @@ import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-or
 
 import { AVOIDABLES } from '@/features/meals/constants';
 
-import { AVOID_ACTIONS, FOOD_TIMINGS, ISSUE_KINDS } from './constants';
+import { AVOID_ACTIONS, DOSE_OUTCOMES, FOOD_TIMINGS, ISSUE_KINDS } from './constants';
 
 const now = sql`(unixepoch())`;
 
@@ -55,6 +55,7 @@ export const medicines = sqliteTable(
     endsOn: text('ends_on'),
     /** One bit per day, Monday = 1 up to Sunday = 64. 127 is every day. */
     daysMask: integer('days_mask').notNull().default(127),
+    remind: integer('remind', { mode: 'boolean' }).notNull().default(true),
     createdAt: integer('created_at').notNull().default(now),
   },
   (t) => [
@@ -80,7 +81,7 @@ export const medicineTimes = sqliteTable(
 );
 
 /**
- * A dose that was taken. Keeps its planned time and amount, so changing the
+ * A dose that was taken or skipped. Keeps its planned time and amount, so changing the
  * medicine later never hides a dose or rewrites what was taken.
  */
 export const doseLogs = sqliteTable(
@@ -94,6 +95,7 @@ export const doseLogs = sqliteTable(
     dose: text('dose').notNull(),
     /** When it was ticked off, as minutes after midnight. */
     takenAt: integer('taken_at').notNull(),
+    outcome: text('outcome', { enum: DOSE_OUTCOMES }).notNull().default('taken'),
   },
   (t) => [
     primaryKey({ columns: [t.medicineId, t.day, t.minuteOfDay] }),
