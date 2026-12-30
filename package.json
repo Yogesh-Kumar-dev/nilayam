@@ -16,6 +16,7 @@
     "expo-sqlite": "~58.0.20",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
+    "expo-updates": "~58.0.25",
     "nativewind": "^4.2.7",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -30,14 +31,14 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^9.6.0",
     "@types/react": "~19.3.0",
+    "@types/sql.js": "^1.16.1",
     "babel-plugin-inline-import": "^3.0.0",
     "babel-preset-expo": "^58.0.32",
-    "better-sqlite3": "^13.2.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.0",
+    "sql.js": "^1.17.0",
     "tailwindcss": "^3.4.19",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"

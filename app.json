@@ -47,6 +47,13 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#101010"
+    "backgroundColor": "#101010",
+    "owner": "yogesh4c8s-team",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "fallbackToCacheTimeout": 8000
+    }
   }
 }

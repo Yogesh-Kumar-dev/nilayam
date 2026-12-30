@@ -1,0 +1,101 @@
+name: Check and preview
+
+# Every push to main is checked, then sent to the test app on your phone.
+# Screen changes arrive as an update. Native changes start a new build, which
+# has to be installed again. The run's summary says which one happened.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+concurrency: preview
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  preview:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to save the Expo project id, on the first run only
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Look for the Expo token
+        id: token
+        run: |
+          if [ -n "$EXPO_TOKEN" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Add an EXPO_TOKEN secret to this repository to send previews to your phone."
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.token.outputs.found
+      - uses: actions/setup-node@v6
+        if: steps.token.outputs.found
+        with:
+          node-version: 24
+          cache: npm
+      - uses: expo/expo-github-action@v9
+        if: steps.token.outputs.found
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+        if: steps.token.outputs.found
+
+      - name: Link the Expo project (first run only)
+        if: steps.token.outputs.found
+        run: |
+          if jq -e '.expo.extra.eas.projectId' app.json > /dev/null; then exit 0; fi
+          eas init --account "$(jq -r .expo.owner app.json)" --non-interactive --force
+          id="$(jq -er '.expo.extra.eas.projectId' app.json)"
+          jq --arg url "https://u.expo.dev/$id" '.expo.updates.url = $url' app.json > app.tmp && mv app.tmp app.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add app.json
+          git commit -m 'Link the Expo project'
+          git push
+
+      - name: Send an update, or build if native code changed
+        id: deploy
+        if: steps.token.outputs.found
+        uses: expo/expo-github-action/continuous-deploy-fingerprint@v9
+        with:
+          profile: preview
+          branch: preview
+          environment: preview
+          platform: android
+
+      - name: Say what to do next
+        if: steps.token.outputs.found
+        env:
+          NEW_BUILD: ${{ steps.deploy.outputs.android-did-start-new-build }}
+          BUILD_ID: ${{ steps.deploy.outputs.android-build-id }}
+        run: |
+          link="https://expo.dev/accounts/$(jq -r .expo.owner app.json)/projects/$(jq -r .expo.slug app.json)/builds/$BUILD_ID"
+          {
+            if [ "$NEW_BUILD" = "true" ]; then
+              echo "### Install this build"
+              echo "A new build has started. When it finishes, open this on your phone: $link"
+            else
+              echo "### Update sent"
+              echo "Close and reopen Nilayam to see it. Need to install it first? $link"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

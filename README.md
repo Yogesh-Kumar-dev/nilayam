@@ -27,6 +27,12 @@ npx expo start --go        # quickest look, in Expo Go, without encryption
 npm run android            # development build, needs Android Studio
 ```
 
+### On your phone, without a laptop
+
+Every push to `main` is checked and sent to a test build through Expo. It needs an `EXPO_TOKEN` secret in the repository settings.
+
+Each run's summary on the Actions tab links to the build. Install it once on an Android phone. After that, close and reopen the app to get new changes. The summary says so when native code has changed and a fresh install is needed.
+
 Expo Go does not include SQLCipher, so development runs there use a separate, unencrypted database. Every other build refuses to start if it can't encrypt.
 
 ## Check it
