@@ -5,7 +5,6 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback } from 'react';
-import { Appearance, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ReminderSync } from '@/features/reminders/reminder-sync';
@@ -14,8 +13,6 @@ import { colors } from '@/shared/theme/colors';
 import { fonts } from '@/shared/theme/fonts';
 
 SplashScreen.preventAutoHideAsync();
-// The look is light, so the phone's own buttons and dialogs should match it.
-if (Platform.OS !== 'web') Appearance.setColorScheme('light');
 
 export default function RootLayout() {
   const [loaded, error] = useFonts(fonts);

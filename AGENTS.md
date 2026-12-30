@@ -17,6 +17,7 @@
 - A notification's id says what it is about. Handling the same tap twice must change nothing.
 - Notification text can be read on a locked phone. Never put health details in it unless the person turned names on.
 - Never describe a dish as safe for an allergy. Tags are a guide.
+- Test builds are for 64-bit phones only (`buildArchs` in `app.json`) and drop unused code. Before a store release, add `armeabi-v7a`. A native library that works in development but fails in a build may need a Proguard rule.
 - Run `npm run typecheck`, `npm run lint` and `npm test` before committing.
 - Commit to `main` as you go, but push only when a major change is finished and tested. A push reaches the test app. It uses one of the 15 monthly Expo builds only if native code changed, so group native changes.
 
