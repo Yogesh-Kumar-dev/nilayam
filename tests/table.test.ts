@@ -19,7 +19,7 @@ import {
   isLeft,
   leaveAsIs,
   planWeek,
-  saveMeal,
+  saveChoice,
   suitEveryone,
 } from '@/features/meals/plan/plans';
 import { updateSlot } from '@/features/meals/plan/slots';
@@ -328,7 +328,7 @@ describe('planning for everyone', () => {
     const arjun = add('Arjun');
     like('rajma');
     planWeek(db, WEEK, 'nonveg', () => 0.5);
-    saveMeal(db, { week: WEEK, weekday: 0, slotId: 'lunch', meal: onRice('rajma'), scope: 'week' });
+    saveChoice(db, { week: WEEK, weekday: 0, slotId: 'lunch', scope: 'week' }, { meal: onRice('rajma') });
     saveNever(db, 'lunch', curry('rajma'));
     const first = () =>
       getWeek(db, WEEK, 'nonveg').places.find((p) => p.weekday === 0 && p.slotId === 'lunch')?.meal;
@@ -387,7 +387,7 @@ describe('what the cook makes', () => {
     like('rajma', 'dal-tadka');
     saveAnswer(db, arjun, curry('rajma'), true);
     planWeek(db, WEEK, 'nonveg', () => 0.5);
-    saveMeal(db, { week: WEEK, weekday: 0, slotId: 'lunch', meal: onRice('rajma'), scope: 'week' });
+    saveChoice(db, { week: WEEK, weekday: 0, slotId: 'lunch', scope: 'week' }, { meal: onRice('rajma') });
     const seen = () => {
       const t = table();
       const has = (cards: readonly { id: string }[]) => cards.some((c) => c.id === 'rajma');

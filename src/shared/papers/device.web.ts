@@ -1,7 +1,8 @@
 import { launchImageLibraryAsync } from 'expo-image-picker';
 
-import { toPage } from './shrink';
-import { MOST_PAGES, type Picked } from './types';
+import type { Area } from './crop';
+import { cropped, toPage, toWhole } from './shrink';
+import { MOST_PAGES, type Picked, type Whole } from './types';
 
 // The browser is only for development. It has no camera or PDF here, so all three
 // ways pick pictures.
@@ -20,6 +21,14 @@ export async function pickPhotos(most = MOST_PAGES): Promise<Picked> {
   };
 }
 export const takePhoto = pickPhotos;
+export async function pickWhole(): Promise<Whole | 'camera' | null> {
+  const result = await launchImageLibraryAsync({ mediaTypes: ['images'] });
+  return result.canceled ? null : toWhole(result.assets[0].uri);
+}
+export const takeWhole = pickWhole;
+export const crop = async (whole: Whole, area: Area, width: number) =>
+  (await cropped(whole, area, width)).base64;
+export const forget = (_uri: string) => {};
 export const pickPdf = pickPhotos;
 export const sendPages = async (name: string, pages: string[]) => {
   (globalThis as { nilayamSent?: string }).nilayamSent = `${name}, ${pages.length}`;

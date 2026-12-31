@@ -1,7 +1,8 @@
 # Nilayam
 
 - Each module lives in `src/features/<name>` with its own tables, queries, seed and screens. `src/app` holds routes only.
-- Nilayam means home, and each module is a room. The bottom bar holds modules only. A module's parts are the rooms inside its `RoomsScreen`: side doors at the top, a slim row of doors once scrolled. Focused tasks and forms are routes of their own on a `TaskScreen`, without either.
+- Nilayam means home, and each module is a room. The bottom bar holds modules only. The app opens in the hall (`features/hall`, the `/` route), which has no tab: the button in every room's corner leads back to it, and Settings is in there. A module's parts are the rooms inside its `RoomsScreen`: side doors at the top, a slim row of doors once scrolled. Focused tasks and forms are routes of their own on a `TaskScreen`, without either.
+- The hall shows only what needs someone now or this week, read from the modules by `getHall`. It has no tables, no charts, no totals and no shortcuts to modules. Medicines, papers and readings are never named there.
 - `RoomsScreen` does the scrolling, so a tab returns its parts without a `ScrollView`.
 - Colours come from `src/shared/theme/colors.js`. Never hard-code one in a screen. Food and wall drawings are the exception. Take a room's own colours from `useRoom`.
 - The look: coloured walls, white floor, things on pale `Tile`s, one dark main `Button` for each task, arches for doors, days and dates. `Windows` light up for progress, always beside words that say the same.
@@ -51,12 +52,14 @@
 - In `RoomsScreen`, give each tab its `wall` when a door can be missing, so the others keep their colours.
 - Family members are contacts with `family` set, so numbers, days and socials work the same for everyone. `features/family` has the rest.
 - Only parents, partners and (without parents) siblings are stored. `relationOf` works out every other word, and `drawHouse` places everyone. Both are plain functions with their own tests. Never store a relation.
+- When asking who someone's parents, partner or children are, offer only who fits (`fitAs`), with the rest behind "Someone else". Leave out what can't be, but never block an unusual family.
 - Never ask for someone's gender. It comes from the word chosen for them, and everything has a neutral word without it.
 - Someone who has passed away has no age, sizes or gift ideas, and their days are worded quietly.
 - `getHealth` is only for screens behind the lock. The page never selects those columns. What someone is allergic to is also in `eater_allergens`, which the family sees on meals. The two are never copied into each other.
 - Whoever lives here has a row in `eaters`. `getTable` puts everyone together, with you first. Your own likes stay in the preference tables; the others' answers are in `eater_answers`, one for a dish at any meal, with what they have with it in `eater_sides`. Those show beside their name and don't change what is on the plate, unless nobody else chose for that dish.
 - Someone who has breakfast dishes at night has `tiffinAtNight`. Their dinners are `getTiffins`, answered once with breakfast, and dinner is planned without them unless everyone does. Your own likes for those are kept under breakfast (`keptUnder`).
 - Someone in a hostel or PG has `visits`, and `away` says whether they are home now. It can change on any day, so its switch is on the week. What is swapped only for them is for that week, never the usual one.
+- A mealtime without a dish is one of two things. With no entry it isn't decided, and filling can use it. With `off` nobody is cooking: that is a decision, so nothing fills it or offers a swap. Never ask why.
 - Nothing changes a planned meal by itself, and offers to swap start from today. A past day can still be put right by hand.
 - Meals reminds and the cook decides. Say who a dish isn't for and who is allergic, but never pick a dish for someone, block a swap or ask why. A dish one person can't have stays for the others, with a note.
 - Socials are what someone typed. Nilayam opens the page and never signs in or fetches it. Use our own plain icons, not the companies' logos.

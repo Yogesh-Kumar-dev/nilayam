@@ -8,8 +8,9 @@ import {
 } from 'expo-image-picker';
 import { shareAsync } from 'expo-sharing';
 
-import { toPage } from './shrink';
-import { MOST_PAGES, type Page, type Picked } from './types';
+import type { Area } from './crop';
+import { cropped, toPage, toWhole } from './shrink';
+import { MOST_PAGES, type Page, type Picked, type Whole } from './types';
 
 // Our own module, in `modules/pdf`.
 const pdf = requireOptionalNativeModule<{
@@ -36,7 +37,7 @@ function freshFolder() {
   return fresh;
 }
 
-const forget = (uri: string) => {
+export const forget = (uri: string) => {
   // Only our own copies. A picture picked from the gallery stays there.
   if (!uri.startsWith(Paths.cache.uri)) return;
   const file = new File(uri);
@@ -72,6 +73,28 @@ export const pickPhotos = async (most = MOST_PAGES): Promise<Picked> =>
       quality: 1,
     }),
   );
+
+const readWhole = async (result: ImagePickerResult): Promise<Whole | null> => {
+  const uri = result.assets?.[0]?.uri;
+  if (!uri) return null;
+  const whole = await toWhole(uri);
+  forget(uri);
+  return whole;
+};
+
+/** One photo to crop. Null when the person changed their mind. */
+export async function takeWhole(): Promise<Whole | 'camera' | null> {
+  if (!(await requestCameraPermissionsAsync()).granted) return 'camera';
+  return readWhole(await launchCameraAsync({ mediaTypes: ['images'], quality: 1 }));
+}
+export const pickWhole = async (): Promise<Whole | 'camera' | null> =>
+  readWhole(await launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 }));
+
+export async function crop(whole: Whole, area: Area, width: number): Promise<string> {
+  const { base64, leftover } = await cropped(whole, area, width);
+  forget(leftover);
+  return base64;
+}
 
 export async function pickPdf(most = MOST_PAGES): Promise<Picked> {
   const picked = await File.pickFileAsync({ mimeTypes: ['application/pdf'] });

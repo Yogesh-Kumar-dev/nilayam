@@ -5,5 +5,5 @@ import { DeckScreen } from '@/features/meals/screens/deck-screen';
 
 export default function DeckRoute() {
   const { meal } = useLocalSearchParams<{ meal: string }>();
-  return isMealType(meal) ? <DeckScreen meal={meal} /> : <Redirect href="/" />;
+  return isMealType(meal) ? <DeckScreen meal={meal} /> : <Redirect href="/meals" />;
 }

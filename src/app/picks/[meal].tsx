@@ -5,5 +5,5 @@ import { PicksScreen } from '@/features/meals/screens/picks-screen';
 
 export default function PicksRoute() {
   const { meal } = useLocalSearchParams<{ meal: string }>();
-  return isMealType(meal) ? <PicksScreen meal={meal} /> : <Redirect href="/" />;
+  return isMealType(meal) ? <PicksScreen meal={meal} /> : <Redirect href="/meals" />;
 }

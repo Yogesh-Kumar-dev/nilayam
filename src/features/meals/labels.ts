@@ -1,4 +1,4 @@
-import type { Avoidable, Diet, MealType, NeverReason } from './constants';
+import type { Avoidable, Diet, MealType, NeverReason, Off } from './constants';
 
 export const mealLabels: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -72,3 +72,15 @@ export function warningText(foods: readonly Avoidable[]): string | null {
   ];
   return parts.length > 0 ? `Usually ${parts.join(' and ')}` : null;
 }
+
+/** What is happening instead of cooking. Saying so is up to them. */
+export const offLabels: Record<Exclude<Off, 'off'>, string> = {
+  out: 'Eating out',
+  order: 'Ordering in',
+  leftovers: 'Leftovers',
+  fasting: 'Fasting',
+};
+export const describeOff = (off: Off, past = false) => ({
+  title: past ? 'Didn’t cook' : 'Not cooking',
+  detail: off === 'off' ? null : offLabels[off],
+});

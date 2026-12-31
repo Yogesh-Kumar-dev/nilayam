@@ -49,6 +49,10 @@ export const LIKE_CHAARU: ReadonlySet<string> = new Set([
   'chepala-pulusu',
 ]);
 
+/** A meal nobody is cooking, and what is happening instead if they said. */
+export const OFFS = ['off', 'out', 'order', 'leftovers', 'fasting'] as const;
+export type Off = (typeof OFFS)[number];
+
 /** How long a dish kept for later stays away before it returns to the deck. */
 export const LATER_DAYS = 28;
 

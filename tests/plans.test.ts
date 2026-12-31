@@ -9,7 +9,7 @@ import {
   isRepeating,
   planWeek,
   resetWeek,
-  saveMeal,
+  saveChoice,
   setKept,
   setRepeating,
 } from '@/features/meals/plan/plans';
@@ -130,7 +130,7 @@ describe('a repeating plan', () => {
 
   it('changes one meal for this week only', () => {
     const usual = mealAt(W1, WED, 'lunch');
-    saveMeal(db, { week: W1, weekday: WED, slotId: 'lunch', meal: curdRice, scope: 'week' });
+    saveChoice(db, { week: W1, weekday: WED, slotId: 'lunch', scope: 'week' }, { meal: curdRice });
     expect(mealAt(W1, WED, 'lunch')).toEqual(curdRice);
     expect(mealAt(W2, WED, 'lunch')).toEqual(usual);
     expect(getChanges(db, W2, 'nonveg').size).toBe(0);
@@ -138,7 +138,7 @@ describe('a repeating plan', () => {
 
   it('changes a day for every week, leaving past weeks alone', () => {
     const usual = mealAt(W1, WED, 'lunch');
-    saveMeal(db, { week: W2, weekday: WED, slotId: 'lunch', meal: curdRice, scope: 'every' });
+    saveChoice(db, { week: W2, weekday: WED, slotId: 'lunch', scope: 'every' }, { meal: curdRice });
     expect(mealAt(W1, WED, 'lunch')).toEqual(usual);
     expect(mealAt(W2, WED, 'lunch')).toEqual(curdRice);
     expect(mealAt(W3, WED, 'lunch')).toEqual(curdRice);
@@ -146,19 +146,19 @@ describe('a repeating plan', () => {
 
   it('passes an every-week change on to a week already changed, but not over its own change', () => {
     const at = { weekday: WED, slotId: 'lunch' };
-    saveMeal(db, { week: W2, weekday: 0, slotId: 'lunch', meal: curdRice, scope: 'week' });
-    saveMeal(db, { week: W1, ...at, meal: curdRice, scope: 'every' });
+    saveChoice(db, { week: W2, weekday: 0, slotId: 'lunch', scope: 'week' }, { meal: curdRice });
+    saveChoice(db, { week: W1, ...at, scope: 'every' }, { meal: curdRice });
     expect(mealAt(W2, WED, 'lunch')).toEqual(curdRice);
 
     const other: Meal = { dishIds: ['roti'], mainId: 'rajma', extraIds: ['curd'] };
-    saveMeal(db, { week: W1, weekday: 0, slotId: 'lunch', meal: other, scope: 'every' });
+    saveChoice(db, { week: W1, weekday: 0, slotId: 'lunch', scope: 'every' }, { meal: other });
     expect(mealAt(W2, 0, 'lunch')).toEqual(curdRice);
     expect(mealAt(W3, 0, 'lunch')).toEqual(other);
   });
 
   it('keeps an every-week change in a week that also has its own changes', () => {
-    saveMeal(db, { week: W1, weekday: 0, slotId: 'lunch', meal: curdRice, scope: 'week' });
-    saveMeal(db, { week: W1, weekday: WED, slotId: 'lunch', meal: curdRice, scope: 'every' });
+    saveChoice(db, { week: W1, weekday: 0, slotId: 'lunch', scope: 'week' }, { meal: curdRice });
+    saveChoice(db, { week: W1, weekday: WED, slotId: 'lunch', scope: 'every' }, { meal: curdRice });
     expect(mealAt(W1, WED, 'lunch')).toEqual(curdRice);
     expect(mealAt(W3, WED, 'lunch')).toEqual(curdRice);
     expect(mealAt(W3, 0, 'lunch')).not.toEqual(curdRice);
@@ -166,7 +166,7 @@ describe('a repeating plan', () => {
 
   it('edits this week in place once nothing repeats', () => {
     setRepeating(db, W1, false);
-    saveMeal(db, { week: W1, weekday: WED, slotId: 'lunch', meal: curdRice, scope: 'week' });
+    saveChoice(db, { week: W1, weekday: WED, slotId: 'lunch', scope: 'week' }, { meal: curdRice });
     expect(mealAt(W1, WED, 'lunch')).toEqual(curdRice);
     setRepeating(db, W1, true);
     expect(mealAt(W2, WED, 'lunch')).toEqual(curdRice);
@@ -177,7 +177,7 @@ describe('next week', () => {
   beforeEach(() => {
     likeCurries('lunch', ['rajma', 'dal-tadka', 'palak-paneer']);
     planWeek(db, W1, 'nonveg');
-    saveMeal(db, { week: W2, weekday: WED, slotId: 'lunch', meal: curdRice, scope: 'week' });
+    saveChoice(db, { week: W2, weekday: WED, slotId: 'lunch', scope: 'week' }, { meal: curdRice });
   });
 
   it('goes back to usual, unless it is made the weekly plan', () => {
@@ -252,5 +252,61 @@ describe('changes elsewhere', () => {
       setKept(db, W2, false);
     }
     expect(db.select().from(weekPlans).all()).toHaveLength(2);
+  });
+});
+
+describe('a meal without a dish', () => {
+  const FRI = 4;
+  const friday = { weekday: FRI, slotId: 'lunch' };
+  const at = (week: string) =>
+    getWeek(db, week, 'nonveg').places.find((p) => p.weekday === FRI && p.slotId === 'lunch')!;
+
+  beforeEach(() => {
+    likeCurries('lunch', ['rajma', 'dal-tadka', 'palak-paneer', 'chole']);
+    planWeek(db, W1, 'nonveg', steady);
+  });
+
+  it('is left alone by filling when nobody is cooking', () => {
+    saveChoice(db, { week: W1, ...friday, scope: 'week' }, { off: 'out' });
+    expect(at(W1)).toMatchObject({ meal: null, off: 'out' });
+    fillGaps(db, W1, 'nonveg', 0, steady);
+    expect(at(W1).off).toBe('out');
+    // Only that week, so the next one is as usual.
+    expect(at(W2)).toMatchObject({ off: null });
+    expect(at(W2).meal).not.toBeNull();
+  });
+
+  it('is filled when it was left for later, only for that week', () => {
+    const usual = at(W2).meal;
+    saveChoice(db, { week: W1, ...friday, scope: 'week' }, null);
+    expect(at(W1)).toMatchObject({ meal: null, off: null });
+    fillGaps(db, W1, 'nonveg', 0, () => 0.1);
+    expect(at(W1).meal).not.toBeNull();
+    expect(at(W2).meal).toEqual(usual);
+  });
+
+  it('repeats, shows as a change, and survives a new mix', () => {
+    saveChoice(db, { week: W2, ...friday, scope: 'every' }, { off: 'fasting' });
+    expect(at(W1).meal).not.toBeNull();
+    expect(at(W3).off).toBe('fasting');
+    expect(getChanges(db, W2, 'nonveg')).toEqual(new Set([`${FRI}:lunch`]));
+    planWeek(db, W3, 'nonveg', steady);
+    expect(at(W3).off).toBe('fasting');
+    expect(lunches(W3).filter((k) => k === null)).toHaveLength(1);
+  });
+
+  it('comes back with a dish, and copies with the week', () => {
+    saveChoice(db, { week: W1, ...friday, scope: 'week' }, { off: 'off' });
+    copyLastWeek(db, W2);
+    expect(at(W2).off).toBe('off');
+    saveChoice(db, { week: W1, ...friday, scope: 'week' }, { meal: curdRice });
+    expect(at(W1)).toMatchObject({ meal: curdRice, off: null });
+  });
+
+  it('can be taken off every week', () => {
+    saveChoice(db, { week: W1, ...friday, scope: 'every' }, null);
+    expect([at(W1).meal, at(W3).meal]).toEqual([null, null]);
+    fillGaps(db, W1, 'nonveg', 0, steady);
+    expect(at(W3).meal).not.toBeNull();
   });
 });

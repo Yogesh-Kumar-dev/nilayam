@@ -12,8 +12,10 @@ import { ToggleRow } from '@/shared/ui/toggle';
 
 import { BetterTile } from '../components/better-tile';
 import { MealPlate } from '../components/meal-plate';
+import { OffPlate } from '../components/off-plate';
 import { StartWeek } from '../components/start-week';
 import { WeekTitle } from '../components/week-title';
+import { describeOff } from '../labels';
 import { canFill, countPicks } from '../plan/counts';
 import { describeMeal, getNames } from '../plan/describe';
 import {
@@ -117,6 +119,7 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
               const place = places.find((p) => p.weekday === weekday && p.slotId === slot.id);
               if (!place) return <View key={slot.id} className="flex-1" />;
               const text = place.meal && describeMeal(place.meal, names);
+              const instead = place.off && describeOff(place.off);
               const changed = isChanged(changes, place);
               return (
                 <Pressable
@@ -125,7 +128,9 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
                   accessibilityLabel={`${name} ${slot.name.toLowerCase()}: ${
                     text
                       ? `${[text.title, text.other, text.detail.toLowerCase()].filter(Boolean).join(', ')}`
-                      : 'nothing planned'
+                      : instead
+                        ? [instead.title, instead.detail].filter(Boolean).join(', ').toLowerCase()
+                        : 'nothing planned'
                   }${changed ? ', changed' : ''}`}
                   onPress={() =>
                     router.push({
@@ -141,6 +146,8 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
                   >
                     {place.meal ? (
                       <MealPlate meal={place.meal} size={slots.length > 6 ? 28 : 38} />
+                    ) : place.off ? (
+                      <OffPlate size={slots.length > 6 ? 28 : 38} />
                     ) : (
                       <View className="h-8 w-8 rounded-full border-2 border-dashed border-faint" />
                     )}

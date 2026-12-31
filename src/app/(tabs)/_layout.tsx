@@ -7,7 +7,7 @@ import { Icon, type IconName } from '@/shared/ui/icon';
 
 /** One entry for each module. A module's own parts are the rooms inside its screen. */
 const MODULES: { name: string; title: string; room: RoomName; icon: IconName }[] = [
-  { name: 'index', title: 'Meals', room: 'meals', icon: 'meals' },
+  { name: 'meals', title: 'Meals', room: 'meals', icon: 'meals' },
   { name: 'health', title: 'Health', room: 'health', icon: 'health' },
   { name: 'household', title: 'Household', room: 'household', icon: 'house' },
   { name: 'digital', title: 'Digital', room: 'digital', icon: 'phone' },
@@ -39,6 +39,8 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.muted,
       }}
     >
+      {/* The hall is where you come in. Every room has a door back to it, so it needs no tab. */}
+      <Tabs.Screen name="index" options={{ title: 'Hall', href: null }} />
       {MODULES.map(({ name, title, room, icon }) => (
         <Tabs.Screen
           key={name}

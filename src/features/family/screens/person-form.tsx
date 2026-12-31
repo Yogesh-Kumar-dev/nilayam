@@ -23,9 +23,9 @@ import { Text } from '@/shared/ui/text';
 import { LinkRow } from '@/shared/ui/tile';
 import { ToggleRow } from '@/shared/ui/toggle';
 
-import { PhotoField } from '../components/photo-field';
+import { FacePhotoField } from '../components/face-photo-field';
 import { RELATIONS, type Relation } from '../constants';
-import { genderFor, usualLinks } from '../kin';
+import { fitAs, floorFor, floorsOf, genderFor, hasRoomFor, usualLinks, type TieKind } from '../kin';
 import {
   deletePerson,
   ensureYou,
@@ -71,6 +71,9 @@ export function PersonForm({ id, contact }: Props) {
       ? getTies(family, existing)
       : usualLinks(family.kin, 'son', youId),
   );
+  // Everyone chosen at some point stays in sight, so a slip can be undone.
+  const [shown, setShown] = useState<Record<TieKind, number[]>>(ties);
+  const [opened, setOpened] = useState<(TieKind | 'of')[]>([]);
   const [name, setName] = useState(saved && !(me && saved.name === 'You') ? saved.name : '');
   const [calls, setCalls] = useState(saved?.calls ?? '');
   const [photo, setPhoto] = useState(saved?.photo ?? null);
@@ -103,11 +106,13 @@ export function PersonForm({ id, contact }: Props) {
         : usualLinks(family.kin, next, whose),
     );
   };
-  const flip = (kind: keyof Ties, who: number) =>
+  const flip = (kind: TieKind, who: number) => {
+    setShown({ ...shown, [kind]: [...shown[kind], who] });
     setTies({
       ...ties,
       [kind]: ties[kind].includes(who) ? ties[kind].filter((x) => x !== who) : [...ties[kind], who],
     });
+  };
 
   const thisYear = Number(today.slice(0, 4));
   const years = [FIRST_YEAR, thisYear] as const;
@@ -188,20 +193,63 @@ export function PersonForm({ id, contact }: Props) {
   const everyone = others.length > 0 ? others : [{ id: 0, name: 'You', family: 'you' as const }];
   const nameOf = (p: { name: string; family: string | null }) =>
     p.family === 'you' ? 'You' : p.name;
-  const people = (kind: keyof Ties, title: string, hint?: string) => (
-    <Section label={title} hint={hint}>
-      <Wrap>
-        {everyone.map((p) => (
-          <Chip
-            key={p.id}
-            label={nameOf(p)}
-            on={ties[kind].includes(p.id)}
-            role="checkbox"
-            onPress={() => flip(kind, p.id)}
-          />
-        ))}
-      </Wrap>
-    </Section>
+  const genderOf = (x: number) => family.people.find((p) => p.id === x)?.gender ?? null;
+  const floors = floorsOf(
+    family.kin,
+    youId,
+    family.people.map((p) => p.id),
+  );
+  const whose = {
+    kin: family.kin,
+    floors,
+    id: existing ?? -1,
+    floor: relation && !me ? floorFor(floors, relation, of) : (floors.get(existing ?? youId) ?? 0),
+    ties,
+  };
+  /** Opens the ones left out, for the families a guess doesn't fit. */
+  const more = (kind: TieKind | 'of', first: boolean) => (
+    <Chip
+      label={first ? 'Choose someone' : 'Someone else'}
+      on={false}
+      role="checkbox"
+      onPress={() => setOpened([...opened, kind])}
+    />
+  );
+  const people = (kind: TieKind, title: string) => {
+    const fits = everyone.map((p) => ({ p, fit: fitAs(kind, p.id, whose) }));
+    const open = opened.includes(kind);
+    const offered = fits.filter(
+      ({ p, fit }) => fit === 'likely' || (fit === 'maybe' && (open || shown[kind].includes(p.id))),
+    );
+    const rest = fits.filter(({ fit }) => fit !== 'no').length - offered.length;
+    if (offered.length + rest === 0) return null;
+    return (
+      <Section label={title}>
+        <Wrap>
+          {offered.map(({ p }) => (
+            <Chip
+              key={p.id}
+              label={nameOf(p)}
+              on={ties[kind].includes(p.id)}
+              role="checkbox"
+              onPress={() => flip(kind, p.id)}
+            />
+          ))}
+          {rest > 0 && more(kind, offered.length === 0)}
+        </Wrap>
+      </Section>
+    );
+  };
+  // What you already have isn't asked again. For someone else in the family, anything goes.
+  const relations = RELATIONS.filter(
+    (r) => far || relation === r || hasRoomFor(family.kin, r, youId, genderOf),
+  );
+  const ofWhom = everyone.filter(
+    (p) =>
+      opened.includes('of') ||
+      of === p.id ||
+      !relation ||
+      hasRoomFor(family.kin, relation, p.id, genderOf),
   );
   const tiffinRow = (
     <ToggleRow
@@ -230,7 +278,7 @@ export function PersonForm({ id, contact }: Props) {
           hint={!adding && !relation && now !== 'family' ? `Now your ${now}.` : undefined}
         >
           <Wrap>
-            {RELATIONS.map((r) => (
+            {relations.map((r) => (
               <Chip
                 key={r}
                 label={label(r)}
@@ -257,7 +305,7 @@ export function PersonForm({ id, contact }: Props) {
       {!me && far && (
         <Section label="of" hint={result ? `So they are your ${result}.` : undefined}>
           <Wrap>
-            {everyone.map((p) => (
+            {ofWhom.map((p) => (
               <Chip
                 key={p.id}
                 label={nameOf(p)}
@@ -266,15 +314,16 @@ export function PersonForm({ id, contact }: Props) {
                 onPress={() => (relation ? choose(relation, p.id) : setOf(p.id))}
               />
             ))}
+            {ofWhom.length < everyone.length && more('of', false)}
           </Wrap>
         </Section>
       )}
-      <PhotoField has={photo !== null} onChange={(page) => setPhoto(page?.thumb ?? null)}>
+      <FacePhotoField has={photo !== null} onChange={setPhoto}>
         <Face
           contact={{ group: 'people', name: name || (me ? 'You' : '?'), role: '', photo, passed }}
           size={76}
         />
-      </PhotoField>
+      </FacePhotoField>
       <Field
         label={me ? 'Your name' : 'Name'}
         value={name}

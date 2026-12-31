@@ -14,7 +14,7 @@ import { useRoom } from '@/shared/theme/room';
 import { Text } from '../text';
 import { GRID, SLIM_HEIGHT } from './geometry';
 import { Handle } from './handle';
-import { SettingsButton } from './settings-button';
+import { HallButton } from './hall-button';
 
 type Props = {
   module: string;
@@ -65,7 +65,7 @@ export function SlimDoors({ module, names, index, width, top, shown, onEnter }: 
           />
         ))}
       </View>
-      <SettingsButton top={top + 22} reachable={shown} />
+      <HallButton top={top + 22} reachable={shown} />
     </Animated.View>
   );
 }
