@@ -3,11 +3,10 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { SyncDb } from '@/shared/db/types';
 
 import { ALONG, type CardKind, type Diet, type MealType } from './constants';
-import { getNamer } from './names';
+import { getNamer, type BothNames } from './names';
 import { dishes, dishMealTypes, dishPairings, pairings } from './schema';
 
-/** With its name in the language that comes first. */
-export type CardOption = { id: string; name: string; isDefault: boolean };
+export type CardOption = BothNames & { id: string; isDefault: boolean };
 /** A side for rice or roti, with the bases it suits. */
 export type BaseExtra = CardOption & { baseIds: string[] };
 
@@ -84,9 +83,7 @@ export function getMealCards(db: SyncDb, mealType: MealType): MealCard[] {
     });
   }
   for (const { dishId, pairing, isDefault } of sideRows) {
-    cards
-      .get(`dish:${dishId}`)
-      ?.options.push({ id: pairing.id, name: both(pairing).name, isDefault });
+    cards.get(`dish:${dishId}`)?.options.push({ id: pairing.id, ...both(pairing), isDefault });
   }
   for (const { base, pairing, isDefault } of curryRows) {
     const key = `curry:${pairing.id}`;
@@ -96,7 +93,7 @@ export function getMealCards(db: SyncDb, mealType: MealType): MealCard[] {
       card = { kind: 'curry', id, ...both(pairing), about, diet, options: [], along };
       cards.set(key, card);
     }
-    card.options.push({ id: base.id, name: both(base).name, isDefault });
+    card.options.push({ id: base.id, ...both(base), isDefault });
   }
 
   return [...cards.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -119,7 +116,7 @@ export function getBaseExtras(db: SyncDb): BaseExtra[] {
     else {
       extras.set(pairing.id, {
         id: pairing.id,
-        name: both(pairing).name,
+        ...both(pairing),
         isDefault: false,
         baseIds: [baseId],
       });

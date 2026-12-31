@@ -3,11 +3,19 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { saveIssue } from '@/features/health/issues';
 import { contacts } from '@/features/household/schema';
 import type { Allergen, Diet } from '@/features/meals/constants';
-import { mealKey, type Meal } from '@/features/meals/plan/fill';
-import { getWeek, planWeek, saveMeal } from '@/features/meals/plan/plans';
+import { mealFromCard, mealKey, type Meal } from '@/features/meals/plan/fill';
+import {
+  getBetterMeals,
+  getWeek,
+  isLeft,
+  leaveAsIs,
+  planWeek,
+  saveMeal,
+  suitEveryone,
+} from '@/features/meals/plan/plans';
 import { updateSlot } from '@/features/meals/plan/slots';
-import { saveLike, saveNever } from '@/features/meals/preferences';
-import { eaterAnswers, eaters } from '@/features/meals/schema';
+import { getPicks, saveLike, saveNever } from '@/features/meals/preferences';
+import { eaterAnswers, eaters, eaterSides } from '@/features/meals/schema';
 import { seedMeals } from '@/features/meals/seed';
 import {
   agreedOn,
@@ -16,10 +24,15 @@ import {
   getNotes,
   getTable,
   getTurn,
+  getVisitors,
   goalFor,
+  lastAlongOf,
   saveAnswer,
   saveEater,
+  setAnswerReason,
+  setHome,
 } from '@/features/meals/table';
+import { setTiffinAtNight } from '@/features/meals/tiffin';
 import { eq } from 'drizzle-orm';
 
 import { createTestDb } from './db';
@@ -38,13 +51,18 @@ const table = (diet: Diet = 'nonveg') => getTable(db, diet);
 const like = (...ids: string[]) => ids.forEach((id) => saveLike(db, 'lunch', curry(id), ['rice']));
 
 /** Someone in the family who eats at home. */
-function add(name: string, diet: Diet = 'nonveg', allergens: Allergen[] = []) {
+function add(
+  name: string,
+  diet: Diet = 'nonveg',
+  allergens: Allergen[] = [],
+  tiffinAtNight = false,
+) {
   const { id } = db
     .insert(contacts)
     .values({ group: 'people', name, family: 'kin' })
     .returning({ id: contacts.id })
     .get();
-  saveEater(db, id, { atHome: true, away: false, diet, allergens });
+  saveEater(db, id, { atHome: true, visits: false, away: false, tiffinAtNight, diet, allergens });
   return id;
 }
 const names = () => table().eaters.map((e) => e.name);
@@ -65,7 +83,12 @@ describe('who eats at home', () => {
   it('leaves out who is away, lives elsewhere or has passed away', () => {
     const diya = add('Diya', 'egg', ['peanut']);
     expect(names()).toEqual(['You', 'Diya']);
-    const saved = { diet: 'egg' as const, allergens: ['peanut' as const] };
+    const saved = {
+      visits: true,
+      tiffinAtNight: false,
+      diet: 'egg' as const,
+      allergens: ['peanut' as const],
+    };
     saveEater(db, diya, { atHome: true, away: true, ...saved });
     expect(names()).toEqual(['You']);
     saveEater(db, diya, { atHome: false, away: false, ...saved });
@@ -121,6 +144,129 @@ describe('a turn', () => {
     expect(turn.hidden).toBeGreaterThan(1);
     expect(turn.all.some((c) => c.id === 'palak-paneer' || c.id === 'kodi-kura')).toBe(false);
     expect(t.cards.lunch.map((c) => c.id).sort()).toEqual(['kodi-kura', 'palak-paneer']);
+  });
+});
+
+describe('how someone has it', () => {
+  it('remembers their sides, and starts from yours the first time', () => {
+    const arjun = add('Arjun');
+    saveLike(db, 'lunch', curry('rajma'), ['roti'], ['curd']);
+    const chosen = () => {
+      const t = table();
+      const card = getTurn(db, t, t.eaters[1], 'lunch').all.find((c) => c.id === 'rajma')!;
+      return [...card.options, ...card.along].filter((o) => o.isDefault).map((o) => o.id);
+    };
+    expect(chosen()).toEqual(['roti', 'curd']);
+    saveAnswer(db, arjun, curry('rajma'), true, { sides: ['rice', 'rasam', 'avakaya'] });
+    expect(chosen()).toEqual(['rice', 'rasam', 'avakaya']);
+    expect(lastAlongOf(table().eaters[1])).toEqual(['rasam', 'avakaya']);
+    // Yours stays yours on the plate.
+    expect(mealFromCard(table().cards.lunch[0])).toEqual({
+      dishIds: ['roti'],
+      mainId: 'rajma',
+      extraIds: ['curd'],
+    });
+    saveAnswer(db, arjun, curry('rajma'), null);
+    expect(db.select().from(eaterSides).all()).toEqual([]);
+  });
+
+  it('comes their way when only they eat it', () => {
+    const arjun = add('Arjun');
+    like('dal-tadka');
+    saveAnswer(db, arjun, curry('rajma'), true, { sides: ['roti', 'curd'] });
+    const rajma = table().cards.lunch.find((c) => c.id === 'rajma')!;
+    expect(mealFromCard(rajma)).toMatchObject({ dishIds: ['roti'], extraIds: ['curd'] });
+  });
+
+  it('says so when they are allergic to the dish itself', () => {
+    const arjun = add('Arjun');
+    like('rajma');
+    saveAnswer(db, arjun, curry('rajma'), false);
+    setAnswerReason(db, arjun, curry('rajma'), 'allergy');
+    expect(getNotes(table(), onRice('rajma'), 'lunch')).toMatchObject({
+      allergies: ['Arjun is allergic to this dish'],
+      told: ['Arjun is allergic to this dish'],
+      others: [],
+    });
+  });
+
+  it('asks again about one kept for later once its time is up', () => {
+    const arjun = add('Arjun');
+    saveAnswer(db, arjun, curry('rajma'), false, { reason: 'later' });
+    expect(table().eaters[1].answers.size).toBe(1);
+    db.update(eaterAnswers)
+      .set({ updatedAt: Math.floor(Date.now() / 1000) - 29 * 86_400 })
+      .run();
+    expect(table().eaters[1].answers.size).toBe(0);
+  });
+});
+
+describe('breakfast dishes at night', () => {
+  const nanna = () => add('Nanna', 'nonveg', [], true);
+  const dinner = () => {
+    const t = table();
+    return getTurn(db, t, t.eaters[1], 'dinner');
+  };
+  const likeAt = (meal: 'breakfast' | 'dinner', ...refs: ReturnType<typeof dish>[]) =>
+    refs.forEach((ref) => saveLike(db, meal, ref, []));
+
+  it('shows only those to whoever has them, and asks once', () => {
+    const id = nanna();
+    expect(dinner().all.some((c) => c.id === 'idli')).toBe(true);
+    expect(dinner().all.some((c) => c.kind === 'curry' || c.id === 'lemon-rice')).toBe(false);
+    const before = dinner().left.length;
+    saveAnswer(db, id, dish('idli'), true);
+    expect(dinner().left).toHaveLength(before - 1);
+    const t = table();
+    expect(getTurn(db, t, t.eaters[1], 'lunch').all.some((c) => c.kind === 'curry')).toBe(true);
+  });
+
+  it('leaves dinner to the others, with a reminder', () => {
+    nanna();
+    saveLike(db, 'dinner', curry('rajma'), ['rice']);
+    const [rajma] = table().cards.dinner;
+    expect(rajma).toMatchObject({ id: 'rajma', against: [], unsure: 0 });
+    expect(getNotes(table(), onRice('rajma'), 'dinner')).toMatchObject({
+      eats: 'You',
+      others: ['Nanna has tiffin'],
+    });
+    expect(getNotes(table(), onRice('rajma'), 'lunch').others).toEqual([]);
+  });
+
+  it('plans dinner from what the others eat when it is you', () => {
+    const arjun = add('Arjun');
+    setTiffinAtNight(db, true);
+    likeAt('breakfast', dish('idli'));
+    saveAnswer(db, arjun, curry('rajma'), true);
+    expect(forPlan(table()).dinner.map((c) => c.id)).toEqual(['rajma']);
+    expect(getNotes(table(), onRice('rajma'), 'dinner').others).toEqual(['You have tiffin']);
+  });
+
+  it('plans tiffins when everyone has them, never twice in a day', () => {
+    const id = nanna();
+    setTiffinAtNight(db, true);
+    likeAt('breakfast', dish('idli'), dish('upma'), dish('pesarattu'));
+    saveLike(db, 'dinner', curry('rajma'), ['rice']);
+    ['idli', 'upma', 'pesarattu'].forEach((d) => saveAnswer(db, id, dish(d), true));
+    planWeek(db, WEEK, 'nonveg', () => 0.5);
+    const { places } = getWeek(db, WEEK, 'nonveg');
+    for (let day = 0; day < 7; day++) {
+      const [morning, night] = ['breakfast', 'dinner'].map(
+        (slot) => places.find((p) => p.weekday === day && p.slotId === slot)?.meal?.dishIds[0],
+      );
+      expect(['idli', 'upma', 'pesarattu']).toContain(night);
+      expect(night).not.toBe(morning);
+    }
+    // Turning it off brings your own dinners back.
+    setTiffinAtNight(db, false);
+    expect(getPicks(db, 'nonveg').dinner.map((c) => c.id)).toEqual(['rajma']);
+  });
+
+  it('counts a breakfast you like when it is swapped in for dinner', () => {
+    add('Arjun');
+    likeAt('breakfast', dish('upma'));
+    const upma: Meal = { dishIds: ['upma'], mainId: null, extraIds: [] };
+    expect(getNotes(table(), upma, 'dinner').eats).toBe('You');
   });
 });
 
@@ -193,9 +339,98 @@ describe('planning for everyone', () => {
     ).toEqual(['dal-tadka', 'rajma']);
   });
 
+  it('puts right a week filled before the others answered, and only what needs it', () => {
+    const others = [add('Anitha'), add('Arjun'), add('Diya')];
+    const ids = ['rajma', 'dal-tadka', 'tomato-pappu', 'gutti-vankaya', 'palak-paneer', 'chole'];
+    const all = [...ids, 'potato-curry', 'carrot-curry', 'sambar'];
+    like(...all);
+    updateSlot(db, 'dinner', { enabled: false });
+    planWeek(db, WEEK, 'nonveg', () => 0.5);
+    const lunches = () =>
+      getWeek(db, WEEK, 'nonveg')
+        .places.filter((p) => p.slotId === 'lunch')
+        .map((p) => p.meal?.mainId ?? '');
+    const before = lunches();
+    expect(getBetterMeals(db, WEEK, 'nonveg')).toEqual([]);
+
+    const disliked = before.slice(0, 2);
+    others.forEach((who) =>
+      all.forEach((id) => saveAnswer(db, who, curry(id), !disliked.includes(id))),
+    );
+    expect(getBetterMeals(db, WEEK, 'nonveg')).toHaveLength(2);
+    expect(lunches()).toEqual(before);
+    suitEveryone(db, WEEK, getBetterMeals(db, WEEK, 'nonveg'));
+    expect(lunches().slice(2)).toEqual(before.slice(2));
+    expect(lunches().some((id) => disliked.includes(id))).toBe(false);
+    expect(new Set(lunches()).size).toBe(7);
+    expect(getBetterMeals(db, WEEK, 'nonveg')).toEqual([]);
+  });
+
   it('asks for more picks when more people have to agree', () => {
     expect([1, 2, 3, 4, 6].map((n) => goalFor(n, 'lunch'))).toEqual([7, 10, 12, 15, 15]);
     expect(goalFor(4, 'snack')).toBe(7);
+  });
+});
+
+describe('someone who comes and goes', () => {
+  const NEXT = '2027-01-04';
+  const lunches = (week = WEEK) =>
+    getWeek(db, week, 'nonveg')
+      .places.filter((p) => p.slotId === 'lunch')
+      .map((p) => p.meal?.mainId ?? '');
+  const all = ['rajma', 'dal-tadka', 'tomato-pappu', 'gutti-vankaya', 'palak-paneer', 'chole'];
+  let arjun: number;
+  let before: string[];
+  /** Likes everything but the lunches of the first, fourth and last day. */
+  const start = (visits: boolean) => {
+    like(...all, 'potato-curry', 'carrot-curry', 'sambar', 'mudda-pappu');
+    updateSlot(db, 'dinner', { enabled: false });
+    planWeek(db, WEEK, 'nonveg', () => 0.5);
+    before = lunches();
+    arjun = add('Arjun');
+    const eater = getEater(db, arjun)!;
+    saveEater(db, arjun, { ...eater, visits, away: visits });
+    const no = [before[0], before[3], before[6]];
+    [...all, 'potato-curry', 'carrot-curry', 'sambar', 'mudda-pappu'].forEach((id) =>
+      saveAnswer(db, arjun, curry(id), !no.includes(id)),
+    );
+  };
+  const better = (week = WEEK, from = 3) => getBetterMeals(db, week, 'nonveg', from);
+
+  it('is counted from today when home, for that week alone', () => {
+    start(true);
+    expect(getVisitors(db)).toMatchObject([{ name: 'Arjun', home: false }]);
+    expect(better()).toEqual([]);
+    setHome(db, arjun, true);
+    expect(better().map((b) => [b.weekday, b.who, b.scope])).toEqual([
+      [3, ['Arjun'], 'week'],
+      [6, ['Arjun'], 'week'],
+    ]);
+    suitEveryone(db, WEEK, better());
+    // Monday has been eaten, and next week is as it always was.
+    expect(lunches().slice(0, 3)).toEqual(before.slice(0, 3));
+    expect(lunches()[3]).not.toBe(before[3]);
+    expect(lunches(NEXT)).toEqual(before);
+  });
+
+  it('changes the usual week for someone who lives here', () => {
+    start(false);
+    suitEveryone(db, WEEK, better());
+    expect(lunches()[0]).toBe(before[0]);
+    expect(lunches(NEXT)[3]).toBe(lunches()[3]);
+    // The days already gone are put right from next week, and this one keeps them.
+    suitEveryone(db, NEXT, better(NEXT, 0));
+    expect(lunches(NEXT)[0]).not.toBe(before[0]);
+    expect(lunches()[0]).toBe(before[0]);
+  });
+
+  it('can be left as it is, until something changes', () => {
+    start(true);
+    setHome(db, arjun, true);
+    leaveAsIs(db, WEEK, better());
+    expect(isLeft(db, WEEK, better())).toBe(true);
+    saveAnswer(db, arjun, curry(before[4]), false);
+    expect(isLeft(db, WEEK, better())).toBe(false);
   });
 });
 
@@ -210,6 +445,7 @@ describe('notes for the cook', () => {
     expect(getNotes(table(), onRice('palak-paneer'), 'lunch')).toEqual({
       eats: 'You and Anitha',
       allergies: ['Diya is allergic to dairy'],
+      told: [],
       others: ['Not for Arjun'],
       notFor: ['Arjun'],
     });

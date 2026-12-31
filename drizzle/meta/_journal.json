@@ -134,6 +134,20 @@
       "when": 1798712266119,
       "tag": "0018_telugu_names",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1798715211491,
+      "tag": "0019_how_they_eat",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1798719269321,
+      "tag": "0020_visits",
+      "breakpoints": true
     }
   ]
 }

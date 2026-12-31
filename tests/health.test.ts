@@ -183,7 +183,7 @@ describe('foods to avoid in meals', () => {
     planWeek(db, W1, 'nonveg');
     saveIssue(db, issue({ avoids: ['gluten'] }));
     const [pick] = getPicks(db, 'nonveg').lunch;
-    expect(pick.options).toEqual([{ id: 'rice', name: 'అన్నం', isDefault: true }]);
+    expect(pick.options).toEqual([{ id: 'rice', name: 'అన్నం', other: 'Rice', isDefault: true }]);
     expect(lunches().every((m) => m === null)).toBe(true);
     fillGaps(db, W1, 'nonveg');
     expect(lunches().every((m) => m?.dishIds.join() === 'rice')).toBe(true);

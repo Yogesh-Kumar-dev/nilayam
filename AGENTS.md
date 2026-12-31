@@ -51,7 +51,10 @@
 - Never ask for someone's gender. It comes from the word chosen for them, and everything has a neutral word without it.
 - Someone who has passed away has no age, sizes or gift ideas, and their days are worded quietly.
 - `getHealth` is only for screens behind the lock. The page never selects those columns. What someone is allergic to is also in `eater_allergens`, which the family sees on meals. The two are never copied into each other.
-- Whoever lives here has a row in `eaters`. `getTable` puts everyone together, with you first. Your own likes stay in the preference tables; the others' answers are in `eater_answers`, one for a dish at any meal.
+- Whoever lives here has a row in `eaters`. `getTable` puts everyone together, with you first. Your own likes stay in the preference tables; the others' answers are in `eater_answers`, one for a dish at any meal, with what they have with it in `eater_sides`. Those show beside their name and don't change what is on the plate, unless nobody else chose for that dish.
+- Someone who has breakfast dishes at night has `tiffinAtNight`. Their dinners are `getTiffins`, answered once with breakfast, and dinner is planned without them unless everyone does. Your own likes for those are kept under breakfast (`keptUnder`).
+- Someone in a hostel or PG has `visits`, and `away` says whether they are home now. It can change on any day, so its switch is on the week. What is swapped only for them is for that week, never the usual one.
+- Nothing changes a planned meal by itself, and offers to swap start from today. A past day can still be put right by hand.
 - Meals reminds and the cook decides. Say who a dish isn't for and who is allergic, but never pick a dish for someone, block a swap or ask why. A dish one person can't have stays for the others, with a note.
 - Socials are what someone typed. Nilayam opens the page and never signs in or fetches it. Use our own plain icons, not the companies' logos.
 - Birthdays and yearly days are typed with `DayField`. `DateSheet` is for days near today, and its month opens the years.

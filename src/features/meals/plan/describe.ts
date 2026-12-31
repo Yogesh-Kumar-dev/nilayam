@@ -26,11 +26,14 @@ export function getNames(db: SyncDb): Names {
   };
 }
 
-/** ["rice", "rasam"] as "Rice, rasam". */
-export const listBeside = (names: string[]) => {
-  const text = names.join(', ').toLowerCase();
-  return text ? text[0].toUpperCase() + text.slice(1) : 'On its own';
-};
+/** "అన్నం, చారు (rice, chaaru)", in whichever order was chosen. */
+export function listBeside(names: readonly BothNames[]): string {
+  const join = (list: string[]) => list.filter(Boolean).join(', ').toLowerCase();
+  const first = join(names.map((n) => n.name));
+  const other = join(names.map((n) => n.other));
+  if (!first) return 'On its own';
+  return `${first[0].toUpperCase()}${first.slice(1)}${other && ` (${other})`}`;
+}
 
 /** What a meal is called, in both languages, and what goes with it. */
 export type Described = { title: string; other: string; detail: string };
@@ -47,5 +50,5 @@ export function describeMeal(meal: Meal, names: Names): Described {
     ...(meal.mainId ? onPlate : []),
     ...meal.extraIds.map((id) => find(names.pairings, id)),
   ];
-  return { title, other, detail: listBeside(beside.map((b) => b.name)) };
+  return { title, other, detail: listBeside(beside) };
 }

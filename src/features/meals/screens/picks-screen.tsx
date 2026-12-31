@@ -13,6 +13,7 @@ import { describeSelection, MealRow } from '../components/meal-row';
 import type { MealType } from '../constants';
 import { mealLabels } from '../labels';
 import { clearPreference, getPicks } from '../preferences';
+import { keptUnder } from '../tiffin';
 
 /** What you've liked for one meal. */
 export function PicksScreen({ meal }: { meal: MealType }) {
@@ -40,7 +41,7 @@ export function PicksScreen({ meal }: { meal: MealType }) {
                 label="Remove"
                 accessibilityLabel={`Remove ${item.name}`}
                 size="small"
-                onPress={() => clearPreference(db, meal, item)}
+                onPress={() => clearPreference(db, keptUnder(db, meal), item)}
               />
             }
           />

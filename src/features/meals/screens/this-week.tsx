@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { wordsFor } from '@/features/family/people';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { addDays, dayOfMonth, formatTime, mondayOf, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
@@ -9,10 +10,11 @@ import { getDiet } from '@/shared/profile/diet';
 import { useRoom } from '@/shared/theme/room';
 import { Button } from '@/shared/ui/button';
 import { Text } from '@/shared/ui/text';
-import { Lines, Tile } from '@/shared/ui/tile';
+import { Lines, Row, Tile } from '@/shared/ui/tile';
 import { ToggleRow } from '@/shared/ui/toggle';
 
 import { MealNotes } from '../components/meal-notes';
+import { BetterTile } from '../components/better-tile';
 import { MealPlate } from '../components/meal-plate';
 import { StartWeek } from '../components/start-week';
 import { WeekTitle } from '../components/week-title';
@@ -21,6 +23,8 @@ import { describeMeal, getNames, type Names } from '../plan/describe';
 import {
   copyLastWeek,
   fillGaps,
+  getBetterMeals,
+  isLeft,
   getWeek,
   isRepeating,
   planWeek,
@@ -29,25 +33,34 @@ import {
 } from '../plan/plans';
 import { warningText } from '../labels';
 import { getSuitability } from '../suitability';
-import { getNotes, getTable, type Notes } from '../table';
+import { getNotes, getTable, getVisitors, joinNames, setHome, type Notes } from '../table';
 
 export function ThisWeek({ today, onNext }: { today: string; onNext: () => void }) {
   const db = useDb();
   const week = mondayOf(today);
+  // Days gone by are left as they were.
+  const from = weekdayOf(today);
   const [day, setDay] = useState(weekdayOf(today));
-  const { diet, table, names, suitability, plan, places, repeats, hadLastWeek } = useQuery((d) => {
-    const current = getDiet(d);
-    return {
-      diet: current,
-      table: getTable(d, current),
-      names: getNames(d),
-      suitability: getSuitability(d, current),
-      ...getWeek(d, week, current),
-      repeats: isRepeating(d, week),
-      hadLastWeek: getWeek(d, addDays(week, -7), current).plan !== null,
-    };
-  });
+  const { diet, table, visitors, better, names, suitability, plan, places, repeats, hadLastWeek } =
+    useQuery((d) => {
+      const current = getDiet(d);
+      const found = getBetterMeals(d, week, current, from);
+      return {
+        diet: current,
+        table: getTable(d, current),
+        visitors: getVisitors(d),
+        better: isLeft(d, week, found) ? [] : found,
+        names: getNames(d),
+        suitability: getSuitability(d, current),
+        ...getWeek(d, week, current),
+        repeats: isRepeating(d, week),
+        hadLastWeek: getWeek(d, addDays(week, -7), current).plan !== null,
+      };
+    });
   const picks = table.cards;
+  const silent = table.eaters
+    .filter((e) => e.id !== null && e.answers.size === 0)
+    .map((e) => e.name);
   const meals = places.filter((p) => p.weekday === day);
 
   if (!plan) {
@@ -68,13 +81,34 @@ export function ThisWeek({ today, onNext }: { today: string; onNext: () => void 
     <>
       <WeekTitle title="This week" action={{ label: 'Next week', onPress: onNext }} />
       <DayPicker week={week} today={weekdayOf(today)} value={day} onChange={setDay} />
+      {visitors.map(({ id, name, gender, home }) => (
+        <ToggleRow
+          key={id}
+          label={`${name} is ${home ? 'home' : 'away'}`}
+          detail={
+            home
+              ? 'Counted in the meals from today'
+              : `Turn it on when ${wordsFor(gender).they === 'they' ? 'they come' : `${wordsFor(gender).they} comes`} home`
+          }
+          value={home}
+          onChange={(on) => setHome(db, id, on)}
+        />
+      ))}
+      {silent.length > 0 && (
+        <Row
+          title={`${joinNames(silent)} ${silent.length === 1 ? 'hasn’t' : 'haven’t'} said what they like yet`}
+          lines={['Ask them, and the week can suit them too']}
+          onPress={() => router.push('/table')}
+        />
+      )}
+      {better.length > 0 && <BetterTile week={week} better={better} />}
       {meals.map((place) => (
         <MealTile
           key={place.slotId}
           place={place}
           week={week}
           names={names}
-          notes={place.meal && getNotes(table, place.meal, place.mealType)}
+          notes={place.meal && day >= from ? getNotes(table, place.meal, place.mealType) : null}
           warning={place.meal && warningText(suitability.warnings(place.meal))}
           hasPicks={picks[place.mealType].length > 0}
         />
@@ -84,8 +118,11 @@ export function ThisWeek({ today, onNext }: { today: string; onNext: () => void 
           No meal times on {WEEKDAYS[day]}.
         </Text>
       )}
-      {canFill(places, picks) && (
-        <Button label="Fill the empty meals" main onPress={() => fillGaps(db, week, diet)} />
+      {canFill(
+        places.filter((p) => p.weekday >= from),
+        picks,
+      ) && (
+        <Button label="Fill the empty meals" main onPress={() => fillGaps(db, week, diet, from)} />
       )}
       <ToggleRow
         label="Repeat every week"

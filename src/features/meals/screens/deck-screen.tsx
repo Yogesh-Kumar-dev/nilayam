@@ -15,9 +15,9 @@ import { DeckButton } from '../components/deck-button';
 import { DeckCard } from '../components/deck-card';
 import { NeverSheet } from '../components/never-sheet';
 import { SwipeCard, type SwipeCardHandle, type SwipeDirection } from '../components/swipe-card';
-import { CHAARU, LIKE_CHAARU, type MealType } from '../constants';
+import type { MealType } from '../constants';
+import { useChoosing } from '../components/use-choosing';
 import { mealLabels, warningText } from '../labels';
-import { mealFromOptions } from '../plan/fill';
 import {
   clearPreference,
   getDeck,
@@ -31,24 +31,21 @@ import {
 import type { MealCard } from '../queries';
 import { getSuitability } from '../suitability';
 import { getTable, goalFor } from '../table';
+import { keptUnder } from '../tiffin';
 
 type Action = 'liked' | 'never' | 'skipped';
-
-const defaultsOf = (card: MealCard) => card.options.filter((o) => o.isDefault).map((o) => o.id);
 
 export function DeckScreen({ meal }: { meal: MealType }) {
   const db = useDb();
 
   // The deck is read once. Skipped cards come back the next time it opens.
   const [deck] = useState(() => getDeck(db, meal, getDiet(db)));
+  const [kept] = useState(() => keptUnder(db, meal));
   const [suitability] = useState(() => getSuitability(db, getDiet(db)));
   const [goal] = useState(() => goalFor(getTable(db, getDiet(db)).eaters.length, meal));
   const [history, setHistory] = useState<Action[]>([]);
   const [liked, setLiked] = useState(() => getPicks(db, getDiet(db))[meal].length);
-  const [choices, setChoices] = useState<Record<string, string[]>>({});
-  // Chosen once, it carries on to the next curries. Only chaaru with a runny one is asked each time.
-  const [along, setAlong] = useState(() => getLastAlong(db, meal));
-  const [withChaaru, setWithChaaru] = useState<Record<string, boolean>>({});
+  const { selectedFor, mealOf, choosingFor } = useChoosing(() => getLastAlong(db, meal));
   const [undone, setUndone] = useState<{ index: number; from: SwipeDirection } | null>(null);
   const [asking, setAsking] = useState<MealCard | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -56,20 +53,6 @@ export function DeckScreen({ meal }: { meal: MealType }) {
 
   const index = history.length;
   const card = deck[index];
-  const selectedFor = (c: MealCard) => choices[c.id] ?? defaultsOf(c);
-
-  const alongWith = (c: MealCard) =>
-    LIKE_CHAARU.has(c.id)
-      ? [...along.filter((id) => id !== CHAARU), ...(withChaaru[c.id] ? [CHAARU] : [])]
-      : along;
-  const mealOf = (c: MealCard) => mealFromOptions(c, selectedFor(c), alongWith(c));
-  const toggleAlong = (c: MealCard, id: string) => {
-    if (id === CHAARU && LIKE_CHAARU.has(c.id)) {
-      setWithChaaru((all) => ({ ...all, [c.id]: !all[c.id] }));
-    } else {
-      setAlong((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
-    }
-  };
 
   const record = (action: Action) => {
     setUndone(null);
@@ -78,11 +61,17 @@ export function DeckScreen({ meal }: { meal: MealType }) {
 
   const onSwiped = (swiped: MealCard, direction: SwipeDirection) => {
     if (direction === 'right') {
-      saveLike(db, meal, swiped, selectedFor(swiped), swiped.kind === 'curry' ? mealOf(swiped).extraIds : []);
+      saveLike(
+        db,
+        meal,
+        swiped,
+        selectedFor(swiped),
+        swiped.kind === 'curry' ? mealOf(swiped).extraIds : [],
+      );
       setLiked((n) => n + 1);
       record('liked');
     } else {
-      saveNever(db, meal, swiped);
+      saveNever(db, kept, swiped);
       setAsking(swiped);
       setSheetOpen(true);
       record('never');
@@ -93,7 +82,7 @@ export function DeckScreen({ meal }: { meal: MealType }) {
     const last = history.at(-1);
     if (!last) return;
     const previous = deck[index - 1];
-    if (last !== 'skipped') clearPreference(db, meal, previous);
+    if (last !== 'skipped') clearPreference(db, kept, previous);
     if (last === 'liked') setLiked((n) => n - 1);
     setUndone({ index: index - 1, from: last === 'liked' ? 'right' : 'left' });
     setHistory((h) => h.slice(0, -1));
@@ -129,7 +118,12 @@ export function DeckScreen({ meal }: { meal: MealType }) {
           <View className="flex-row gap-2">
             <DeckButton label="Never" icon="close" onPress={() => front.current?.swipe('left')} />
             <DeckButton label="Not now" icon="forward" onPress={() => record('skipped')} />
-            <DeckButton label="Like" icon="heart" main onPress={() => front.current?.swipe('right')} />
+            <DeckButton
+              label="Like"
+              icon="heart"
+              main
+              onPress={() => front.current?.swipe('right')}
+            />
           </View>
         )
       }
@@ -149,13 +143,7 @@ export function DeckScreen({ meal }: { meal: MealType }) {
               >
                 <DeckCard
                   card={c}
-                  choosing={{
-                    selected: selectedFor(c),
-                    warning: warningText(suitability.warnings(mealOf(c))),
-                    along: alongWith(c),
-                    onAlong: (id) => toggleAlong(c, id),
-                    onSelect: (ids) => setChoices((all) => ({ ...all, [c.id]: ids })),
-                  }}
+                  choosing={choosingFor(c, warningText(suitability.warnings(mealOf(c))))}
                 />
               </SwipeCard>
             ))
@@ -187,7 +175,7 @@ export function DeckScreen({ meal }: { meal: MealType }) {
         open={sheetOpen}
         name={asking?.name ?? ''}
         onReason={(reason) => {
-          if (asking) setNeverReason(db, meal, asking, reason);
+          if (asking) setNeverReason(db, kept, asking, reason);
           setSheetOpen(false);
         }}
         onClose={() => setSheetOpen(false)}

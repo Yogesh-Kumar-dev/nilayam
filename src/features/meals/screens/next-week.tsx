@@ -10,6 +10,7 @@ import { Button } from '@/shared/ui/button';
 import { Text } from '@/shared/ui/text';
 import { ToggleRow } from '@/shared/ui/toggle';
 
+import { BetterTile } from '../components/better-tile';
 import { MealPlate } from '../components/meal-plate';
 import { StartWeek } from '../components/start-week';
 import { WeekTitle } from '../components/week-title';
@@ -18,6 +19,8 @@ import { describeMeal, getNames } from '../plan/describe';
 import {
   copyLastWeek,
   fillGaps,
+  getBetterMeals,
+  isLeft,
   getChanges,
   getWeek,
   isChanged,
@@ -31,11 +34,13 @@ import { getNotes, getTable } from '../table';
 export function NextWeek({ week, onBack }: { week: string; onBack: () => void }) {
   const db = useDb();
   const { accent, tint } = useRoom();
-  const { diet, table, names, slots, plan, places, changes } = useQuery((d) => {
+  const { diet, table, better, names, slots, plan, places, changes } = useQuery((d) => {
     const current = getDiet(d);
+    const found = getBetterMeals(d, week, current);
     return {
       diet: current,
       table: getTable(d, current),
+      better: isLeft(d, week, found) ? [] : found,
       names: getNames(d),
       slots: getSlots(d).filter((s) => s.enabled),
       ...getWeek(d, week, current),
@@ -100,7 +105,10 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
             style={{ backgroundColor: tint }}
             className="flex-row items-center rounded-2xl py-0.5 pr-1.5"
           >
-            <Text maxFontSizeMultiplier={1.1} className="w-11 pl-3 font-semibold text-meta text-foreground">
+            <Text
+              maxFontSizeMultiplier={1.1}
+              className="w-11 pl-3 font-semibold text-meta text-foreground"
+            >
               {name.slice(0, 3)}
             </Text>
             {slots.map((slot) => {
@@ -113,7 +121,9 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
                   key={slot.id}
                   accessibilityRole="button"
                   accessibilityLabel={`${name} ${slot.name.toLowerCase()}: ${
-                    text ? `${[text.title, text.other, text.detail.toLowerCase()].filter(Boolean).join(', ')}` : 'nothing planned'
+                    text
+                      ? `${[text.title, text.other, text.detail.toLowerCase()].filter(Boolean).join(', ')}`
+                      : 'nothing planned'
                   }${changed ? ', changed' : ''}`}
                   onPress={() =>
                     router.push({
@@ -156,6 +166,7 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
           onChange={(keep) => setKept(db, week, keep)}
         />
       )}
+      {better.length > 0 && <BetterTile week={week} better={better} />}
       {canFill(places, picks) && (
         <Button label="Fill the empty meals" main onPress={() => fillGaps(db, week, diet)} />
       )}

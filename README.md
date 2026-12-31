@@ -23,6 +23,8 @@ Early development. So far:
 - A veg, egg or everything setting
 - A weekly plan filled from your picks. Repeats are kept apart and change their sides
 - Everyone who lives with you says what they eat, on your phone or through you. The week starts from what all of you like, then takes turns
+- Breakfast items at night for whoever has them, planned for everyone if you all do
+- Swap only the meals that don’t suit someone, once the others have answered
 - Notes on each meal: who eats it, who doesn’t and who is allergic
 - Swap a meal for this week or for every week, and change or mix up next week
 - Meal times, with up to five snack times and a choice of days

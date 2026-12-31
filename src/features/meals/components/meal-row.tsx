@@ -19,7 +19,7 @@ export function CardPlate({ card, size }: { card: MealCard; size: number }) {
 
 /** "Rice, chaaru", "Sambar, coconut chutney" or "On its own". */
 export const describeSelection = (card: MealCard) =>
-  listBeside([...card.options, ...card.along].filter((o) => o.isDefault).map((o) => o.name));
+  listBeside([...card.options, ...card.along].filter((o) => o.isDefault));
 
 type Props = { card: MealCard; detail?: string; action?: ReactNode };
 

@@ -29,6 +29,25 @@ export const reasonLabels: Record<NeverReason, string> = {
   health: 'Health reasons',
 };
 
+/** Under someone's name. */
+export const shortReasons: Record<NeverReason, string> = {
+  later: 'Will try later',
+  taste: 'Doesn’t like the taste',
+  allergy: 'Allergic to it',
+  heavy: 'Too heavy',
+  time: 'Takes too long',
+  health: 'Health reasons',
+};
+
+/** The same about someone else, who doesn't cook it. */
+export const theirReasons = (them: string): { reason: NeverReason; label: string }[] => [
+  { reason: 'later', label: `New to ${them}, will try later` },
+  { reason: 'taste', label: 'Doesn’t like the taste' },
+  { reason: 'allergy', label: 'Allergic to it' },
+  { reason: 'heavy', label: `Too heavy for ${them}` },
+  { reason: 'health', label: 'Health reasons' },
+];
+
 export const avoidableLabels: Record<Avoidable, string> = {
   peanut: 'Peanuts',
   tree_nut: 'Tree nuts',
@@ -44,7 +63,9 @@ export const avoidableLabels: Record<Avoidable, string> = {
 
 /** "Usually has peanuts, dairy", or "Usually deep fried". Null when there's nothing to say. */
 export function warningText(foods: readonly Avoidable[]): string | null {
-  const contents = foods.filter((f) => f !== 'deep_fried').map((f) => avoidableLabels[f].toLowerCase());
+  const contents = foods
+    .filter((f) => f !== 'deep_fried')
+    .map((f) => avoidableLabels[f].toLowerCase());
   const parts = [
     ...(contents.length > 0 ? [`has ${contents.join(', ')}`] : []),
     ...(foods.includes('deep_fried') ? ['is deep fried'] : []),
