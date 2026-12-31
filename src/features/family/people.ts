@@ -4,7 +4,8 @@ import { getContacts, savePhones, type Contact, type Phone } from '@/features/ho
 import { contacts, specialDates } from '@/features/household/schema';
 import type { SyncDb } from '@/shared/db/types';
 
-import { readKin, relationOf, type Gender, type Kin, type Link } from './kin';
+import type { Relation } from './constants';
+import { readKin, relationOf, usualLinks, type Gender, type Kin, type Link } from './kin';
 import { familyLinks } from './schema';
 
 export type Person = Contact & {
@@ -170,18 +171,71 @@ export const linksFor = (id: number, ties: Ties): Link[] => [
   ...ties.siblings.map((a): Link => ({ a, b: id, kind: 'sibling' })),
 ];
 
+const without = (links: readonly Link[], id: number) =>
+  links.filter((l) => l.a !== id && l.b !== id);
+
+const PAIRS: readonly (readonly Relation[])[] = [
+  ['son', 'daughter'],
+  ['wife', 'husband'],
+  ['father', 'mother'],
+  ['brother', 'sister'],
+];
+
+/**
+ * The ties of someone already in the family who turns out to be `relation` of `of`.
+ * From son to daughter nothing moves. Otherwise they get the usual ties of their new
+ * place, and keep a partner and children who aren't close family of `of`.
+ */
+export function moveTo(family: Family, id: number, relation: Relation, of: number): Ties {
+  const { kin, links, people } = family;
+  const before = getTies(family, id);
+  const now = relationOf(kin, of, id, (x) => people.find((p) => p.id === x)?.gender ?? 'm');
+  const same = PAIRS.find((pair) => pair.includes(relation));
+  if (same?.includes(now as Relation)) return before;
+
+  const rest = readKin(without(links, id));
+  const usual = usualLinks(rest, relation, of);
+  const close = new Set([
+    of,
+    ...kin.parents(of),
+    ...kin.partners(of),
+    ...kin.siblings(of),
+    ...kin.children(of),
+    ...usual.parents,
+  ]);
+  const keep = (ids: number[]) => ids.filter((x) => !close.has(x));
+  return {
+    ...usual,
+    children: [...new Set([...usual.children, ...keep(before.children)])],
+    partners: [...new Set([...usual.partners, ...keep(before.partners)])],
+  };
+}
+
+/** What someone with these ties would be to you. */
+export function tryOut({ links, people }: Family, id: number, ties: Ties, gender: Gender): string {
+  const you = people.find((p) => p.family === 'you')?.id ?? 0;
+  return relationOf(readKin([...without(links, id), ...linksFor(id, ties)]), you, id, (x) =>
+    x === id ? gender : (people.find((p) => p.id === x)?.gender ?? null),
+  );
+}
+
 function setTies(db: SyncDb, id: number, ties: Ties) {
-  const { kin } = getFamily(db);
-  // Nobody can be their own grandparent.
-  const below = kin.descendants(id);
-  const above = kin.ancestors(id);
+  const { kin, links } = getFamily(db);
+  // Nobody can be their own grandparent. What was there before wins over what is new.
+  const rest = readKin(without(links, id));
+  const clash = (parent: number, child: number) =>
+    parent === child || rest.descendants(child).has(parent);
+  const had = { parents: kin.parents(id), children: kin.children(id) };
+  const parents = ties.parents.filter(
+    (p) => had.parents.includes(p) || !ties.children.some((c) => clash(p, c)),
+  );
   db.delete(familyLinks)
     .where(or(eq(familyLinks.a, id), eq(familyLinks.b, id)))
     .run();
   const safe = {
     ...ties,
-    parents: ties.parents.filter((p) => !below.has(p)),
-    children: ties.children.filter((c) => !above.has(c) && !ties.parents.includes(c)),
+    parents,
+    children: ties.children.filter((c) => !parents.some((p) => clash(p, c))),
   };
   linksFor(id, safe)
     .filter((l) => l.a !== l.b)

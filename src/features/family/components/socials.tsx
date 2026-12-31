@@ -25,7 +25,7 @@ export function Socials({ id, socials, them = 'them' }: Props) {
   const change = () => router.push({ pathname: '/reach', params: { id: String(id) } });
   if (socials.length === 0) {
     return (
-      <LinkRow label={`Find ${them} on`} detail="WhatsApp, Instagram and others" onPress={change} />
+      <LinkRow label={`Find ${them} on`} detail="WhatsApp and others" onPress={change} />
     );
   }
   return (

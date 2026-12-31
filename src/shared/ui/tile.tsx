@@ -117,8 +117,12 @@ export function LinkRow({ label, detail, onPress }: LinkProps) {
       onPress={onPress}
       className="min-h-11 flex-row items-center px-1 active:opacity-60"
     >
-      <Text className="flex-1 font-semibold text-title text-foreground">{label}</Text>
-      {detail && <Text className="text-sub text-muted">{detail}</Text>}
+      <Text
+        className={`font-semibold text-title text-foreground ${detail ? 'max-w-[75%] shrink-0' : 'flex-1'}`}
+      >
+        {label}
+      </Text>
+      {detail && <Text className="shrink grow pl-3 text-right text-sub text-muted">{detail}</Text>}
       <Icon name="forward" size={20} />
     </Pressable>
   );

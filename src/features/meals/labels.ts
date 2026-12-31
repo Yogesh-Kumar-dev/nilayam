@@ -7,6 +7,13 @@ export const mealLabels: Record<MealType, string> = {
   dinner: 'Dinner',
 };
 
+/** For counting them: "6 lunches". */
+export const mealsWord: Record<Exclude<MealType, 'snack'>, { one: string; many: string }> = {
+  breakfast: { one: 'breakfast', many: 'breakfasts' },
+  lunch: { one: 'lunch', many: 'lunches' },
+  dinner: { one: 'dinner', many: 'dinners' },
+};
+
 export const dietLabels: Record<Diet, string> = {
   veg: 'Veg',
   egg: 'Veg and egg',

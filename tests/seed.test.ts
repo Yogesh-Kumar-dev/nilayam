@@ -2,6 +2,8 @@
 import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
+import { setNamesFirst } from '@/features/meals/names';
+import { describeMeal, getNames } from '@/features/meals/plan/describe';
 import { getMealCards } from '@/features/meals/queries';
 import { dishes, dishPreferences, mealSlots, pairings, planEntries, weekPlans } from '@/features/meals/schema';
 import { seedMeals } from '@/features/meals/seed';
@@ -97,6 +99,26 @@ describe('getMealCards', () => {
     expect(bases('gutti-vankaya')?.map((o) => o.id)).toEqual(['rice', 'roti']);
     expect(bases('gutti-vankaya')?.filter((o) => o.isDefault).map((o) => o.id)).toEqual(['rice']);
     expect(bases('dal-tadka')?.filter((o) => o.isDefault)).toHaveLength(2);
+  });
+});
+
+describe('dish names', () => {
+  it('come in both languages, in the order chosen', () => {
+    const db = createTestDb();
+    seedMeals(db);
+    const card = () => getMealCards(db, 'lunch').find((c) => c.id === 'gutti-vankaya');
+    const planned = () =>
+      describeMeal({ dishIds: ['rice'], mainId: 'gutti-vankaya', extraIds: ['rasam'] }, getNames(db));
+    expect(card()).toMatchObject({ name: 'గుత్తి వంకాయ', other: 'Gutti vankaya' });
+    expect(card()?.options[0].name).toBe('అన్నం');
+    expect(planned()).toEqual({
+      title: 'గుత్తి వంకాయ',
+      other: 'Gutti vankaya',
+      detail: 'అన్నం, చారు',
+    });
+    setNamesFirst(db, 'en');
+    expect(card()).toMatchObject({ name: 'Gutti vankaya', other: 'గుత్తి వంకాయ' });
+    expect(planned()).toMatchObject({ title: 'Gutti vankaya', detail: 'Rice, chaaru' });
   });
 });
 

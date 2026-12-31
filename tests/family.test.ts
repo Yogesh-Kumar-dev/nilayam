@@ -28,7 +28,9 @@ import {
   getFamily,
   getPerson,
   getTies,
+  moveTo,
   savePerson,
+  tryOut,
   type PersonInput,
 } from '@/features/family/people';
 import { getSocials, linkOf, saveSocials, shownAs } from '@/features/family/socials';
@@ -106,6 +108,32 @@ describe('the family', () => {
     const father = add('father', you);
     savePerson(db, input(), { ...getTies(getFamily(db), father), parents: [you] }, father);
     expect(getFamily(db).kin.parents(father)).toEqual([]);
+  });
+  it('lets a wrong relation be put right without losing anyone', () => {
+    const wife = add('wife', you, { name: 'Anitha' });
+    const child = add('son', you, { name: 'Diya' });
+    const grandchild = add('son', child, { name: 'Ravi' });
+    const change = (id: number, ...to: [Parameters<typeof moveTo>[2], number]) => {
+      const family = getFamily(db);
+      const gender = ['son', 'husband', 'father', 'brother'].includes(to[0]) ? 'm' : 'f';
+      const ties = moveTo(family, id, ...to);
+      const word = tryOut(family, id, ties, gender);
+      savePerson(db, input({ name: getPerson(db, id)!.name, gender }), ties, id);
+      expect(getPerson(db, id)?.relation).toBe(word);
+      return word;
+    };
+    expect(change(child, 'daughter', you)).toBe('daughter');
+    expect(getFamily(db).kin.parents(child).sort()).toEqual([you, wife].sort());
+    // She was a sister all along, and her own child comes with her.
+    expect(change(child, 'sister', you)).toBe('sister');
+    expect(getPerson(db, grandchild)?.relation).toBe('nephew');
+    // Even from above you to below you.
+    const father = add('father', you, { name: 'Venkat' });
+    expect(change(father, 'son', you)).toBe('son');
+    expect(getFamily(db).kin.parents(you)).toEqual([]);
+    // Someone further away is put right by way of the person in between.
+    const uncle = add('brother', add('father', you), { name: 'Ramana' });
+    expect(change(uncle, 'sister', getFamily(db).kin.parents(you)[0])).toBe('aunt');
   });
   it('keeps the birthday and its reminders, and follows a new name', () => {
     const id = add('son', you, { birthday: { month: 3, day: 14, year: 2017 } });

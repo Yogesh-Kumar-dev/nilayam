@@ -28,6 +28,10 @@ export type Allergen = (typeof ALLERGENS)[number];
 export const AVOIDABLES = [...ALLERGENS, 'deep_fried'] as const;
 export type Avoidable = (typeof AVOIDABLES)[number];
 
+/** What a card is about: a dish, or a curry eaten with rice or roti. */
+export const CARD_KINDS = ['dish', 'curry'] as const;
+export type CardKind = (typeof CARD_KINDS)[number];
+
 export const PREFERENCE_STATUSES = ['liked', 'never'] as const;
 export type PreferenceStatus = (typeof PREFERENCE_STATUSES)[number];
 

@@ -6,7 +6,9 @@ export type Meal = { dishIds: string[]; mainId: string | null; extraIds: string[
 
 /** One mealtime on one day. `meal` is null while nothing is planned. */
 export type Place = { weekday: number; slotId: string; mealType: MealType; meal: Meal | null };
-export type Picks = Record<MealType, readonly MealCard[]>;
+/** A pick, with who at home it isn't for and how many haven't said. */
+export type PlanCard = MealCard & { against?: readonly string[]; unsure?: number };
+export type Picks = Record<MealType, readonly PlanCard[]>;
 
 export const mealKey = (meal: Meal) =>
   meal.mainId ? `curry:${meal.mainId}` : `dish:${meal.dishIds[0]}`;
@@ -76,8 +78,10 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
 /**
  * Chooses a pick for every empty place and returns only those. In order, it
  * avoids eating the same thing twice in a day, prefers what has been used
- * least, then keeps repeats as far apart as it can. Distance wraps around,
- * because Sunday is followed by the next Monday. Expects places in time order.
+ * least, then what everyone eats. After those come dishes that aren't for
+ * someone, taking turns so it isn't always the same person. Repeats are kept as
+ * far apart as they can be. Distance wraps around, because Sunday is followed by
+ * the next Monday. Expects places in time order.
  */
 export function fillPlaces(
   places: readonly Place[],
@@ -93,6 +97,15 @@ export function fillPlaces(
     dinner: shuffled(picks.dinner, random),
   };
 
+  // How often each person has already been left out this week.
+  const againstOf = new Map(
+    Object.values(picks).flatMap((cards) => cards.map((c) => [cardKey(c), c.against ?? []] as const)),
+  );
+  const leftOut = new Map<string, number>();
+  const leaveOut = (key: string) =>
+    againstOf.get(key)?.forEach((who) => leftOut.set(who, (leftOut.get(who) ?? 0) + 1));
+  result.forEach((p) => p.meal && leaveOut(mealKey(p.meal)));
+
   for (const place of result) {
     if (place.meal) continue;
     const sameType = result.filter((p) => p.mealType === place.mealType);
@@ -105,10 +118,15 @@ export function fillPlaces(
         const gap = Math.abs(i - here);
         return Math.min(gap, sameType.length - gap);
       });
+      const against = card.against ?? [];
       return {
         card,
         tie,
         uses: uses.length,
+        anywhere: result.filter((p) => p.meal && mealKey(p.meal) === key).length,
+        against: against.length,
+        turns: Math.max(0, ...against.map((who) => leftOut.get(who) ?? 0)),
+        unsure: card.unsure ?? 0,
         distance: Math.min(sameType.length, ...gaps),
         today: result.some(
           (p) => p.weekday === place.weekday && p.meal !== null && mealKey(p.meal) === key,
@@ -119,6 +137,10 @@ export function fillPlaces(
       (a, b) =>
         Number(a.today) - Number(b.today) ||
         a.uses - b.uses ||
+        a.anywhere - b.anywhere ||
+        a.against - b.against ||
+        a.turns - b.turns ||
+        a.unsure - b.unsure ||
         b.distance - a.distance ||
         a.tie - b.tie,
     );
@@ -127,6 +149,7 @@ export function fillPlaces(
     if (!best) continue;
     const meal = mealFromCard(best.card, best.uses);
     place.meal = meal;
+    leaveOut(cardKey(best.card));
     filled.push({ ...place, meal });
   }
   return filled;

@@ -15,14 +15,14 @@ import {
 import { dishes } from './dishes';
 import { DEEP_FRIED } from './deep-fried';
 import { curries, sides } from './pairings';
-
+import { telugu } from './telugu';
 
 const VERSION_KEY = 'meals.catalogue_version';
 const BASES = ['rice', 'roti'] as const;
 
 /** Changes by itself whenever a dish, side or curry does, so an update always reaches the phone. */
 function catalogueMark(): string {
-  const text = JSON.stringify([dishes, sides, curries, [...DEEP_FRIED]]);
+  const text = JSON.stringify([dishes, sides, curries, [...DEEP_FRIED], telugu]);
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
   return `${text.length}-${(hash >>> 0).toString(36)}`;
@@ -54,6 +54,7 @@ export function seedMeals(db: SyncDb): boolean {
         dishes.map(({ id, name, about, diet, isBase }) => ({
           id,
           name,
+          nameTe: telugu[id] ?? '',
           about,
           diet,
           isBase,
@@ -64,6 +65,7 @@ export function seedMeals(db: SyncDb): boolean {
         target: dishesTable.id,
         set: {
           name: sql`excluded.name`,
+          nameTe: sql`excluded.name_te`,
           about: sql`excluded.about`,
           diet: sql`excluded.diet`,
           isDeepFried: sql`excluded.is_deep_fried`,
@@ -77,6 +79,7 @@ export function seedMeals(db: SyncDb): boolean {
         pairings.map(({ id, name, about, diet }) => ({
           id,
           name,
+          nameTe: telugu[id] ?? '',
           about,
           diet,
           isDeepFried: DEEP_FRIED.has(id),
@@ -86,6 +89,7 @@ export function seedMeals(db: SyncDb): boolean {
         target: pairingsTable.id,
         set: {
           name: sql`excluded.name`,
+          nameTe: sql`excluded.name_te`,
           about: sql`excluded.about`,
           diet: sql`excluded.diet`,
           isDeepFried: sql`excluded.is_deep_fried`,

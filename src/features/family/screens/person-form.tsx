@@ -5,6 +5,9 @@ import { Keyboard, View } from 'react-native';
 import { Face } from '@/features/household/components/face';
 import { findByNumber, getContact, getContacts, type Phone } from '@/features/household/contacts';
 import { getSpecialDates } from '@/features/household/dates';
+import { ALLERGENS, DIETS, type Allergen, type Diet } from '@/features/meals/constants';
+import { avoidableLabels, dietLabels } from '@/features/meals/labels';
+import { getEater, saveEater } from '@/features/meals/table';
 import { canPick, pickNumber } from '@/shared/contacts/device';
 import { useDb } from '@/shared/db/provider';
 import { readDay, typeDay } from '@/shared/lib/typed-date';
@@ -21,16 +24,16 @@ import { ToggleRow } from '@/shared/ui/toggle';
 
 import { PhotoField } from '../components/photo-field';
 import { RELATIONS, type Relation } from '../constants';
-import { genderFor, readKin, relationOf, usualLinks } from '../kin';
+import { genderFor, usualLinks } from '../kin';
 import {
   deletePerson,
   ensureYou,
   getFamily,
   getTies,
-  linksFor,
+  moveTo,
   savePerson,
+  tryOut,
   wordsFor,
-  type Family,
   type Ties,
 } from '../people';
 
@@ -55,7 +58,11 @@ export function PersonForm({ id, contact }: Props) {
   // Before anyone is saved there is only you, who has no row yet.
   const youId = family.you?.id ?? 0;
 
-  const [relation, setRelation] = useState<Relation>('son');
+  const [relation, setRelation] = useState<Relation | null>(() => {
+    if (adding) return 'son';
+    const now = family.people.find((p) => p.id === existing)?.relation;
+    return RELATIONS.find((r) => r === now) ?? null;
+  });
   const [far, setFar] = useState(false);
   const [of, setOf] = useState(youId);
   const [ties, setTies] = useState<Ties>(() =>
@@ -69,18 +76,27 @@ export function PersonForm({ id, contact }: Props) {
   const [phones, setPhones] = useState<Phone[] | undefined>(undefined);
   const birth = dates.find((d) => d.kind === 'birthday');
   const [born, setBorn] = useState(birth ? typeDay(birth) : '');
+  const [eater] = useState(() => (existing === undefined ? undefined : getEater(db, existing)));
+  const [atHome, setAtHome] = useState(eater?.atHome ?? false);
+  const [away, setAway] = useState(eater?.away ?? false);
+  const [diet, setDiet] = useState<Diet | null>(eater?.diet ?? null);
+  const [allergens, setAllergens] = useState<Allergen[]>(eater?.allergens ?? []);
   const [passed, setPassed] = useState(saved?.passed ?? false);
   const [died, setDied] = useState(saved?.passedYear ? String(saved.passedYear) : '');
   const memory = dates.find((d) => d.kind === 'remembrance');
   const [remember, setRemember] = useState(memory ? typeDay({ ...memory, year: null }) : '');
   if (existing !== undefined && !saved) return <Redirect href="/family" />;
 
-  const gender = adding ? genderFor(relation) : (saved?.gender ?? null);
+  const gender = relation ? genderFor(relation) : (saved?.gender ?? null);
   const { they, their } = wordsFor(me ? null : gender);
   const choose = (next: Relation, whose = of) => {
     setRelation(next);
     setOf(whose);
-    setTies(usualLinks(family.kin, next, whose));
+    setTies(
+      existing !== undefined && !adding
+        ? moveTo(family, existing, next, whose)
+        : usualLinks(family.kin, next, whose),
+    );
   };
   const flip = (kind: keyof Ties, who: number) =>
     setTies({
@@ -104,7 +120,9 @@ export function PersonForm({ id, contact }: Props) {
         ? 'Check the day to remember them.'
         : !right(died) || (passed && died && birthday?.year && Number(died) < birthday.year)
           ? 'Check the year.'
-          : null;
+          : !me && !passed && atHome && !diet
+            ? `Choose what ${they} ${they === 'they' ? 'eat' : 'eats'}.`
+            : null;
 
   const save = async () => {
     if (birthday) await askToNotify();
@@ -133,6 +151,9 @@ export function PersonForm({ id, contact }: Props) {
       existing,
       phones,
     );
+    if (!me && !passed && diet && (atHome || eater)) {
+      saveEater(db, personId, { atHome, away: atHome && away, diet, allergens });
+    }
     if (adding) router.replace({ pathname: '/person', params: { id: String(personId) } });
     else goBack();
   };
@@ -170,7 +191,9 @@ export function PersonForm({ id, contact }: Props) {
     </Section>
   );
   // What someone "brother of Nanna" turns out to be.
-  const result = far && of !== youId ? describeNew(family, of, relation) : null;
+  const result =
+    far && relation && of !== youId ? tryOut(family, existing ?? -1, ties, gender) : null;
+  const now = family.people.find((p) => p.id === existing)?.relation;
 
   return (
     <FormScreen
@@ -180,8 +203,11 @@ export function PersonForm({ id, contact }: Props) {
       missing={missing}
       onSave={save}
     >
-      {adding && (
-        <Section label={far ? 'They are the' : 'Who are they to you?'}>
+      {!me && (
+        <Section
+          label={far ? 'They are the' : 'Who are they to you?'}
+          hint={!adding && !relation && now !== 'family' ? `Now your ${now}.` : undefined}
+        >
           <Wrap>
             {RELATIONS.map((r) => (
               <Chip
@@ -193,12 +219,21 @@ export function PersonForm({ id, contact }: Props) {
               />
             ))}
             {!far && others.length > 1 && (
-              <Chip label="Someone else" on={false} role="radio" onPress={() => setFar(true)} />
+              <Chip
+                label="Someone else"
+                on={false}
+                role="radio"
+                onPress={() => {
+                  setFar(true);
+                  // Someone already here stays as they are until a new place is chosen.
+                  if (!adding) setRelation(null);
+                }}
+              />
             )}
           </Wrap>
         </Section>
       )}
-      {adding && far && (
+      {!me && far && (
         <Section label="of" hint={result ? `So they are your ${result}.` : undefined}>
           <Wrap>
             {everyone.map((p) => (
@@ -207,7 +242,7 @@ export function PersonForm({ id, contact }: Props) {
                 label={nameOf(p)}
                 on={of === p.id}
                 role="radio"
-                onPress={() => choose(relation, p.id)}
+                onPress={() => (relation ? choose(relation, p.id) : setOf(p.id))}
               />
             ))}
           </Wrap>
@@ -278,6 +313,59 @@ export function PersonForm({ id, contact }: Props) {
         onChange={setBorn}
         years={years}
       />
+      {!me && !passed && (
+        <ToggleRow
+          label="Lives with us"
+          detail={
+            atHome ? 'Counted when meals are planned' : 'Turn it on to plan meals for them too'
+          }
+          value={atHome}
+          onChange={setAtHome}
+        />
+      )}
+      {!me && !passed && atHome && (
+        <>
+          <Section label={`What ${they === 'they' ? 'do' : 'does'} ${they} eat?`}>
+            <Wrap>
+              {DIETS.map((d) => (
+                <Chip
+                  key={d}
+                  label={dietLabels[d]}
+                  on={diet === d}
+                  role="radio"
+                  onPress={() => setDiet(d)}
+                />
+              ))}
+            </Wrap>
+          </Section>
+          <Section
+            label="Allergic to anything?"
+            hint="Shown on meals, so whoever cooks can see it. What to do about it stays behind the lock on their page."
+          >
+            <Wrap>
+              {ALLERGENS.map((a) => (
+                <Chip
+                  key={a}
+                  label={avoidableLabels[a]}
+                  on={allergens.includes(a)}
+                  role="checkbox"
+                  onPress={() =>
+                    setAllergens(
+                      allergens.includes(a) ? allergens.filter((x) => x !== a) : [...allergens, a],
+                    )
+                  }
+                />
+              ))}
+            </Wrap>
+          </Section>
+          <ToggleRow
+            label="Not eating at home just now"
+            detail="For a trip or a hostel. Turn it off when they’re back"
+            value={away}
+            onChange={setAway}
+          />
+        </>
+      )}
       {!me && (
         <ToggleRow
           label="They’ve passed away"
@@ -328,16 +416,5 @@ export function PersonForm({ id, contact }: Props) {
         </View>
       )}
     </FormScreen>
-  );
-}
-
-/** Tries the new person out in a copy of the family, to say what they would be. */
-function describeNew({ kin, links, people }: Family, of: number, relation: Relation): string {
-  const NEW = -1;
-  const ties = usualLinks(kin, relation, of);
-  const trial = readKin([...links, ...linksFor(NEW, ties)]);
-  const you = people.find((p) => p.family === 'you')?.id ?? 0;
-  return relationOf(trial, you, NEW, (id) =>
-    id === NEW ? genderFor(relation) : (people.find((p) => p.id === id)?.gender ?? null),
   );
 }

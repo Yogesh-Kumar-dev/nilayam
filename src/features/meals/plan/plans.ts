@@ -4,14 +4,13 @@ import type { SyncDb } from '@/shared/db/types';
 import { addDays, hasDay } from '@/shared/lib/dates';
 
 import { ALONG, type Diet } from '../constants';
-import { getNeverKeys, getPicks } from '../preferences';
 import {
   planEntries,
   planEntryDishes,
   planEntryPairings,
   weekPlans,
 } from '../schema';
-import { getSuitability } from '../suitability';
+import { forPlan, getTable } from '../table';
 import { fillPlaces, mealKey, sameMeal, type Meal, type Place } from './fill';
 import { getSlots, type Slot } from './slots';
 
@@ -90,21 +89,21 @@ function readMeals(db: SyncDb, planId: number): Map<string, Meal> {
 }
 
 /**
- * A meal built on something swiped away as "never", outside the diet, or left
- * out for a health issue reads as empty, and sides left out are dropped from
- * the plate. The rows stay, so changing any of those brings the meal back.
+ * A meal that nobody at home eats reads as empty: swiped away as "never", outside
+ * the diet, or left out for a health issue. One that suits someone stays. Sides
+ * that suit nobody are dropped from the plate. The rows stay, so changing any of
+ * those brings the meal back.
  */
 function readWeek(db: SyncDb, plan: Plan | null, diet: Diet): Week {
   const meals = plan ? readMeals(db, plan.id) : new Map<string, Meal>();
-  const never = getNeverKeys(db);
-  const suitability = getSuitability(db, diet);
+  const table = getTable(db, diet);
   const slots = getSlots(db).filter((s) => s.enabled);
   const places = [0, 1, 2, 3, 4, 5, 6].flatMap((weekday) =>
     slots
       .filter((slot) => hasDay(slot.daysMask, weekday))
       .map((slot) => {
         const saved = meals.get(placeKey({ weekday, slotId: slot.id }));
-        const meal = saved && !never.has(mealKey(saved)) ? suitability.meal(saved) : null;
+        const meal = saved && !table.isNever(mealKey(saved)) ? table.fits.meal(saved) : null;
         return {
           weekday,
           slotId: slot.id,
@@ -190,7 +189,7 @@ function copyMeals(db: SyncDb, fromId: number, toId: number) {
 
 function fillPlan(db: SyncDb, plan: Plan, diet: Diet, random?: () => number) {
   const { places } = readWeek(db, plan, diet);
-  for (const place of fillPlaces(places, getPicks(db, diet), random)) {
+  for (const place of fillPlaces(places, forPlan(getTable(db, diet)), random)) {
     writeMeal(db, plan.id, place, place.meal);
   }
 }

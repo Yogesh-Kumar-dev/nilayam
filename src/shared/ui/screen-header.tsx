@@ -13,7 +13,7 @@ export const goBack = () => (router.canGoBack() ? router.back() : router.replace
 export function ScreenHeader({ title, action }: Props) {
   return (
     <View className="h-16 flex-row items-center px-2 pt-2">
-      <View className="w-20 items-start">
+      <View className="min-w-24 items-start">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back"
@@ -29,7 +29,8 @@ export function ScreenHeader({ title, action }: Props) {
       >
         {title}
       </Text>
-      <View className="w-20 items-end">
+      {/* Grows with the word, so larger text never breaks it in two. */}
+      <View className="min-w-24 shrink-0 items-end">
         {action && (
           <Pressable
             accessibilityRole="button"
@@ -38,7 +39,13 @@ export function ScreenHeader({ title, action }: Props) {
             onPress={action.onPress}
             className={`h-11 justify-center px-2.5 active:opacity-60 ${action.disabled ? 'opacity-40' : ''}`}
           >
-            <Text className="font-semibold text-body text-foreground">{action.label}</Text>
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.4}
+              className="font-semibold text-body text-foreground"
+            >
+              {action.label}
+            </Text>
           </Pressable>
         )}
       </View>

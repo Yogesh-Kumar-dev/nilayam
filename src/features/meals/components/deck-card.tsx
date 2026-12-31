@@ -11,8 +11,7 @@ import { CardPlate } from './meal-row';
 const MAX_SIDES = 2;
 const MAX_PLATE = 236;
 
-type Props = {
-  card: MealCard;
+type Choosing = {
   selected: readonly string[];
   /** For a curry: what is chosen to go along with it. */
   along: readonly string[];
@@ -20,23 +19,16 @@ type Props = {
   onSelect: (optionIds: string[]) => void;
   onAlong: (id: string) => void;
 };
+type Props = { card: MealCard; choosing?: Choosing };
 
-/** What's on a swipe card: the plate, the name, and what goes with it. */
-export function DeckCard({ card, selected, along, warning, onSelect, onAlong }: Props) {
+/**
+ * What's on a swipe card: the plate and the name. While `choosing`, also what goes
+ * with it.
+ */
+export function DeckCard({ card, choosing }: Props) {
   // Dishes with many sides leave less room, so the plate fits what remains.
   const [plateSize, setPlateSize] = useState(0);
-  const shown = {
-    ...card,
-    options: card.options.map((o) => ({ ...o, isDefault: selected.includes(o.id) })),
-    along: alongFor(card, selected).map((o) => ({ ...o, isDefault: along.includes(o.id) })),
-  };
-
-  const toggleSide = (id: string) =>
-    onSelect(
-      selected.includes(id)
-        ? selected.filter((s) => s !== id)
-        : [...selected, id].slice(-MAX_SIDES),
-    );
+  const shown = choosing ? withChosen(card, choosing) : card;
 
   return (
     <View className="flex-1">
@@ -52,53 +44,76 @@ export function DeckCard({ card, selected, along, warning, onSelect, onAlong }: 
         <Text accessibilityRole="header" className="font-display text-display text-foreground">
           {card.name}
         </Text>
+        {card.other !== '' && (
+          <Text className="font-semibold text-title text-foreground">{card.other}</Text>
+        )}
         <Text className="text-body text-muted">{card.about}</Text>
-        {warning && <Text className="text-sub text-muted">{warning}</Text>}
-        <View
-          accessibilityLabel={card.kind === 'curry' ? 'Have it with' : 'Goes with'}
-          className="mt-2.5 flex-row flex-wrap gap-2"
-        >
-          {card.kind === 'curry'
-            ? card.options.map((o) => (
-                <Chip
-                  key={o.id}
-                  label={o.name}
-                  on={selected.includes(o.id)}
-                  role="checkbox"
-                  onPress={() => onSelect(toggleBase(selected, o.id))}
-                />
-              ))
-            : card.options.map((o) => {
-                const on = selected.includes(o.id);
-                return (
-                  <Chip
-                    key={o.id}
-                    label={o.name}
-                    on={on}
-                    role="checkbox"
-                    onPress={() => toggleSide(o.id)}
-                  />
-                );
-              })}
-        </View>
-        {shown.along.length > 0 && (
-          <View
-            accessibilityLabel="Along with it"
-            className="mt-2 flex-row flex-wrap items-center gap-2"
-          >
-            <Text className="pr-1 text-body text-muted">Along with</Text>
-            {shown.along.map((o) => (
+        {choosing && <Sides card={shown} {...choosing} />}
+      </View>
+    </View>
+  );
+}
+
+const withChosen = (card: MealCard, { selected, along }: Choosing): MealCard => ({
+  ...card,
+  options: card.options.map((o) => ({ ...o, isDefault: selected.includes(o.id) })),
+  along: alongFor(card, selected).map((o) => ({ ...o, isDefault: along.includes(o.id) })),
+});
+
+function Sides({ card, selected, warning, onSelect, onAlong }: Choosing & { card: MealCard }) {
+  const toggleSide = (id: string) =>
+    onSelect(
+      selected.includes(id)
+        ? selected.filter((s) => s !== id)
+        : [...selected, id].slice(-MAX_SIDES),
+    );
+  return (
+    <>
+      {warning && <Text className="text-sub text-muted">{warning}</Text>}
+      <View
+        accessibilityLabel={card.kind === 'curry' ? 'Have it with' : 'Goes with'}
+        className="mt-2.5 flex-row flex-wrap gap-2"
+      >
+        {card.kind === 'curry'
+          ? card.options.map((o) => (
               <Chip
                 key={o.id}
                 label={o.name}
-                on={o.isDefault}
+                on={selected.includes(o.id)}
                 role="checkbox"
-                onPress={() => onAlong(o.id)}
+                onPress={() => onSelect(toggleBase(selected, o.id))}
               />
-            ))}
-          </View>
-        )}
+            ))
+          : card.options.map((o) => {
+              const on = selected.includes(o.id);
+              return (
+                <Chip
+                  key={o.id}
+                  label={o.name}
+                  on={on}
+                  role="checkbox"
+                  onPress={() => toggleSide(o.id)}
+                />
+              );
+            })}
       </View>
-    </View>
+      {card.along.length > 0 && (
+        <View
+          accessibilityLabel="Along with it"
+          className="mt-2 flex-row flex-wrap items-center gap-2"
+        >
+          <Text className="pr-1 text-body text-muted">Along with</Text>
+          {card.along.map((o) => (
+            <Chip
+              key={o.id}
+              label={o.name}
+              on={o.isDefault}
+              role="checkbox"
+              onPress={() => onAlong(o.id)}
+            />
+          ))}
+        </View>
+      )}
+    </>
   );
 }

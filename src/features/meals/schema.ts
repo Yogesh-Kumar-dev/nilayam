@@ -9,8 +9,11 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
+import { contacts } from '@/features/household/schema';
+
 import {
   ALLERGENS,
+  CARD_KINDS,
   DIETS,
   MEAL_TYPES,
   NEVER_REASONS,
@@ -26,6 +29,7 @@ const now = sql`(unixepoch())`;
 export const dishes = sqliteTable('dishes', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  nameTe: text('name_te').notNull().default(''),
   about: text('about').notNull(),
   diet: text('diet', { enum: DIETS }).notNull(),
   /** Rice and roti. Never swiped on: at lunch and dinner you swipe on curries. */
@@ -61,6 +65,7 @@ export const dishAllergens = sqliteTable(
 export const pairings = sqliteTable('pairings', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  nameTe: text('name_te').notNull().default(''),
   about: text('about').notNull(),
   diet: text('diet', { enum: DIETS }).notNull(),
   isDeepFried: integer('is_deep_fried', { mode: 'boolean' }).notNull().default(false),
@@ -182,6 +187,48 @@ export const pairingPreferenceExtras = sqliteTable(
       .references(() => pairings.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.preferenceId, t.pairingId] })],
+);
+
+// ----------------------------------------------------------- The family table
+// Everyone who eats here apart from you. Your own likes are above, your diet is in
+// `app_meta`, and what you avoid comes from your health issues.
+
+export const eaters = sqliteTable('eaters', {
+  contactId: integer('contact_id')
+    .primaryKey()
+    .references(() => contacts.id, { onDelete: 'cascade' }),
+  /** Off keeps what is known about them, for when they live here again. */
+  atHome: integer('at_home', { mode: 'boolean' }).notNull().default(true),
+  /** Not eating here for now, such as on a trip. */
+  away: integer('away', { mode: 'boolean' }).notNull().default(false),
+  diet: text('diet', { enum: DIETS }).notNull(),
+});
+
+/** Open to the family, unlike what is behind the lock on their page. */
+export const eaterAllergens = sqliteTable(
+  'eater_allergens',
+  {
+    contactId: integer('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    allergen: text('allergen', { enum: ALLERGENS }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.contactId, t.allergen] })],
+);
+
+/** Whether they eat a dish, at any meal, so a curry is asked about only once. */
+export const eaterAnswers = sqliteTable(
+  'eater_answers',
+  {
+    contactId: integer('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: CARD_KINDS }).notNull(),
+    /** A dish, or a pairing for a curry. */
+    itemId: text('item_id').notNull(),
+    eats: integer('eats', { mode: 'boolean' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.contactId, t.kind, t.itemId] })],
 );
 
 // ---------------------------------------------------------------- Week plan

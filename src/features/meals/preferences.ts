@@ -25,7 +25,7 @@ export type NeverCard = {
   backAt: number | null;
 };
 
-const keyOf = (ref: CardRef) => `${ref.kind}:${ref.id}`;
+export const keyOf = (ref: CardRef) => `${ref.kind}:${ref.id}`;
 
 // ------------------------------------------------------------------- Writing
 
@@ -209,7 +209,7 @@ function readPreferences(db: SyncDb): Saved[] {
 }
 
 /** A steady but mixed order, so a deck isn't alphabetical or all one kind. */
-function mixedOrder(text: string): number {
+export function mixedOrder(text: string): number {
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) {
     hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
