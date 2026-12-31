@@ -2,10 +2,13 @@ import { router } from 'expo-router';
 import { Fragment, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { PaperStrip } from '@/features/papers/components/paper-strip';
+import { getPapers } from '@/features/papers/papers';
 import { getLastBackup } from '@/shared/backup/last';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { dayKey, formatDay } from '@/shared/lib/dates';
+import { useToday } from '@/shared/lib/use-today';
 import { colors, rooms } from '@/shared/theme/colors';
 import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
@@ -20,6 +23,7 @@ import { findLogins, getLogins, getPassword, KIND_ORDER, kindLabels, type LoginR
 import { lockVault, useVault } from '../vault';
 
 const FEW = 6;
+const OWN = { thingId: null, issueId: null };
 const DOORS = [colors.lit, rooms.health.accent, rooms.household.accent, rooms.health.walls[1]];
 const add = () => router.push('/edit-password');
 
@@ -32,23 +36,31 @@ export function PasswordsTab() {
 
 function Passwords() {
   const logins = useQuery(getLogins);
+  const papers = useQuery((d) => getPapers(d, OWN));
   const { at } = useQuery(getLastBackup);
+  const today = useToday();
   const [search, setSearch] = useState('');
   const { shown, toggle } = useReveal();
 
-  if (logins.length === 0) {
+  if (logins.length === 0 && papers.length === 0) {
     return (
-      <Empty
-        title="No passwords yet"
-        text="Keep the ones for your websites, apps and bank here, behind your fingerprint."
-        action={{ label: 'Add a password', onPress: add }}
-      />
+      <>
+        <Empty
+          title="Nothing locked away yet"
+          text="Keep passwords here, and papers of your own such as a passport, behind your fingerprint."
+          action={{ label: 'Add a password', onPress: add }}
+        />
+        <View className="px-6">
+          <Button label="Add a paper" onPress={() => router.push('/edit-paper')} />
+        </View>
+      </>
     );
   }
 
   const found = findLogins(logins, search);
   return (
     <>
+      <PaperStrip papers={papers} owner={OWN} today={today} />
       {logins.length >= FEW && (
         <Field
           label="Find a password"
@@ -58,7 +70,7 @@ function Passwords() {
           exact
         />
       )}
-      {found.length === 0 && (
+      {logins.length > 0 && found.length === 0 && (
         <Text className="py-4 text-center text-body text-muted">Nothing with that name.</Text>
       )}
       {KIND_ORDER.map((kind) => {

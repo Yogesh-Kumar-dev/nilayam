@@ -1,7 +1,6 @@
 import { View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
-import { colors } from '@/shared/theme/colors';
+import { IconDoor } from '@/shared/ui/icon-door';
 import { Text } from '@/shared/ui/text';
 
 import type { Contact } from '../contacts';
@@ -12,6 +11,7 @@ type Props = { contact: Pick<Contact, 'group' | 'name' | 'role'>; size?: number 
 /** A doorway with what they do, or their first letter. */
 export function Face({ contact, size = 46 }: Props) {
   const face = faceOf(contact);
+  if ('icon' in face) return <IconDoor icon={face.icon} color={face.color} size={size} />;
   return (
     <View
       aria-hidden
@@ -24,26 +24,13 @@ export function Face({ contact, size = 46 }: Props) {
         borderTopRightRadius: size / 2,
       }}
     >
-      {'icon' in face ? (
-        <Svg width={size * 0.54} height={size * 0.54} viewBox="0 0 24 24">
-          <Path
-            d={face.icon}
-            fill="none"
-            stroke={colors.foreground}
-            strokeWidth={2.2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
-      ) : (
-        <Text
-          maxFontSizeMultiplier={1}
-          className="font-display text-foreground"
-          style={{ fontSize: size * 0.44, lineHeight: size * 0.56 }}
-        >
-          {face.letter}
-        </Text>
-      )}
+      <Text
+        maxFontSizeMultiplier={1}
+        className="font-display text-foreground"
+        style={{ fontSize: size * 0.44, lineHeight: size * 0.56 }}
+      >
+        {face.letter}
+      </Text>
     </View>
   );
 }

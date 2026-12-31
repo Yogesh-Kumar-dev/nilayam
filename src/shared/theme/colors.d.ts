@@ -20,6 +20,6 @@ export type RoomColors = {
   readonly shades: readonly string[];
 };
 
-export type RoomName = 'hall' | 'meals' | 'health' | 'household' | 'digital';
+export type RoomName = 'hall' | 'meals' | 'health' | 'household' | 'digital' | 'money';
 
 export declare const rooms: Readonly<Record<RoomName, RoomColors>>;

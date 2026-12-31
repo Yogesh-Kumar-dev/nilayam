@@ -64,6 +64,20 @@
       "when": 1798687374045,
       "tag": "0008_massive_patch",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798689609939,
+      "tag": "0009_secret_loners",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798689727445,
+      "tag": "0010_futuristic_sharon_carter",
+      "breakpoints": true
     }
   ]
 }

@@ -31,6 +31,10 @@ export function ReminderSync() {
       } else if (/^(date|due):/.test(response.id)) {
         const tab = response.id.startsWith('due') ? 'things' : 'dates';
         router.navigate({ pathname: '/household', params: { tab, from: response.id } });
+      } else if (response.id.startsWith('paper:')) {
+        router.navigate({ pathname: '/digital', params: { tab: 'passwords', from: response.id } });
+      } else if (response.id.startsWith('bill:')) {
+        router.navigate({ pathname: '/money', params: { tab: 'month', from: response.id } });
       } else {
         router.navigate({ pathname: '/health', params: { tab: 'today', from: response.id } });
       }

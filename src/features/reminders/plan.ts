@@ -8,6 +8,8 @@ import { getChores, nextAfter, type Chore } from '@/features/household/chores';
 import { DUE_NOTICES, NOTICES } from '@/features/household/constants';
 import { describeYears, getSpecialDates, nextOn } from '@/features/household/dates';
 import { getAllDues, willRenew } from '@/features/household/things';
+import { daysOf, getRegulars } from '@/features/money/regulars';
+import { getEnding } from '@/features/papers/papers';
 import type { SyncDb } from '@/shared/db/types';
 import type { AlarmButton, AlarmKind, AlarmPlan, RingMode } from '@/shared/alarms/types';
 import { addDays, dayKey, formatSpan, formatTime, minuteOf, timeOn } from '@/shared/lib/dates';
@@ -26,6 +28,8 @@ const MAX_DATE_REMINDERS = 100;
 const MAX_DUE_REMINDERS = 60;
 /** Reminders about things come in the morning, with time left to act on them. */
 const DUE_MINUTE = 9 * 60;
+const BILL_DAYS = 60;
+const MAX_BILL_REMINDERS = 30;
 const CHORE_DAYS = 60;
 const MAX_CHORE_REMINDERS = 100;
 /** A chore nobody finished comes back at its time on this many more days. */
@@ -208,6 +212,46 @@ function planDues(db: SyncDb, now: number): Reminder[] {
     .slice(0, MAX_DUE_REMINDERS);
 }
 
+/** The person's own papers. They are locked, so the words don't say which one. */
+function planPapers(db: SyncDb, now: number): Reminder[] {
+  if (!getReminderSettings(db).dates) return [];
+  return getEnding(db)
+    .flatMap(({ id, endsOn }) =>
+      DUE_NOTICES.filter(({ days }) => days === 30 || days === 0).map(
+        ({ days, when }): Reminder => ({
+          id: `paper:${id}:${endsOn}:${days}`,
+          at: timeOn(addDays(endsOn, -days), DUE_MINUTE),
+          title: `One of your papers ends ${when}`,
+          body: 'It’s in your locked room',
+          category: 'plain',
+          urgent: false,
+        }),
+      ),
+    )
+    .filter((r) => r.at > now)
+    .slice(0, MAX_DUE_REMINDERS);
+}
+
+/** Bills that change each time, so the budget can be right. */
+function planBills(db: SyncDb, now: number): Reminder[] {
+  if (!getReminderSettings(db).dates) return [];
+  const today = dayKey(new Date(now));
+  return getRegulars(db)
+    .filter((r) => !r.fixed)
+    .flatMap((r) => daysOf(r, today, addDays(today, BILL_DAYS)))
+    .filter((d) => d.unknown)
+    .map(({ regular, day }): Reminder => ({
+      id: `bill:${regular.id}:${day}`,
+      at: timeOn(day, DUE_MINUTE),
+      title: `How much was ${regular.name}?`,
+      body: 'Add it to keep your budget right',
+      category: 'plain',
+      urgent: false,
+    }))
+    .filter((r) => r.at > now)
+    .slice(0, MAX_BILL_REMINDERS);
+}
+
 function planWater(db: SyncDb, now: number, canRing: boolean): Reminder[] {
   const settings = getWaterSettings(db);
   if (!settings.remind) return [];
@@ -316,6 +360,8 @@ function planAll(db: SyncDb, now: number, canRing: boolean): Reminder[] {
     ...planDoses(db, now, canRing),
     ...planDates(db, now),
     ...planDues(db, now),
+    ...planPapers(db, now),
+    ...planBills(db, now),
     ...planWater(db, now, canRing),
     ...planChores(db, now),
   ];

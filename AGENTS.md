@@ -33,6 +33,12 @@
 - Passwords show only while `useVault` is open. `VaultLock` closes it on leaving the room or the app. The list query never reads a password, and nothing secret goes in a route, a log or a notification.
 - A backup is the whole database, exported by SQLCipher with the person's own password. `finishRestore` swaps a restored one in before the database opens. Ask for the phone's lock before saving or restoring.
 - Anything new that is worth keeping belongs in the database, so the backup has it.
+- Paper pages are kept in the database, so they are encrypted and in the backup. Lists read only the small first page: never select a whole one for a list. Files made for the camera, a PDF or sending are cleared by `clearPapers`.
+- A paper that belongs to a thing or an issue is open. One that doesn't is the person's own and shows only while `useVault` is open.
+- Opening the camera or a picker leaves the app for a moment. Wrap it in `withoutLocking`, or the vault closes.
+- Money is counted in paise. A regular's days are worked out from its start, prices and exceptions, never written down one by one, so a change of price keeps the past.
+- What a thing costs lives in its history. `getSpent` reads it from there, so never save it as an expense too.
+- `useQuery` runs again when the data changes, not when its inputs do. Give the component a `key` for those.
 - Screen time is read from the phone each time and never saved. Only the limits are.
 - Notification text can be read on a locked phone. Never put health details in it unless the person turned names on.
 - Never describe a dish as safe for an allergy. Tags are a guide.

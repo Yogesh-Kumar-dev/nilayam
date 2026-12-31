@@ -2,15 +2,16 @@ import { and, asc, eq } from 'drizzle-orm';
 
 import type { SyncDb } from '@/shared/db/types';
 import {
-  addDays,
   dayKey,
-  daysBetween,
-  sameDayMonths,
   timeOn,
 } from '@/shared/lib/dates';
 
-import type { ChoreOutcome, ChoreUnit } from './constants';
+import { latestOn, nextAfter } from '@/shared/lib/repeat';
+
+import type { ChoreOutcome } from './constants';
 import { choreLogs, chores } from './schema';
+
+export { describeRepeat, latestOn, nextAfter } from '@/shared/lib/repeat';
 
 export type Chore = typeof chores.$inferSelect;
 export type ChoreInput = Omit<Chore, 'id' | 'createdAt'>;
@@ -18,34 +19,6 @@ export type ChoreLog = typeof choreLogs.$inferSelect;
 
 const MINUTE = 60_000;
 const LATE_AFTER = 15 * MINUTE;
-
-type Repeat = Pick<Chore, 'startsOn' | 'unit' | 'every'>;
-
-/** Its day after so many repeats. The first is 0. */
-function nthDay({ startsOn, unit, every }: Repeat, n: number): string {
-  if (unit === 'month') return sameDayMonths(startsOn, n * every);
-  return addDays(startsOn, unit === 'once' ? 0 : n * every * (unit === 'week' ? 7 : 1));
-}
-
-/** How many times it has come round by `day`, counting from 0. */
-function repeatsBy(chore: Repeat, day: string): number {
-  if (chore.unit === 'once') return 0;
-  const longest = { day: 1, week: 7, month: 31 }[chore.unit] * chore.every;
-  // Months can be shorter than this, so it may start low but never high.
-  let n = Math.floor(daysBetween(chore.startsOn, day) / longest);
-  while (nthDay(chore, n + 1) <= day) n++;
-  return n;
-}
-
-/** Its latest day up to and including `day`, or null if it hasn't started. */
-export const latestOn = (chore: Repeat, day: string): string | null =>
-  day < chore.startsOn ? null : nthDay(chore, repeatsBy(chore, day));
-
-/** Its first day after `day`, or null if there is none. */
-export function nextAfter(chore: Repeat, day: string): string | null {
-  if (day < chore.startsOn) return chore.startsOn;
-  return chore.unit === 'once' ? null : nthDay(chore, repeatsBy(chore, day) + 1);
-}
 
 export type ChoreState = 'doing' | 'late' | 'due' | 'later' | 'finished';
 export type ChoreNow = Chore & {
@@ -134,12 +107,4 @@ export function finishChore(db: SyncDb, id: number, day: string, outcome: ChoreO
       set: { outcome, finishedAt: now },
     })
     .run();
-}
-
-const units: Record<Exclude<ChoreUnit, 'once'>, string> = { day: 'day', week: 'week', month: 'month' };
-
-/** "once", "every day" or "every 2 weeks" */
-export function describeRepeat({ unit, every }: Pick<Chore, 'unit' | 'every'>): string {
-  if (unit === 'once') return 'once';
-  return every === 1 ? `every ${units[unit]}` : `every ${every} ${units[unit]}s`;
 }

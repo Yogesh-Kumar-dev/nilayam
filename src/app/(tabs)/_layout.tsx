@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, rooms, type RoomName } from '@/shared/theme/colors';
@@ -11,10 +11,15 @@ const MODULES: { name: string; title: string; room: RoomName; icon: IconName }[]
   { name: 'health', title: 'Health', room: 'health', icon: 'health' },
   { name: 'household', title: 'Household', room: 'household', icon: 'house' },
   { name: 'digital', title: 'Digital', room: 'digital', icon: 'phone' },
+  { name: 'money', title: 'Money', room: 'money', icon: 'rupee' },
 ];
 
 export default function TabsLayout() {
   const { bottom } = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  // Five names have to fit side by side, so they shrink before they're cut. 14 is
+  // the space around each, and "Household" is 4.8 times as wide as its size.
+  const fontSize = Math.min(13, (width / MODULES.length - 14) / 4.8 / fontScale);
   return (
     <Tabs
       screenOptions={{
@@ -29,7 +34,7 @@ export default function TabsLayout() {
           shadowOpacity: 0,
         },
         tabBarIconStyle: { width: 52, height: 42 },
-        tabBarLabelStyle: { fontFamily: 'Figtree_600SemiBold', fontSize: 13, lineHeight: 18 },
+        tabBarLabelStyle: { fontFamily: 'Figtree_600SemiBold', fontSize, lineHeight: 18 },
         tabBarActiveTintColor: colors.foreground,
         tabBarInactiveTintColor: colors.muted,
       }}

@@ -6,6 +6,8 @@ import { AVOIDABLES, type Avoidable } from '@/features/meals/constants';
 import { avoidableLabels } from '@/features/meals/labels';
 import { ContactRow } from '@/features/household/components/contact-row';
 import { getContactsForIssue } from '@/features/household/contacts';
+import { PaperStrip } from '@/features/papers/components/paper-strip';
+import { getPapers } from '@/features/papers/papers';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { formatDayFrom } from '@/shared/lib/dates';
@@ -50,6 +52,7 @@ export function IssueForm({ id }: { id?: number }) {
   const [opened, setOpened] = useState(0);
   const medicines = useQuery((d) => (id ? getMedicines(d).filter((m) => m.issueId === id) : []));
 
+  const papers = useQuery((d) => (id ? getPapers(d, { thingId: null, issueId: id }) : []));
   const contacts = useQuery((d) => (id ? getContactsForIssue(d, id) : []));
 
   if (id !== undefined && !saved) return <Redirect href="/health" />;
@@ -152,6 +155,7 @@ export function IssueForm({ id }: { id?: number }) {
 
       {id !== undefined && (
         <>
+          <PaperStrip papers={papers} owner={{ thingId: null, issueId: id }} today={today} />
           {medicines.map((m) => (
             <Row
               key={m.id}

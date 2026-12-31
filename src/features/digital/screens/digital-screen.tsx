@@ -14,10 +14,10 @@ type Tab = 'time' | 'limits' | 'passwords';
 export function DigitalScreen() {
   const today = useToday();
   const params = useLocalSearchParams<{ tab?: Tab; from?: string }>();
-  const wanted: Tab = params.tab === 'limits' ? 'limits' : 'time';
+  const wanted: Tab = params.tab === 'limits' || params.tab === 'passwords' ? params.tab : 'time';
   const [tab, setTab] = useState<Tab>(wanted);
 
-  // Tapping "Time's up" opens the limits.
+  // Tapping a notification opens the room it is about.
   const [handled, setHandled] = useState(params.from);
   if (params.from !== handled) {
     setHandled(params.from);
@@ -31,7 +31,7 @@ export function DigitalScreen() {
       tabs={[
         { key: 'time', label: 'Screen time', object: <ScreenTimeObject /> },
         { key: 'limits', label: 'Limits', object: <LimitsObject /> },
-        { key: 'passwords', label: 'Passwords', object: <PasswordsObject /> },
+        { key: 'passwords', label: 'Locked', object: <PasswordsObject /> },
       ]}
       value={tab}
       onChange={setTab}

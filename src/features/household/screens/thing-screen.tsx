@@ -2,6 +2,8 @@ import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { PaperStrip } from '@/features/papers/components/paper-strip';
+import { getPapers } from '@/features/papers/papers';
 import { useQuery } from '@/shared/db/use-query';
 import { daysBetween, formatDay, formatDayFrom } from '@/shared/lib/dates';
 import { formatRupees } from '@/shared/lib/money';
@@ -50,6 +52,7 @@ function Page({ id }: { id: number }) {
     return {
       thing,
       home: thing?.insideId ? getThing(d, thing.insideId)?.name : undefined,
+      papers: getPapers(d, { thingId: id, issueId: null }),
       details: getDetails(d, id),
       dues: getDues(d, id),
       inside: getInside(d, id).map((t) => ({ ...t, next: nextOf(getDues(d, t.id), today) })),
@@ -59,7 +62,7 @@ function Page({ id }: { id: number }) {
     };
   });
   const [all, setAll] = useState(false);
-  const { thing, home, details, dues, inside, chores, past, contacts } = found;
+  const { thing, home, papers, details, dues, inside, chores, past, contacts } = found;
   if (!thing) return null;
 
   const params = { thing: String(id) };
@@ -91,6 +94,8 @@ function Page({ id }: { id: number }) {
         />
       }
     >
+      <PaperStrip papers={papers} owner={{ thingId: id, issueId: null }} today={today} />
+
       {details.map((d) => (
         <CopyTile key={d.id} label={d.label} value={d.value} />
       ))}

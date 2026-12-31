@@ -11,4 +11,6 @@ export * from '@/features/digital/schema';
 export * from '@/features/health/schema';
 export * from '@/features/household/schema';
 export * from '@/features/meals/schema';
+export * from '@/features/money/schema';
+export * from '@/features/papers/schema';
 export * from '@/features/reminders/schema';

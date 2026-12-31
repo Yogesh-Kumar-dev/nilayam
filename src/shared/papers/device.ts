@@ -1,0 +1,118 @@
+import { requireOptionalNativeModule } from 'expo';
+import { Directory, File, Paths } from 'expo-file-system';
+import {
+  launchCameraAsync,
+  launchImageLibraryAsync,
+  requestCameraPermissionsAsync,
+  type ImagePickerResult,
+} from 'expo-image-picker';
+import { shareAsync } from 'expo-sharing';
+
+import { toPage } from './shrink';
+import { MOST_PAGES, type Page, type Picked } from './types';
+
+// Our own module, in `modules/pdf`.
+const pdf = requireOptionalNativeModule<{
+  toImages(uri: string, folder: string, longest: number, most: number): Promise<number>;
+  fromImages(images: string[], target: string): Promise<void>;
+}>('NilayamPdf');
+
+const PDF_LONGEST = 1800;
+export const canPickPdf = pdf !== null;
+
+/** Pages are only ever outside the encrypted database in here, and not for long. */
+const folder = () => new Directory(Paths.cache, 'papers');
+const pathOf = (file: File) => decodeURIComponent(file.uri.replace('file://', ''));
+
+/** Clears what was left from the last time. */
+export function clearPapers() {
+  const old = folder();
+  if (old.exists) old.delete();
+}
+function freshFolder() {
+  clearPapers();
+  const fresh = folder();
+  fresh.create({ intermediates: true });
+  return fresh;
+}
+
+const forget = (uri: string) => {
+  // Only our own copies. A picture picked from the gallery stays there.
+  if (!uri.startsWith(Paths.cache.uri)) return;
+  const file = new File(uri);
+  if (file.exists) file.delete();
+};
+
+async function toPages(uris: string[]): Promise<Page[]> {
+  const pages: Page[] = [];
+  for (const uri of uris) {
+    const { page, leftovers } = await toPage(uri);
+    pages.push(page);
+    [uri, ...leftovers].forEach(forget);
+  }
+  return pages;
+}
+
+const read = async (result: ImagePickerResult): Promise<Picked> => ({
+  pages: result.canceled ? [] : await toPages(result.assets.map((a) => a.uri)),
+});
+
+export async function takePhoto(): Promise<Picked> {
+  if (!(await requestCameraPermissionsAsync()).granted) return { pages: [], problem: 'camera' };
+  return read(await launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 }));
+}
+
+export const pickPhotos = async (): Promise<Picked> =>
+  read(
+    await launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: MOST_PAGES,
+      orderedSelection: true,
+      quality: 1,
+    }),
+  );
+
+export async function pickPdf(): Promise<Picked> {
+  const picked = await File.pickFileAsync({ mimeTypes: ['application/pdf'] });
+  if (picked.canceled || !pdf) return { pages: [] };
+  try {
+    const into = freshFolder();
+    const count = await pdf.toImages(
+      picked.result.uri,
+      decodeURIComponent(into.uri.replace('file://', '')),
+      PDF_LONGEST,
+      MOST_PAGES,
+    );
+    const uris = Array.from({ length: count }, (_, i) => new File(into, `page-${i}.jpg`).uri);
+    return { pages: await toPages(uris) };
+  } catch (error) {
+    const locked = error instanceof Error && /password/i.test(error.message);
+    return { pages: [], problem: locked ? 'password' : 'failed' };
+  }
+}
+
+/** Opens the phone's share menu. One page goes as a picture, more as a PDF. */
+export async function sendPages(name: string, pages: string[]) {
+  const into = freshFolder();
+  const safe = name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Paper';
+  const files = pages.map((data, i) => {
+    const file = new File(into, pages.length === 1 ? `${safe}.jpg` : `page-${i}.jpg`);
+    file.create();
+    file.write(data, { encoding: 'base64' });
+    return file;
+  });
+  if (files.length === 1 || !pdf) {
+    await shareAsync(files[0].uri, {
+      mimeType: 'image/jpeg',
+      dialogTitle: name,
+    });
+    return;
+  }
+  const whole = new File(into, `${safe}.pdf`);
+  await pdf.fromImages(files.map(pathOf), pathOf(whole));
+  await shareAsync(whole.uri, {
+    mimeType: 'application/pdf',
+    dialogTitle: name,
+  });
+}

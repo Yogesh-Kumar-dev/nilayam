@@ -10,6 +10,8 @@ import m0005 from './0005_magical_purifiers.sql';
 import m0006 from './0006_strong_butterfly.sql';
 import m0007 from './0007_loud_korg.sql';
 import m0008 from './0008_massive_patch.sql';
+import m0009 from './0009_secret_loners.sql';
+import m0010 from './0010_futuristic_sharon_carter.sql';
 
   export default {
     journal,
@@ -22,7 +24,9 @@ m0004,
 m0005,
 m0006,
 m0007,
-m0008
+m0008,
+m0009,
+m0010
     }
   }
   

@@ -26,12 +26,12 @@ export function Locked() {
         accessibilityRole="header"
         className="mt-5 text-center font-display text-heading text-foreground"
       >
-        {canLock ? 'Your passwords are locked' : 'Lock your phone first'}
+        {canLock ? 'This room is locked' : 'Lock your phone first'}
       </Text>
       <Text className="mb-5 mt-1 text-center text-body text-muted">
         {canLock
-          ? 'Open them with your fingerprint or your phone’s PIN.'
-          : 'This phone has no PIN or fingerprint, so anyone holding it could open your passwords.'}
+          ? 'Open it with your fingerprint or your phone’s PIN.'
+          : 'This phone has no PIN or fingerprint, so anyone holding it could open what is in here.'}
       </Text>
       {canLock ? (
         <Button label="Unlock" main onPress={unlockVault} />

@@ -60,7 +60,7 @@ export function HistoryForm({ thing: thingId, due: dueId, id }: Props) {
   };
 
   const save = () => {
-    const entry = { name, day, cost: rupees === '' ? null : Number(rupees) * 100, note };
+    const entry = { name, day, cost: rupees === '' ? null : Number(rupees) * 100, note, kind: saved?.kind ?? null };
     if (id !== undefined) changeEntry(db, id, entry);
     else if (due) finishDue(db, due, entry, next);
     else addEntry(db, thing.id, entry);

@@ -11,6 +11,7 @@ import {
 
 import { RINGS } from '@/features/reminders/constants';
 
+import { MONEY_KINDS } from '@/features/money/constants';
 import { healthIssues } from '@/features/health/schema';
 
 import { CHORE_OUTCOMES, CHORE_UNITS, CONTACT_GROUPS, DATE_KINDS, THING_KINDS } from './constants';
@@ -91,8 +92,10 @@ export const thingHistory = sqliteTable(
       .references(() => things.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     day: text('day').notNull(),
-    /** In paise, so nothing is lost to rounding. */
+    /** In paise, so nothing is lost to rounding. Counts as spending in Money. */
     cost: integer('cost'),
+    /** What Money puts it under. Null goes by the kind of thing. */
+    kind: text('kind', { enum: MONEY_KINDS }),
     note: text('note').notNull().default(''),
   },
   (t) => [

@@ -116,8 +116,8 @@ describe('what is due', () => {
   it('moves on when it is dealt with, and stays in the history', () => {
     const id = saveThing(db, thing(), [], [due(), due({ name: 'Service', everyMonths: null })]);
     const [service, insurance] = getDues(db, id).sort((a, b) => b.name.localeCompare(a.name));
-    finishDue(db, insurance, { name: 'Insurance', day: TODAY, cost: 980000, note: '' }, '2028-01-12');
-    finishDue(db, service, { name: 'Service', day: '2026-12-30', cost: null, note: 'Oil' }, null);
+    finishDue(db, insurance, { name: 'Insurance', day: TODAY, cost: 980000, note: '', kind: null }, '2028-01-12');
+    finishDue(db, service, { name: 'Service', day: '2026-12-30', cost: null, note: 'Oil', kind: null }, null);
     expect(getDues(db, id).map((d) => [d.name, d.endsOn])).toEqual([['Insurance', '2028-01-12']]);
     expect(getPast(db, id).map((p) => [p.name, p.cost])).toEqual([['Insurance', 980000], ['Service', null]]);
   });

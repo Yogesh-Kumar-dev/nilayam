@@ -1,0 +1,58 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+
+import { useToday } from '@/shared/lib/use-today';
+import { RoomsScreen } from '@/shared/ui/rooms';
+
+import { ExpensesObject, MonthObject, RegularsObject } from '../components/wall-objects';
+import type { MoneyKind } from '../constants';
+import { ExpensesTab } from './expenses-tab';
+import { MonthTab } from './month-tab';
+import { RegularsTab } from './regulars-tab';
+
+type Tab = 'month' | 'expenses' | 'regulars';
+
+export function MoneyScreen() {
+  const today = useToday();
+  const { from } = useLocalSearchParams<{ tab?: Tab; from?: string }>();
+  const [tab, setTab] = useState<Tab>('month');
+  /** Set by tapping where the money went. */
+  const [kind, setKind] = useState<MoneyKind | null>(null);
+
+  // Tapping "How much was it?" opens this month, where it is asked.
+  const [handled, setHandled] = useState(from);
+  if (from !== handled) {
+    setHandled(from);
+    setTab('month');
+  }
+
+  return (
+    <RoomsScreen
+      room="money"
+      title="Money"
+      tabs={[
+        { key: 'month', label: 'This month', object: <MonthObject /> },
+        { key: 'expenses', label: 'Expenses', object: <ExpensesObject /> },
+        { key: 'regulars', label: 'Regulars', object: <RegularsObject /> },
+      ]}
+      value={tab}
+      onChange={(next) => {
+        setKind(null);
+        setTab(next);
+      }}
+    >
+      {tab === 'month' && (
+        <MonthTab
+          key={today}
+          today={today}
+          onKind={(chosen) => {
+            setKind(chosen);
+            setTab('expenses');
+          }}
+        />
+      )}
+      {tab === 'expenses' && <ExpensesTab key={today} today={today} kind={kind} onKind={setKind} />}
+      {tab === 'regulars' && <RegularsTab key={today} today={today} />}
+    </RoomsScreen>
+  );
+}

@@ -1,0 +1,271 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { addEntry, saveThing } from '@/features/household/things';
+import { guessKind } from '@/features/money/kinds';
+import {
+  getGrowth,
+  getSetBudget,
+  getSpent,
+  getSummary,
+  saveExpense,
+  setBudget,
+} from '@/features/money/money';
+import { changeMoneySettings, monthAfter, monthBefore, monthOf } from '@/features/money/months';
+import {
+  daysOf,
+  describeRegular,
+  getRegular,
+  saveRegular,
+  setAmount,
+  skipAway,
+  skipDay,
+  stopRegular,
+  type RegularInput,
+} from '@/features/money/regulars';
+import { planReminders } from '@/features/reminders/plan';
+import { timeOn } from '@/shared/lib/dates';
+import { parseRupees, toRupeeText } from '@/shared/lib/money';
+
+import { createTestDb } from './db';
+
+vi.mock('@/shared/alarms/device', () => ({ isSupported: true }));
+
+const TODAY = '2027-01-12';
+const JAN = { start: '2027-01-01', end: '2027-01-31' };
+const regular = (o: Partial<RegularInput> = {}): RegularInput => ({
+  name: 'Milk',
+  kind: 'groceries',
+  startsOn: '2027-01-01',
+  unit: 'day',
+  every: 1,
+  daysMask: 127,
+  fixed: true,
+  amount: 6000,
+  ...o,
+});
+const spend = (amount: number, day: string, kind: 'eating' | 'travel' = 'eating') =>
+  saveExpense(db, { kind, name: '', amount, day }, null);
+
+let db: ReturnType<typeof createTestDb>;
+beforeEach(() => {
+  db = createTestDb();
+});
+
+describe('a money month', () => {
+  it('starts on any day up to the 28th', () => {
+    expect(monthOf(TODAY, 1)).toEqual(JAN);
+    expect(monthOf('2027-01-24', 25)).toEqual({
+      start: '2026-12-25',
+      end: '2027-01-24',
+    });
+    expect(monthOf('2027-01-25', 25)).toEqual({
+      start: '2027-01-25',
+      end: '2027-02-24',
+    });
+    expect(monthOf('2027-03-01', 28)).toEqual({
+      start: '2027-02-28',
+      end: '2027-03-27',
+    });
+    expect(monthBefore(JAN, 1).start).toBe('2026-12-01');
+    expect(monthAfter(JAN, 1)).toEqual({
+      start: '2027-02-01',
+      end: '2027-02-28',
+    });
+  });
+});
+
+describe('the budget', () => {
+  it('goes down with expenses, and keeps regulars aside from the start', () => {
+    setBudget(db, JAN, 2_500_000, false);
+    saveRegular(db, regular(), TODAY);
+    saveRegular(
+      db,
+      regular({
+        name: 'Wifi',
+        kind: 'bills',
+        unit: 'month',
+        startsOn: '2027-01-15',
+        amount: 99_900,
+      }),
+      TODAY,
+    );
+    spend(85_000, '2027-01-11');
+    const s = getSummary(db, TODAY);
+    // 12 days of milk so far, 19 more to come.
+    expect(s.spent).toBe(12 * 6000 + 85_000);
+    expect(s.kept).toBe(19 * 6000 + 99_900);
+    expect(s.left).toBe(2_500_000 - s.spent - s.kept);
+    expect(s.daysLeft).toBe(20);
+    expect(s.perDay).toBe(Math.floor(s.left / 20));
+    expect(s.kinds).toEqual([
+      { kind: 'eating', amount: 85_000 },
+      { kind: 'groceries', amount: 72_000 },
+    ]);
+    expect(s.coming.slice(0, 1).map((d) => [d.regular.name, d.day])).toEqual([
+      ['Milk', '2027-01-13'],
+    ]);
+  });
+
+  it('is the same at the end of the day as at the start when only regulars come', () => {
+    setBudget(db, JAN, 2_500_000, false);
+    saveRegular(db, regular(), TODAY);
+    expect(getSummary(db, '2027-01-02').left).toBe(getSummary(db, '2027-01-30').left);
+  });
+
+  it('carries on until it is changed, or changes for one month alone', () => {
+    const feb = monthAfter(JAN, 1);
+    setBudget(db, JAN, 100, false);
+    setBudget(db, JAN, 150, true);
+    expect([
+      getSetBudget(db, monthBefore(JAN, 1)),
+      getSetBudget(db, JAN),
+      getSetBudget(db, feb),
+    ]).toEqual([null, 150, 100]);
+    setBudget(db, JAN, 200, false);
+    expect([getSetBudget(db, JAN), getSetBudget(db, feb)]).toEqual([200, 200]);
+  });
+
+  it('adds what was left over only when asked, and never a debt', () => {
+    const dec = monthBefore(JAN, 1);
+    setBudget(db, monthBefore(dec, 1), 1000, false);
+    spend(300, '2026-11-20');
+    spend(1500, '2026-12-05');
+    expect(getSummary(db, TODAY).carried).toBe(0);
+    changeMoneySettings(db, { carry: true });
+    // November leaves 700, so December has 1700 and leaves 200.
+    expect(getSummary(db, TODAY)).toMatchObject({ carried: 200, left: 1200 });
+    spend(9000, '2026-12-06');
+    expect(getSummary(db, TODAY).carried).toBe(0);
+  });
+
+  it('has nothing to say without one', () => {
+    spend(100, TODAY);
+    expect(getSummary(db, TODAY)).toMatchObject({ budget: null, spent: 100 });
+  });
+});
+
+describe('regulars', () => {
+  const days = (id: number) => daysOf(getRegular(db, id)!, JAN.start, JAN.end);
+
+  it('cost nothing on a day that was skipped', () => {
+    const id = saveRegular(db, regular(), TODAY);
+    skipDay(db, id, '2027-01-16', true);
+    skipDay(db, id, '2027-01-17', true);
+    skipDay(db, id, '2027-01-17', false);
+    expect(
+      days(id)
+        .filter((d) => d.skipped)
+        .map((d) => d.day),
+    ).toEqual(['2027-01-16']);
+    expect(getSpent(db, JAN.start, JAN.end)).toHaveLength(30);
+  });
+
+  it('keep old prices for old days', () => {
+    const id = saveRegular(db, regular(), TODAY);
+    saveRegular(db, regular({ amount: 6400 }), TODAY, id);
+    saveRegular(db, regular({ amount: 6600 }), TODAY, id);
+    const cost = (day: string) => days(id).find((d) => d.day === day)?.amount;
+    expect([cost('2027-01-11'), cost(TODAY), cost('2027-01-31')]).toEqual([6000, 6600, 6600]);
+  });
+
+  it('come only on their weekdays, and stop without losing the past', () => {
+    const id = saveRegular(db, regular({ daysMask: 31 }), TODAY);
+    expect(days(id)).toHaveLength(21);
+    stopRegular(db, id, TODAY);
+    expect(days(id).at(-1)?.day).toBe('2027-01-11');
+    expect(describeRegular(regular({ daysMask: 31 }))).toBe('Monday to Friday');
+    expect(describeRegular(regular({ unit: 'month' }))).toBe('Every month');
+  });
+
+  it('ask how much a changing bill was, then guess with that', () => {
+    const id = saveRegular(
+      db,
+      regular({
+        name: 'Electricity',
+        unit: 'month',
+        fixed: false,
+        startsOn: '2027-01-10',
+        amount: 150_000,
+      }),
+      TODAY,
+    );
+    expect(getSummary(db, TODAY)).toMatchObject({ spent: 0, kept: 150_000 });
+    expect(getSummary(db, TODAY).unknown).toHaveLength(1);
+    setAmount(db, id, '2027-01-10', 172_300);
+    expect(getSummary(db, TODAY)).toMatchObject({
+      spent: 172_300,
+      kept: 0,
+      unknown: [],
+    });
+    expect(daysOf(getRegular(db, id)!, '2027-02-01', '2027-02-28')[0]).toMatchObject({
+      amount: 172_300,
+      unknown: true,
+    });
+    const titles = planReminders(db, timeOn(TODAY, 600)).filter((r) => r.id.startsWith('bill:'));
+    expect(titles[0]).toMatchObject({
+      title: 'How much was Electricity?',
+      at: timeOn('2027-02-10', 540),
+    });
+  });
+
+  it('are skipped together for a trip, but not the monthly ones', () => {
+    const milk = saveRegular(db, regular(), TODAY);
+    saveRegular(db, regular({ name: 'Wifi', unit: 'month', startsOn: '2027-01-17' }), TODAY);
+    expect(skipAway(db, '2027-01-16', '2027-01-18')).toBe(3);
+    expect(skipAway(db, '2027-01-16', '2027-01-18')).toBe(0);
+    expect(days(milk).filter((d) => d.skipped)).toHaveLength(3);
+  });
+});
+
+describe('spending on things', () => {
+  it('is counted once, from the history of the thing', () => {
+    const id = saveThing(
+      db,
+      { kind: 'vehicle', picture: 'scooter', name: 'Scooter', insideId: null },
+      [],
+      [],
+    );
+    addEntry(db, id, {
+      name: 'Service',
+      day: TODAY,
+      cost: 90_000,
+      note: '',
+      kind: null,
+    });
+    addEntry(db, id, {
+      name: 'Washed',
+      day: TODAY,
+      cost: null,
+      note: '',
+      kind: null,
+    });
+    saveExpense(db, { kind: 'bills', name: '', amount: 5000, day: TODAY }, id);
+    expect(getSpent(db, TODAY, TODAY).map((s) => [s.name, s.kind, s.from])).toEqual([
+      ['Bills', 'bills', 'thing'],
+      ['Service', 'travel', 'thing'],
+    ]);
+  });
+});
+
+describe('what grew', () => {
+  it('compares with the same day last month', () => {
+    expect(getGrowth(db, TODAY)).toBeNull();
+    spend(1000, '2026-12-10');
+    spend(9000, '2026-12-20');
+    spend(3500, '2027-01-10');
+    spend(200, '2027-01-10', 'travel');
+    expect(getGrowth(db, TODAY)).toEqual({ kind: 'eating', more: 2500 });
+  });
+});
+
+describe('amounts', () => {
+  it('are read as people type them', () => {
+    expect(
+      ['240', '1,24,500', '₹ 45.5', '45.50', '0', '', 'abc', '1.234', '-5'].map(parseRupees),
+    ).toEqual([24_000, 12_450_000, 4550, 4550, null, null, null, null, null]);
+    expect([24_000, 4550].map(toRupeeText)).toEqual(['240', '45.50']);
+  });
+  it('know what milk and wifi are for', () => {
+    expect(['Milk', 'Airtel wifi', 'Rent'].map(guessKind)).toEqual(['groceries', 'bills', null]);
+  });
+});
