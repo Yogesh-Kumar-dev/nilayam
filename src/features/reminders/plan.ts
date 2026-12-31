@@ -70,11 +70,11 @@ const buttons: Record<AlarmKind, AlarmButton[]> = {
   ],
 };
 
-const alarmFor = (kind: AlarmKind, ring: RingMode, { vibrate, who }: ReminderSettings): AlarmPlan => ({
+const alarmFor = (kind: AlarmKind, ring: RingMode, { vibrate, deity }: ReminderSettings): AlarmPlan => ({
   kind,
   ring,
   vibrate,
-  face: who.face,
+  face: deity,
   buttons: buttons[kind],
 });
 

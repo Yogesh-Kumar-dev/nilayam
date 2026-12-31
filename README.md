@@ -36,7 +36,7 @@ Early development. So far:
 - Medicine reminders you can answer from the notification, with a second one if a dose is still waiting. Names stay hidden unless you show them
 - Birthdays, anniversaries and other yearly dates, and a daily water goal
 - Chores, once or every few days, weeks or months. Start one, and it checks back after the time you said it takes
-- Alarms for chores, medicines and water: a neighbour knocks at the door, on the lock screen too, until you answer (Android only)
+- Alarms for chores, medicines and water: Ganesha comes, on the lock screen too, until you answer, and gives a blessing when a medicine is taken (Android only)
 - Quiet hours that silence chores and water, but never medicines
 - Screen time for the last seven days, by app, read from the phone and never saved
 - Daily limits for any app, with a notification when the time is up, even while Nilayam is closed (Android only)
@@ -54,7 +54,7 @@ Early development. So far:
 - A family house: a floor for each generation, a window for each person, and every relation worked out from parents and partners
 - A page for each person with what they are into, sizes, gift ideas, favourites, school and moments, and allergies behind the lock
 - WhatsApp, Instagram, Facebook and others for anyone you keep, one tap away
-- Five characters who can knock at the door, and four half sarees for the neighbour
+- Ganesha, Krishna or Hanuman to remind you
 - A backup sent to Drive, WhatsApp or email
 
 Next: trying everything on a real phone with the family, and changing what doesn’t fit.

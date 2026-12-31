@@ -160,7 +160,7 @@ export function DueForm({ thing: thingId, id }: { thing?: number; id?: number })
       </Section>
       {(notices & 1) !== 0 && (
         <ToggleRow
-          label="Knock on the day"
+          label="Ring on the day"
           detail="Rings like an alarm until you answer"
           value={knock}
           onChange={setKnock}

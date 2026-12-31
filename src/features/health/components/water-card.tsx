@@ -1,6 +1,9 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { Blessing } from '@/features/reminders/components/blessing';
+import { WaterFriend } from '@/features/reminders/components/water-friend';
 import { getWaterSettings } from '@/features/reminders/settings';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
@@ -19,10 +22,13 @@ export function WaterCard({ today }: { today: string }) {
     glasses: countGlasses(d, today),
     goal: getWaterSettings(d).goal,
   }));
+  const [drank, setDrank] = useState<number | null>(null);
+  const [feast, setFeast] = useState(false);
   const text = `${glasses} of ${goal} ${goal === 1 ? 'glass' : 'glasses'}`;
   return (
     <Tile className="gap-2.5 py-3 pl-3.5 pr-3">
       <View className="flex-row items-center gap-3">
+        <WaterFriend width={58} drank={drank} goal={goal} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Water, ${text}`}
@@ -36,7 +42,11 @@ export function WaterCard({ today }: { today: string }) {
           label="I drank one"
           size="small"
           main={glasses < goal}
-          onPress={() => drinkGlass(db, today, Date.now())}
+          onPress={() => {
+            drinkGlass(db, today, Date.now());
+            setDrank(glasses + 1);
+            if (glasses + 1 === goal) setFeast(true);
+          }}
         />
       </View>
       {Array.from({ length: Math.ceil(goal / TO_A_ROW) }, (_, row) => (
@@ -49,6 +59,7 @@ export function WaterCard({ today }: { today: string }) {
           gap={9}
         />
       ))}
+      {feast && <Blessing moment="feast" onClose={() => setFeast(false)} />}
     </Tile>
   );
 }

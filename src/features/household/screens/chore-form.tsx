@@ -119,7 +119,7 @@ export function ChoreForm({ id, thing }: Props) {
       </View>
       {past && (
         <Text className="px-1 text-sub text-muted">
-          That time has passed, so it will wait in your list and knock tomorrow.
+          That time has passed, so it will wait in your list and ring tomorrow.
         </Text>
       )}
 
@@ -251,7 +251,7 @@ export function ChoreForm({ id, thing }: Props) {
       <TimeSheet
         key={`time:${opened}`}
         open={sheet === 'time'}
-        name="Knock"
+        name="Ring"
         value={minuteOfDay}
         onClose={() => setSheet(null)}
         onSave={(time) => {

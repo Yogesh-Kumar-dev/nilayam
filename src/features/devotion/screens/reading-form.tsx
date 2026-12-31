@@ -51,7 +51,7 @@ const parts = PARTS.map((value) => ({ value, label: partLabels[value] }));
 const reminds: { value: Remind; label: string }[] = [
   { value: 'no', label: 'No' },
   { value: 'notify', label: 'A notification' },
-  { value: 'knock', label: 'Knock' },
+  { value: 'knock', label: 'Ring' },
 ];
 const DAYS = [
   { value: 'every', label: 'Every day' },

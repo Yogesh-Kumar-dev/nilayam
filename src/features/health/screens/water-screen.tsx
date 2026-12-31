@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { Blessing } from '@/features/reminders/components/blessing';
 import { BlockedNotice } from '@/features/reminders/components/blocked-notice';
+import { WaterFriend } from '@/features/reminders/components/water-friend';
 import { changeWaterSettings, getWaterSettings } from '@/features/reminders/settings';
 import { syncReminders } from '@/features/reminders/sync';
 import { useDb } from '@/shared/db/provider';
@@ -52,6 +54,9 @@ function Water({ today }: { today: string }) {
   // A new key each time it opens, so the sheet starts from the current value.
   const [opened, setOpened] = useState(0);
 
+  const [drank, setDrank] = useState<number | null>(null);
+  const [feast, setFeast] = useState(false);
+
   const { goal, remind, everyMinutes, from, to } = water;
   const next = waterTimes(water).find((time) => timeOn(today, time) > now);
   const often = everyMinutes === 60 ? 'Every hour' : `Every ${everyMinutes / 60} hours`;
@@ -80,23 +85,37 @@ function Water({ today }: { today: string }) {
   return (
     <>
       <Tile className="gap-3.5 rounded-3xl px-4 pb-1.5 pt-[18px]">
-        <View>
-          <Text
-            accessibilityLiveRegion="polite"
-            className="font-display text-[30px] leading-9 text-foreground"
-          >
-            {glasses} of {goal} {goal === 1 ? 'glass' : 'glasses'}
-          </Text>
-          <Text className="text-body text-muted">{note}</Text>
+        <View className="flex-row items-center gap-3">
+          <View className="flex-1">
+            <Text
+              accessibilityLiveRegion="polite"
+              className="font-display text-[30px] leading-9 text-foreground"
+            >
+              {glasses} of {goal} {goal === 1 ? 'glass' : 'glasses'}
+            </Text>
+            <Text className="text-body text-muted">{note}</Text>
+          </View>
+          <WaterFriend width={104} drank={drank} goal={goal} />
         </View>
         <Panes goal={goal} glasses={glasses} />
         <View>
-          <Button label="I drank a glass" main onPress={() => drinkGlass(db, today, Date.now())} />
+          <Button
+            label="I drank a glass"
+            main
+            onPress={() => {
+              drinkGlass(db, today, Date.now());
+              setDrank(glasses + 1);
+              if (glasses + 1 === goal) setFeast(true);
+            }}
+          />
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ disabled: glasses === 0 }}
             disabled={glasses === 0}
-            onPress={() => undoGlass(db, today)}
+            onPress={() => {
+              undoGlass(db, today);
+              setDrank(null);
+            }}
             className={`h-12 items-center justify-center active:opacity-60 ${glasses === 0 ? 'opacity-40' : ''}`}
           >
             <Text className="font-semibold text-body text-foreground">Undo</Text>
@@ -159,6 +178,7 @@ function Water({ today }: { today: string }) {
           </Text>
         </>
       )}
+      {feast && <Blessing moment="feast" onClose={() => setFeast(false)} />}
       <TimeSheet
         key={opened}
         open={open}

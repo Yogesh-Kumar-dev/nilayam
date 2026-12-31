@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { BackHandler, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,26 +15,25 @@ import { dayKey, formatDay, formatTime, minuteOf, WEEKDAYS, weekdayOf } from '@/
 import { useMinute } from '@/shared/lib/use-minute';
 import { rooms } from '@/shared/theme/colors';
 import { Button } from '@/shared/ui/button';
-import type { Item } from '@/shared/ui/characters/types';
+import { DEITY_SCENE, DeityScene } from '@/shared/ui/characters/deity-scene';
+import { glassMoment, MOMENT_MS, type Item, type Moment } from '@/shared/ui/characters/deity-types';
 import { Icon } from '@/shared/ui/icon';
 import { Text } from '@/shared/ui/text';
 
-import { KnockScene, SCENE } from '../components/knock-scene';
 import { waitingAt } from '../plan';
 import { getReminderSettings, getWaterSettings } from '../settings';
 import { syncReminders } from '../sync';
 
-const looks: Record<AlarmKind, { wall: string; shade: string; item?: Item }> = {
-  chore: { wall: rooms.household.walls[1], shade: rooms.household.shades[1] },
-  check: { wall: rooms.household.walls[1], shade: rooms.household.shades[1] },
-  medicine: { wall: rooms.health.walls[0], shade: rooms.health.shades[0], item: 'tray' },
-  water: { wall: rooms.health.walls[1], shade: rooms.health.shades[1], item: 'glass' },
-  due: { wall: rooms.household.walls[0], shade: rooms.household.shades[0] },
+const looks: Record<AlarmKind, { wall: string; item?: Item }> = {
+  chore: { wall: rooms.household.walls[1] },
+  check: { wall: rooms.household.walls[1] },
+  medicine: { wall: rooms.health.walls[0], item: 'tray' },
+  water: { wall: rooms.health.walls[1], item: 'glass' },
+  due: { wall: rooms.household.walls[0] },
 };
 
-const readingLook: { wall: string; shade: string; item?: Item } = {
+const readingLook: { wall: string; item?: Item } = {
   wall: rooms.devotion.walls[0],
-  shade: rooms.devotion.shades[0],
 };
 
 /** Everything but the picture and the buttons, in points. */
@@ -44,7 +43,11 @@ const REST = 470;
 const clock = (time: number) => formatTime(minuteOf(time)).replace(/ .m$/, '');
 
 /** Returns when it was given. By then it is in the database. */
-async function giveAnswer(db: Parameters<typeof syncReminders>[0], id: string, action: AlarmAction) {
+async function giveAnswer(
+  db: Parameters<typeof syncReminders>[0],
+  id: string,
+  action: AlarmAction,
+) {
   const at = Date.now();
   await alarms.answer(id, action);
   await syncReminders(db);
@@ -76,7 +79,20 @@ export function AlarmScreen({ id }: { id?: string }) {
 type Phase =
   | { name: 'ringing' }
   | { name: 'doing'; startedAt: number; until: number }
-  | { name: 'done'; title: string; note: string; big: string; small: string };
+  | { name: 'done'; title: string; note: string; moment: Moment }
+  /** Closes by itself. */
+  | { name: 'bye'; title: string; note: string; moment: 'nod' | 'rest' };
+
+/** What is said to someone who leaves it for now. Never a word of blame. */
+function byeTo(kind: AlarmKind, action: AlarmAction, at: number): Phase {
+  if (action === 'snooze') {
+    const note = `I’ll be back at ${clock(at + 10 * 60_000)}`;
+    return { name: 'bye', title: 'In a little while', note, moment: 'nod' };
+  }
+  if (kind === 'due')
+    return { name: 'bye', title: 'Good', note: 'It stays on your list', moment: 'nod' };
+  return { name: 'bye', title: 'That’s alright', note: 'Skipped this time', moment: 'rest' };
+}
 
 function Ringing({ alarm }: { alarm: Alarm }) {
   const db = useDb();
@@ -86,13 +102,21 @@ function Ringing({ alarm }: { alarm: Alarm }) {
   const [phase, setPhase] = useState<Phase>({ name: 'ringing' });
   const [names, setNames] = useState<string | null>(null);
   const { id, kind } = alarm;
+  const { deity, showNames: namesShown } = getReminderSettings(db);
+  const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const close = () => {
+    // It must never go back twice.
+    clearTimeout(closing.current);
+    leave();
+  };
+  useEffect(() => () => clearTimeout(closing.current), []);
   const reading = id.startsWith('reading:');
-  const { wall, shade, item } = reading ? readingLook : looks[kind];
+  const { wall, item } = reading ? readingLook : looks[kind];
   const today = dayKey(new Date(now));
 
   const onBack = useEffectEvent(() => {
     alarms.silence(id);
-    leave();
+    close();
     return true;
   });
   useEffect(() => {
@@ -110,9 +134,8 @@ function Ringing({ alarm }: { alarm: Alarm }) {
     return {
       name: 'done',
       title: 'Well done',
-      note: next ? `Next time is ${formatDay(next)}` : chore?.name ?? '',
-      big: 'Done',
-      small: `at ${clock(at)}`,
+      note: next ? `Next time is ${formatDay(next)}` : (chore?.name ?? ''),
+      moment: 'dance',
     };
   };
 
@@ -136,19 +159,24 @@ function Ringing({ alarm }: { alarm: Alarm }) {
     } else if (action === 'done') {
       setPhase(choreDone(at));
     } else if (action === 'taken') {
-      setPhase({ name: 'done', title: 'All taken', note: `Marked at ${clock(at)}`, big: 'Taken', small: `at ${clock(at)}` });
+      setPhase({
+        name: 'done',
+        title: 'శుభమస్తు',
+        note: `May all be well. Taken at ${clock(at)}.`,
+        moment: 'bless',
+      });
     } else if (action === 'drank') {
       const glasses = countGlasses(db, today);
       const { goal } = getWaterSettings(db);
       setPhase({
         name: 'done',
         title: glasses >= goal ? 'That’s your goal' : 'Well done',
-        note: 'Every glass counts',
-        big: `${glasses} of ${goal}`,
-        small: 'glasses today',
+        note: `${glasses} of ${goal} glasses today`,
+        moment: glassMoment(glasses, goal),
       });
     } else {
-      leave();
+      setPhase(byeTo(kind, action, at));
+      closing.current = setTimeout(leave, MOMENT_MS.nod);
     }
   };
 
@@ -158,30 +186,48 @@ function Ringing({ alarm }: { alarm: Alarm }) {
     const [, doseDay, minute] = id.split(':');
     setNames(
       waitingAt(getDoses(db, doseDay), Number(minute))
-        .map((d) => `${d.name}, ${d.dose}${d.food === 'any' ? '' : ` ${foodLabels[d.food].toLowerCase()}`}`)
+        .map(
+          (d) =>
+            `${d.name}, ${d.dose}${d.food === 'any' ? '' : ` ${foodLabels[d.food].toLowerCase()}`}`,
+        )
         .join('\n'),
     );
   };
 
-  const left = phase.name === 'doing' ? Math.max(0, Math.ceil((phase.until - Math.max(now, phase.startedAt)) / 60_000)) : 0;
+  const left =
+    phase.name === 'doing'
+      ? Math.max(0, Math.ceil((phase.until - Math.max(now, phase.startedAt)) / 60_000))
+      : 0;
   const scale = Math.max(
     0.5,
-    Math.min((width - 40) / SCENE.width, (height - insets.top - insets.bottom - REST) / SCENE.height, 1.2),
+    Math.min(
+      (width - 40) / DEITY_SCENE.width,
+      (height - insets.top - insets.bottom - REST) / DEITY_SCENE.height,
+      1.2,
+    ),
   );
-  const title = phase.name === 'done' ? phase.title : phase.name === 'doing' ? alarm.check?.name ?? alarm.body.split(', started')[0] : alarm.title;
-  const note =
-    phase.name === 'done'
-      ? phase.note
-      : phase.name === 'doing'
-        ? `Until ${clock(phase.until)}`
-        : kind === 'water'
-          ? `${countGlasses(db, today)} of ${getWaterSettings(db).goal} so far`
-          : alarm.body;
+  const ended = phase.name === 'done' || phase.name === 'bye';
+  const title = ended
+    ? phase.title
+    : phase.name === 'doing'
+      ? (alarm.check?.name ?? alarm.body.split(', started')[0])
+      : alarm.title;
+  const note = ended
+    ? phase.note
+    : phase.name === 'doing'
+      ? `${left} min left, until ${clock(phase.until)}`
+      : kind === 'water'
+        ? `${countGlasses(db, today)} of ${getWaterSettings(db).goal} so far`
+        : alarm.body;
 
   return (
     <View
       className="flex-1"
-      style={{ backgroundColor: wall, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 12) + 14 }}
+      style={{
+        backgroundColor: wall,
+        paddingTop: insets.top,
+        paddingBottom: Math.max(insets.bottom, 12) + 14,
+      }}
     >
       <View className="items-center px-6 pt-5">
         <Text
@@ -199,7 +245,7 @@ function Ringing({ alarm }: { alarm: Alarm }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close"
-          onPress={leave}
+          onPress={close}
           className="absolute right-2 h-12 w-12 items-center justify-center active:opacity-60"
           style={{ top: insets.top + 8 }}
         >
@@ -207,38 +253,38 @@ function Ringing({ alarm }: { alarm: Alarm }) {
         </Pressable>
       )}
       <View className="flex-1 items-center justify-center">
-        <KnockScene
-          who={getReminderSettings(db).who}
+        <DeityScene
+          name={deity}
           scale={scale}
-          pose={phase.name === 'ringing' ? 'knock' : phase.name === 'doing' ? 'wait' : 'cheer'}
           item={phase.name === 'ringing' ? item : undefined}
-          wall={wall}
-          shade={shade}
-          open={phase.name !== 'ringing'}
-        >
-          {phase.name !== 'ringing' && (
-            <>
-              <Text maxFontSizeMultiplier={1.1} className="font-display text-[34px] leading-[40px] text-foreground">
-                {phase.name === 'done' ? phase.big : `${left} min`}
-              </Text>
-              <Text className="text-body text-muted">{phase.name === 'done' ? phase.small : 'left'}</Text>
-            </>
-          )}
-        </KnockScene>
+          moment={ended ? phase.moment : 'idle'}
+          ringing={phase.name === 'ringing'}
+        />
       </View>
       <View accessibilityLiveRegion="assertive" className="items-center px-6">
-        <Text accessibilityRole="header" className="text-center font-display text-[30px] leading-[35px] text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="text-center font-display text-[30px] leading-[35px] text-foreground"
+        >
           {title}
         </Text>
         <Text className="mt-1 text-center text-title text-foreground">{names ?? note}</Text>
-        {kind === 'medicine' && phase.name === 'ringing' && !names && !getReminderSettings(db).showNames && (
-          <Pressable accessibilityRole="button" onPress={showNames} className="min-h-11 justify-center px-3 active:opacity-60">
-            <Text className="font-semibold text-title text-foreground underline">Show the {alarm.title === 'Time for your medicine' ? 'name' : 'names'}</Text>
+        {kind === 'medicine' && phase.name === 'ringing' && !names && !namesShown && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={showNames}
+            className="min-h-11 justify-center px-3 active:opacity-60"
+          >
+            <Text className="font-semibold text-title text-foreground underline">
+              Show the {alarm.title === 'Time for your medicine' ? 'name' : 'names'}
+            </Text>
           </Pressable>
         )}
       </View>
       <View className="gap-2.5 px-5 pt-[18px]">
-        {phase.name === 'ringing' && <Buttons kind={kind} one={alarm.title === 'Time for your medicine'} onPress={give} />}
+        {phase.name === 'ringing' && (
+          <Buttons kind={kind} one={alarm.title === 'Time for your medicine'} onPress={give} />
+        )}
         {phase.name === 'doing' && (
           <>
             <Button
@@ -258,9 +304,10 @@ function Ringing({ alarm }: { alarm: Alarm }) {
             </View>
           </>
         )}
+        {phase.name === 'bye' && <View className="h-[126px]" />}
         {phase.name === 'done' && (
           <>
-            <Button label="Close" main size="huge" onPress={leave} />
+            <Button label="Close" main size="huge" onPress={close} />
             <View className="h-[54px]" />
           </>
         )}
@@ -317,7 +364,13 @@ function Buttons({ kind, one, onPress }: ButtonsProps) {
   };
   return (
     <>
-      <Button label={one ? 'I’ve taken it' : MAIN[kind].label} main size="huge" disabled={given} onPress={() => press(MAIN[kind].action)} />
+      <Button
+        label={one ? 'I’ve taken it' : MAIN[kind].label}
+        main
+        size="huge"
+        disabled={given}
+        onPress={() => press(MAIN[kind].action)}
+      />
       <View className="flex-row gap-2.5">
         {OTHERS[kind].map(({ action, label, spoken }) => (
           <Button

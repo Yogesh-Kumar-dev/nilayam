@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { Blessing } from '@/features/reminders/components/blessing';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { formatTime, minutesNow, timeOn, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
@@ -33,6 +35,15 @@ function Doses({ today }: { today: string }) {
     hasMedicines: getMedicines(d).length > 0,
   }));
   const now = useMinute();
+  const [blessed, setBlessed] = useState(false);
+  const take = (dose: Dose) => {
+    markDose(db, today, dose, minutesNow());
+    // Once for each time of day, after the last of them.
+    const more = doses.some(
+      (d) => d !== dose && d.minuteOfDay === dose.minuteOfDay && d.outcome === null,
+    );
+    if (!more) setBlessed(true);
+  };
   const lateness = (d: Dose) => {
     const due = timeOn(today, d.minuteOfDay);
     // A time that had already passed when the medicine was added isn't late.
@@ -56,7 +67,10 @@ function Doses({ today }: { today: string }) {
 
   if (doses.length === 0) {
     return hasMedicines ? (
-      <Empty title="Nothing to take today" text="Medicines show up here on the days they are due." />
+      <Empty
+        title="Nothing to take today"
+        text="Medicines show up here on the days they are due."
+      />
     ) : (
       <Empty
         title="No medicines yet"
@@ -86,11 +100,12 @@ function Doses({ today }: { today: string }) {
           key={`${dose.medicineId}:${dose.minuteOfDay}`}
           dose={dose}
           late={lateness(dose)}
-          onTake={() => markDose(db, today, dose, minutesNow())}
+          onTake={() => take(dose)}
           onSkip={() => markDose(db, today, dose, minutesNow(), 'skipped')}
           onUndo={() => undoDose(db, today, dose)}
         />
       ))}
+      {blessed && <Blessing moment="bless" onClose={() => setBlessed(false)} />}
       {late > 0 && (
         <Text className="px-1 pt-1.5 text-sub text-muted">
           Missed a dose? Follow the leaflet or ask your pharmacist. Don’t double the next one unless
@@ -150,7 +165,13 @@ function DoseTile({ dose, late, onTake, onSkip, onUndo }: DoseTileProps) {
           </Text>
         </Pressable>
       ) : (
-        <Button label="Take" accessibilityLabel={`Take ${about}`} size="small" main onPress={onTake} />
+        <Button
+          label="Take"
+          accessibilityLabel={`Take ${about}`}
+          size="small"
+          main
+          onPress={onTake}
+        />
       )}
     </Tile>
   );
