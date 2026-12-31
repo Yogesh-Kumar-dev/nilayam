@@ -7,7 +7,7 @@ import { mapLinkOf } from '@/shared/lib/open';
 import { contactIssues, contactPhones, contacts, contactThings, things } from './schema';
 
 type Row = typeof contacts.$inferSelect;
-export type Phone = { label: string; number: string };
+export type Phone = { label: string; number: string; whatsapp?: boolean };
 export type Contact = Row & { phones: Phone[] };
 export type ContactInput = Pick<
   Contact,
@@ -25,7 +25,7 @@ export function getContacts(db: SyncDb): Contact[] {
       ...c,
       phones: phones
         .filter((p) => p.contactId === c.id)
-        .map(({ label, number }) => ({ label, number })),
+        .map(({ label, number, whatsapp }) => ({ label, number, whatsapp })),
     }));
 }
 export const getContact = (db: SyncDb, id: number) => getContacts(db).find((c) => c.id === id);
@@ -74,20 +74,24 @@ export function saveContact(
       contactId = tx.insert(contacts).values(values).returning({ id: contacts.id }).get().id;
     } else {
       tx.update(contacts).set(values).where(eq(contacts.id, contactId)).run();
-      tx.delete(contactPhones).where(eq(contactPhones.contactId, contactId)).run();
       tx.delete(contactThings).where(eq(contactThings.contactId, contactId)).run();
       tx.delete(contactIssues).where(eq(contactIssues.contactId, contactId)).run();
     }
-    for (const { label, number } of phones) {
-      if (!number.trim()) continue;
-      tx.insert(contactPhones)
-        .values({ contactId, label: label.trim() || 'Phone', number: number.trim() })
-        .run();
-    }
+    savePhones(tx, contactId, phones);
     for (const thingId of thingIds) tx.insert(contactThings).values({ contactId, thingId }).run();
     for (const issueId of issueIds) tx.insert(contactIssues).values({ contactId, issueId }).run();
     return contactId;
   });
+}
+
+export function savePhones(db: SyncDb, contactId: number, phones: readonly Phone[]) {
+  db.delete(contactPhones).where(eq(contactPhones.contactId, contactId)).run();
+  for (const { label, number, whatsapp } of phones) {
+    if (!number.trim()) continue;
+    db.insert(contactPhones)
+      .values({ contactId, label: label.trim() || 'Phone', number: number.trim(), whatsapp })
+      .run();
+  }
 }
 
 export const deleteContact = (db: SyncDb, id: number) =>

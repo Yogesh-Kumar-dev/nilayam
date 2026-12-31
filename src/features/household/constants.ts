@@ -1,4 +1,4 @@
-export const DATE_KINDS = ['birthday', 'anniversary', 'other'] as const;
+export const DATE_KINDS = ['birthday', 'anniversary', 'other', 'remembrance'] as const;
 export type DateKind = (typeof DATE_KINDS)[number];
 
 /** When to be reminded of a date, as bits, with how many days before it is. */
@@ -30,7 +30,7 @@ export type ContactGroup = (typeof CONTACT_GROUPS)[number];
 export const groupLabels: Record<ContactGroup, string> = {
   help: 'Help',
   health: 'Health',
-  people: 'Family and friends',
+  people: 'Friends and others',
   places: 'Places',
 };
 /** For police, fire and ambulance anywhere in India. */

@@ -1,18 +1,18 @@
 import { Redirect, router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
+import { ChatAct, Socials } from '@/features/family/components/socials';
+import { getSocials } from '@/features/family/socials';
 import { useQuery } from '@/shared/db/use-query';
 import { dial, openMap, send } from '@/shared/lib/open';
 import { useToday } from '@/shared/lib/use-today';
-import { colors } from '@/shared/theme/colors';
-import { useRoom } from '@/shared/theme/room';
 import { Button } from '@/shared/ui/button';
 import { CopyTile } from '@/shared/ui/copy-tile';
-import { Icon, type IconName } from '@/shared/ui/icon';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
-import { GroupTitle, Row, Tile } from '@/shared/ui/tile';
+import { GroupTitle, LinkRow, Row, Tile } from '@/shared/ui/tile';
 
+import { Act } from '../components/act';
 import { DateTile } from '../components/date-tile';
 import { Face } from '../components/face';
 import { groupLabels } from '../constants';
@@ -21,19 +21,24 @@ import { getUpcoming } from '../dates';
 
 export function ContactScreen({ id = 0 }: { id?: number }) {
   const today = useToday();
-  const { contact, links, days } = useQuery((d) => ({
+  const { contact, links, socials, days } = useQuery((d) => ({
     contact: getContact(d, id),
     links: getLinks(d, id),
+    socials: getSocials(d, id),
     days: getUpcoming(d, today).filter((date) => date.contactId === id),
   }));
   if (!contact) return <Redirect href={{ pathname: '/household', params: { tab: 'people' } }} />;
+
+  if (contact.family) {
+    return <Redirect href={{ pathname: '/person', params: { id: String(id) } }} />;
+  }
 
   const { name, role, group, phones, address, mapLink, note } = contact;
   const place = group === 'places';
   const hasPlace = address !== '' || mapLink !== null;
   return (
     <TaskScreen
-      room="household"
+      room="people"
       title={groupLabels[group]}
       action={{
         label: 'Change',
@@ -55,6 +60,7 @@ export function ContactScreen({ id = 0 }: { id?: number }) {
         {phones.length > 0 && (
           <Act icon="call" label="Call" main={!place} onPress={() => dial(phones[0].number)} />
         )}
+        <ChatAct phones={phones} />
         {hasPlace && <Act icon="pin" label="Maps" onPress={() => openMap(contact)} />}
         {(hasPlace || phones.length > 0) && (
           <Act
@@ -65,6 +71,7 @@ export function ContactScreen({ id = 0 }: { id?: number }) {
           />
         )}
       </View>
+      {!place && <Socials id={id} socials={socials} />}
       {(days.length > 0 || group === 'people') && <GroupTitle label="Days to remember" />}
       {days.map((date) => (
         <DateTile key={date.id} date={date} own />
@@ -72,7 +79,9 @@ export function ContactScreen({ id = 0 }: { id?: number }) {
       {group === 'people' && (
         <Button
           label="Add a day"
-          onPress={() => router.push({ pathname: '/special-date', params: { contact: String(id) } })}
+          onPress={() =>
+            router.push({ pathname: '/special-date', params: { contact: String(id) } })
+          }
         />
       )}
       {phones.length > 1 && (
@@ -87,6 +96,13 @@ export function ContactScreen({ id = 0 }: { id?: number }) {
           <Text className="text-meta text-muted">{place ? 'How to find it' : 'Note'}</Text>
           <Text className="text-title text-foreground">{note}</Text>
         </Tile>
+      )}
+      {group === 'people' && (
+        <LinkRow
+          label="Are they family?"
+          detail="Add them to the house"
+          onPress={() => router.push({ pathname: '/edit-person', params: { contact: String(id) } })}
+        />
       )}
       {links.things.length + links.issues.length > 0 && <GroupTitle label="Linked to" />}
       {links.things.map((t) => (
@@ -106,24 +122,5 @@ export function ContactScreen({ id = 0 }: { id?: number }) {
         />
       ))}
     </TaskScreen>
-  );
-}
-
-type ActProps = { icon: IconName; label: string; main?: boolean; onPress: () => void };
-
-function Act({ icon, label, main, onPress }: ActProps) {
-  const { tint } = useRoom();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      className="min-h-[78px] flex-1 items-center justify-center gap-1.5 rounded-[18px] p-2 active:opacity-70"
-      style={{ backgroundColor: main ? colors.foreground : tint }}
-    >
-      <Icon name={icon} size={25} color={main ? colors.background : colors.foreground} />
-      <Text className={`text-center font-semibold text-body ${main ? 'text-background' : 'text-foreground'}`}>
-        {label}
-      </Text>
-    </Pressable>
   );
 }

@@ -7,7 +7,15 @@ import { setSecure } from '@/shared/vault/device';
 
 import { isAwayOnPurpose, lockVault, useVault } from './vault';
 
-const INSIDE = ['/digital', '/password', '/edit-password', '/paper', '/edit-paper'];
+const INSIDE = [
+  '/digital',
+  '/password',
+  '/edit-password',
+  '/paper',
+  '/edit-paper',
+  '/person-health',
+  '/edit-person-health',
+];
 /** Even with our own camera open, nobody needs longer than this. */
 const LONGEST_AWAY = 3 * 60_000;
 

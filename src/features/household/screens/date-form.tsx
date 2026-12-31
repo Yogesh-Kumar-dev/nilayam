@@ -21,8 +21,10 @@ const kindLabels: Record<DateKind, string> = {
   birthday: 'Birthday',
   anniversary: 'Anniversary',
   other: 'Something else',
+  remembrance: 'Remembered',
 };
-const kinds = DATE_KINDS.map((value) => ({ value, label: kindLabels[value] }));
+// Set on the page of someone who has passed away, not here.
+const kinds = DATE_KINDS.filter((k) => k !== 'remembrance').map((value) => ({ value, label: kindLabels[value] }));
 const FIRST_YEAR = 1900;
 
 export function DateForm({ id, contact }: { id?: number; contact?: number }) {
@@ -33,6 +35,8 @@ export function DateForm({ id, contact }: { id?: number; contact?: number }) {
   const whose = people.find((p) => p.id === contact);
   const [name, setName] = useState(saved?.name ?? whose?.name ?? '');
   const [kind, setKind] = useState<DateKind>(saved?.kind ?? 'birthday');
+  /** Without a year to count from. */
+  const ageless = kind === 'other' || kind === 'remembrance';
   const [on, setOn] = useState<string | null>(saved ? nextOn(saved, today) : null);
   const [year, setYear] = useState(saved?.year ? String(saved.year) : '');
   const [notices, setNotices] = useState(saved?.notices ?? 1);
@@ -51,11 +55,11 @@ export function DateForm({ id, contact }: { id?: number; contact?: number }) {
   };
   const thisYear = Number(today.slice(0, 4));
   const yearIsRight =
-    kind === 'other' ||
+    ageless ||
     year === '' ||
     (/^\d{4}$/.test(year) && Number(year) >= FIRST_YEAR && Number(year) <= thisYear);
   const missing = !name.trim()
-    ? kind === 'other'
+    ? ageless
       ? 'Say what it is.'
       : 'Say who it is for.'
     : !on
@@ -77,7 +81,7 @@ export function DateForm({ id, contact }: { id?: number; contact?: number }) {
         kind,
         month: same ? saved.month : month,
         day: same ? saved.day : day,
-        year: kind === 'other' || year === '' ? null : Number(year),
+        year: ageless || year === '' ? null : Number(year),
         notices,
         minuteOfDay,
         contactId: kind === 'other' ? null : contactId,
@@ -89,22 +93,24 @@ export function DateForm({ id, contact }: { id?: number; contact?: number }) {
 
   return (
     <FormScreen
-      room="household"
+      room="people"
       title={id ? kindLabels[kind] : 'Add a date'}
       saveLabel="Save date"
       missing={missing}
       onSave={save}
     >
-      <Section label="What is it?">
-        <Choices label="What is it?" options={kinds} value={kind} onChange={setKind} />
-      </Section>
+      {kind !== 'remembrance' && (
+        <Section label="What is it?">
+          <Choices label="What is it?" options={kinds} value={kind} onChange={setKind} />
+        </Section>
+      )}
       <Field
-        label={kind === 'other' ? 'What is it called?' : 'Who is it for?'}
+        label={ageless ? 'What is it called?' : 'Who is it for?'}
         value={name}
         onChange={setName}
-        placeholder={kind === 'other' ? 'Such as moving day' : 'A name'}
+        placeholder={ageless ? 'Such as moving day' : 'A name'}
       />
-      {kind !== 'other' && people.length > 0 && (
+      {!ageless && people.length > 0 && (
         <Section label="Are they one of your people?" hint="Then you can call them on the day.">
           <Wrap>
             {people.map((p) => (
@@ -123,7 +129,7 @@ export function DateForm({ id, contact }: { id?: number; contact?: number }) {
         </Section>
       )}
       <ValueRow label="Date" value={on ? formatDay(on) : 'Choose'} onPress={() => openSheet('date')} />
-      {kind !== 'other' && (
+      {!ageless && (
         <Field
           label={kind === 'birthday' ? 'Year of birth, if you know it' : 'Year it began, if you know it'}
           value={year}

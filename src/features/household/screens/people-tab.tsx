@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
 import { Fragment, useState } from 'react';
 
+import { FamilyRow } from '@/features/family/components/family-row';
 import { useQuery } from '@/shared/db/use-query';
 import { dial } from '@/shared/lib/open';
 import { rooms } from '@/shared/theme/colors';
+import { RoomContext } from '@/shared/theme/room';
 import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
 import { Field } from '@/shared/ui/form';
@@ -22,17 +24,18 @@ const FEW_DAYS = 3;
 const add = () => router.push('/edit-contact');
 
 export function PeopleTab({ today }: { today: string }) {
-  const { contacts, days } = useQuery((d) => ({
-    contacts: getContacts(d),
+  const { everyone, days } = useQuery((d) => ({
+    everyone: getContacts(d),
     days: getUpcoming(d, today),
   }));
+  const contacts = everyone.filter((c) => c.family === null);
   const [search, setSearch] = useState('');
   const wanted = search.trim().toLowerCase();
   const found = contacts.filter((c) => `${c.name}\n${c.role}`.toLowerCase().includes(wanted));
 
   return (
-    <>
-      <Tile color={rooms.household.walls[3]}>
+    <RoomContext value={rooms.people}>
+      <Tile color={rooms.people.accent}>
         <Lines title="Emergency" lines={[`${EMERGENCY}, for police, fire or ambulance`]} />
         <Button
           label="Call"
@@ -42,12 +45,13 @@ export function PeopleTab({ today }: { today: string }) {
           onPress={() => dial(EMERGENCY)}
         />
       </Tile>
+      <FamilyRow />
       <GroupTitle label="Days to remember" />
       {days.slice(0, FEW_DAYS).map((date) => (
         <DateTile
           key={date.id}
           date={date}
-          number={contacts.find((c) => c.id === date.contactId)?.phones[0]?.number}
+          number={everyone.find((c) => c.id === date.contactId)?.phones[0]?.number}
         />
       ))}
       {days.length > 0 ? (
@@ -96,6 +100,6 @@ export function PeopleTab({ today }: { today: string }) {
           <Button label="Add someone" main onPress={add} />
         </>
       )}
-    </>
+    </RoomContext>
   );
 }

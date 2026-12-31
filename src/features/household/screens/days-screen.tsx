@@ -30,7 +30,7 @@ export function DaysScreen() {
 
   if (dates.length === 0) {
     return (
-      <TaskScreen room="household" title="Days to remember">
+      <TaskScreen room="people" title="Days to remember">
         <Empty
           title="No dates yet"
           text="Add birthdays, anniversaries or anything else that comes round every year."
@@ -46,7 +46,7 @@ export function DaysScreen() {
   ];
 
   return (
-    <TaskScreen room="household" title="Days to remember">
+    <TaskScreen room="people" title="Days to remember">
       {remind && dates.some((d) => d.notices > 0) && (
         <BlockedNotice status={status} onChange={refresh} />
       )}

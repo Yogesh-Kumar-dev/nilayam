@@ -30,6 +30,8 @@ export function ReminderSync() {
         void handleResponse(db, response).catch(() => {});
       } else if (response.id.startsWith('date:')) {
         router.navigate('/days');
+      } else if (response.id.startsWith('gift:')) {
+        router.navigate({ pathname: '/person', params: { id: response.id.split(':')[1] } });
       } else if (/^(due|reading|occasion):/.test(response.id)) {
         const tab = response.id.startsWith('due') ? 'things' : 'devotion';
         router.navigate({ pathname: '/household', params: { tab, from: response.id } });

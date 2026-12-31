@@ -9,6 +9,7 @@ export const appMeta = sqliteTable('app_meta', {
 // Each feature owns its tables. Re-export them here so migrations see them.
 export * from '@/features/devotion/schema';
 export * from '@/features/digital/schema';
+export * from '@/features/family/schema';
 export * from '@/features/health/schema';
 export * from '@/features/household/schema';
 export * from '@/features/meals/schema';

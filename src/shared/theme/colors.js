@@ -47,6 +47,8 @@ const rooms = {
   },
   /** A room inside Household, with lamplight of its own. */
   devotion: { accent: '#F8C98B', tint: '#FEF1DF', walls: ['#F8C98B'], shades: ['#E0A35C'] },
+  /** Also in Household, for people and family. */
+  people: { accent: '#E3B4D6', tint: '#F8ECF4', walls: ['#E3B4D6'], shades: ['#C896BA'] },
   digital: {
     accent: '#BCAEF0',
     tint: '#EDE8FC',

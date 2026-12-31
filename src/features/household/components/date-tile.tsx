@@ -9,7 +9,12 @@ import { Lines, Tile } from '@/shared/ui/tile';
 
 import { describeYears, type Upcoming } from '../dates';
 
-const kindText = { birthday: 'Birthday', anniversary: 'Anniversary', other: 'Every year' } as const;
+const kindText = {
+  birthday: 'Birthday',
+  anniversary: 'Anniversary',
+  other: 'Every year',
+  remembrance: 'Remembered',
+} as const;
 
 function awayText(days: number): string {
   if (days === 0) return 'Today';

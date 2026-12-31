@@ -24,7 +24,7 @@ import { DayDoor } from '@/shared/ui/day-door';
 import { Text } from '@/shared/ui/text';
 import { GroupTitle, Lines, LinkRow, Row, Tile } from '@/shared/ui/tile';
 
-import { Lamp } from '../components/lamp';
+import { Lamp } from '@/shared/ui/lamp';
 import { PARTS, partLabels } from '../constants';
 import { getOccasions, type Occasion } from '../occasions';
 import {

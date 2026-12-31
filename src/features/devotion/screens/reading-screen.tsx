@@ -24,7 +24,7 @@ import { goBack, ScreenHeader } from '@/shared/ui/screen-header';
 import { Text } from '@/shared/ui/text';
 
 import { Beads } from '../components/beads';
-import { Lamp } from '../components/lamp';
+import { Lamp } from '@/shared/ui/lamp';
 import {
   getReading,
   getReadingPage,

@@ -117,6 +117,16 @@ export const contacts = sqliteTable(
     address: text('address').notNull().default(''),
     mapLink: text('map_link'),
     note: text('note').notNull().default(''),
+    /** A small picture in base64. */
+    photo: text('photo'),
+    /** Has a window in the family house. `you` is the owner of the phone. */
+    family: text('family', { enum: ['you', 'kin'] }),
+    /** From the word chosen when they were added, never asked. Only for finding words. */
+    gender: text('gender', { enum: ['m', 'f'] }),
+    /** What you call them, such as "Nanna". */
+    calls: text('calls').notNull().default(''),
+    passed: integer('passed', { mode: 'boolean' }).notNull().default(false),
+    passedYear: integer('passed_year'),
     createdAt: integer('created_at').notNull().default(sql`(unixepoch())`),
   },
   (t) => [
@@ -135,6 +145,8 @@ export const contactPhones = sqliteTable(
     /** Such as "Mobile" or "Clinic". */
     label: text('label').notNull(),
     number: text('number').notNull(),
+    /** Whether to offer a chat. Nilayam can't look it up. */
+    whatsapp: integer('whatsapp', { mode: 'boolean' }).notNull().default(false),
   },
   (t) => [
     index('contact_phones_contact_idx').on(t.contactId),

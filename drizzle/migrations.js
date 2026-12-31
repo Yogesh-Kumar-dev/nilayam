@@ -13,6 +13,7 @@ import m0008 from './0008_massive_patch.sql';
 import m0009 from './0009_secret_loners.sql';
 import m0010 from './0010_futuristic_sharon_carter.sql';
 import m0011 from './0011_white_nuke.sql';
+import m0012 from './0012_tired_catseye.sql';
 
   export default {
     journal,
@@ -28,7 +29,8 @@ m0007,
 m0008,
 m0009,
 m0010,
-m0011
+m0011,
+m0012
     }
   }
   

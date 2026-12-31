@@ -10,6 +10,8 @@ import { Chip } from '@/shared/ui/chip';
 import { Choices, DeleteButton, Field, FormScreen, Section, Wrap } from '@/shared/ui/form';
 import { goBack } from '@/shared/ui/screen-header';
 import { Text } from '@/shared/ui/text';
+import { LinkRow } from '@/shared/ui/tile';
+import { ToggleRow } from '@/shared/ui/toggle';
 
 import { CONTACT_GROUPS, groupLabels, type ContactGroup } from '../constants';
 import {
@@ -28,7 +30,7 @@ import { guessGroup, guessRole, rolesIn } from '../roles';
 import { getThings } from '../things';
 
 const groups = CONTACT_GROUPS.map((value) => ({ value, label: groupLabels[value] }));
-const FAMILY = ['Family', 'Friend', 'Neighbour'];
+const FAMILY = ['Friend', 'Neighbour', 'Relative'];
 const NEW_PHONE: Phone = { label: 'Mobile', number: '' };
 
 export function ContactForm({ id, thing }: { id?: number; thing?: number }) {
@@ -103,7 +105,7 @@ export function ContactForm({ id, thing }: { id?: number; thing?: number }) {
   const suggested = group === 'people' ? FAMILY : rolesIn(group).map((r) => r.label);
   return (
     <FormScreen
-      room="household"
+      room="people"
       title={id === undefined ? 'Add a contact' : 'Change contact'}
       saveLabel="Save contact"
       missing={name.trim() ? null : 'Give them a name.'}
@@ -173,6 +175,14 @@ export function ContactForm({ id, thing }: { id?: number; thing?: number }) {
           />
         </View>
       ))}
+      {phones[0]?.number.trim() !== '' && (
+        <ToggleRow
+          label="This number is on WhatsApp"
+          detail="Adds a button that opens your chat"
+          value={phones[0]?.whatsapp ?? false}
+          onChange={(whatsapp) => changePhone(0, { whatsapp })}
+        />
+      )}
       {twin && (
         <Text className="px-1 text-sub text-foreground">
           {twin.name} already has this number here.
@@ -217,6 +227,13 @@ export function ContactForm({ id, thing }: { id?: number; thing?: number }) {
             ))}
           </Wrap>
         </Section>
+      )}
+      {group === 'people' && id === undefined && (
+        <LinkRow
+          label="Are they family?"
+          detail="Add them to the house"
+          onPress={() => router.replace('/edit-person')}
+        />
       )}
       {group === 'health' && issues.length > 0 && (
         <Section label="Which health issues?">

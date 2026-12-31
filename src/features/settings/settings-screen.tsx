@@ -4,6 +4,8 @@ import { createdAt as madeAt, runtimeVersion as build } from 'expo-updates';
 import { View } from 'react-native';
 
 import { changeDevotionSettings, getDevotionSettings } from '@/features/devotion/settings';
+import { ensureYou, getFamily } from '@/features/family/people';
+import { Face } from '@/features/household/components/face';
 import { DIETS } from '@/features/meals/constants';
 import { dietLabels } from '@/features/meals/labels';
 import { getLastBackup } from '@/shared/backup/last';
@@ -12,21 +14,37 @@ import { useQuery } from '@/shared/db/use-query';
 import { dayKey, formatDay, formatTime, minuteOf } from '@/shared/lib/dates';
 import { getDiet, setDiet } from '@/shared/profile/diet';
 import { Choices, Section } from '@/shared/ui/form';
+import { Icon } from '@/shared/ui/icon';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
-import { Row } from '@/shared/ui/tile';
+import { Lines, Row, Tile } from '@/shared/ui/tile';
 import { ToggleRow } from '@/shared/ui/toggle';
 
 const options = DIETS.map((value) => ({ value, label: dietLabels[value] }));
 
 export function SettingsScreen() {
   const db = useDb();
+  const you = useQuery(getFamily).you;
   const diet = useQuery(getDiet);
   const devotion = useQuery(getDevotionSettings).room;
   const { at: backupAt } = useQuery(getLastBackup);
 
   return (
     <TaskScreen room="hall" title="Settings">
+      <Tile
+        accessibilityLabel={you ? `You, ${you.name}` : 'You'}
+        onPress={() =>
+          router.push({ pathname: '/edit-person', params: { id: String(ensureYou(db)) } })
+        }
+        className="flex-row items-center gap-3 p-2.5 pr-3.5"
+      >
+        <Face contact={you ?? { group: 'people', name: 'You', role: '' }} size={52} />
+        <Lines
+          title={you && you.name !== 'You' ? you.name : 'Who are you?'}
+          lines={['Your name, photo and birthday']}
+        />
+        <Icon name="forward" size={18} />
+      </Tile>
       <Section label="I eat" hint="Meals only shows dishes that fit.">
         <Choices label="I eat" options={options} value={diet} onChange={(d) => setDiet(db, d)} />
       </Section>
@@ -57,7 +75,7 @@ export function SettingsScreen() {
             This copy is from {formatDay(dayKey(madeAt))}, {formatTime(minuteOf(madeAt.getTime()))}
           </Text>
         )}
-        {build && <Text className="text-meta text-muted">Build {build.slice(0, 7)}</Text>}
+        {build ? <Text className="text-meta text-muted">Build {build.slice(0, 7)}</Text> : null}
       </View>
     </TaskScreen>
   );

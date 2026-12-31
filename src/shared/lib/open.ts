@@ -28,3 +28,17 @@ export async function openMap(place: Place) {
 }
 
 export const send = (message: string) => Share.share({ message }).catch(() => {});
+
+export const openLink = (link: string) => Linking.openURL(link).catch(() => {});
+
+const HOME_CODE = '91';
+/** The number as WhatsApp wants it. One without a country is taken to be from India. */
+export function whatsappNumber(number: string): string {
+  const digits = number.replace(/\D/g, '');
+  if (number.trim().startsWith('+')) return digits;
+  if (digits.startsWith('00')) return digits.slice(2);
+  const local = digits.replace(/^0+/, '');
+  return local.length === 10 ? HOME_CODE + local : local;
+}
+export const openWhatsapp = (number: string) =>
+  openLink(`https://wa.me/${whatsappNumber(number)}`);

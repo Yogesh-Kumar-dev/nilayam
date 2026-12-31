@@ -4,13 +4,14 @@ import { usualMinutes } from '@/features/devotion/constants';
 import { getOccasions } from '@/features/devotion/occasions';
 import { getReadings, isOn } from '@/features/devotion/readings';
 import { getDevotionSettings } from '@/features/devotion/settings';
+import { getBirthdayGifts } from '@/features/family/notes';
 import { doseLogs, waterGlasses } from '@/features/health/schema';
 import { foodLabels } from '@/features/health/labels';
 import { dosesOn, getMedicines, isFinished, type Dose } from '@/features/health/medicines';
 import { countGlasses, waterTimes } from '@/features/health/water';
 import { getChores, nextAfter, type Chore } from '@/features/household/chores';
 import { DUE_NOTICES, NOTICES } from '@/features/household/constants';
-import { describeYears, getSpecialDates, nextOn } from '@/features/household/dates';
+import { describeYears, getShownDates, nextOn } from '@/features/household/dates';
 import { getAllDues, willRenew } from '@/features/household/things';
 import { daysOf, getRegulars } from '@/features/money/regulars';
 import { getEnding } from '@/features/papers/papers';
@@ -35,6 +36,7 @@ const DUE_MINUTE = 9 * 60;
 const BILL_DAYS = 60;
 const MAX_BILL_REMINDERS = 30;
 const READING_DAYS = 14;
+const GIFT_DAYS = 14;
 const CHORE_DAYS = 60;
 const MAX_CHORE_REMINDERS = 100;
 /** A chore nobody finished comes back at its time on this many more days. */
@@ -164,7 +166,7 @@ function planDates(db: SyncDb, now: number): Reminder[] {
   if (!getReminderSettings(db).dates) return [];
   const today = dayKey(new Date(now));
 
-  return getSpecialDates(db)
+  return getShownDates(db)
     .flatMap((date) => {
       const what =
         date.kind === 'other'
@@ -177,7 +179,10 @@ function planDates(db: SyncDb, now: number): Reminder[] {
           .map((on) => ({
             id: `date:${date.id}:${on}:${days}`,
             at: timeOn(addDays(on, -days), date.minuteOfDay),
-            title: `${what} is ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in a week'}`,
+            title:
+              date.kind === 'remembrance'
+                ? `Remembering ${date.name}${days === 0 ? ' today' : days === 1 ? ' tomorrow' : ' next week'}`
+                : `${what} is ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in a week'}`,
             body: describeYears(date.kind, date.year, on) ?? '',
             category: 'plain' as const,
             urgent: false,
@@ -188,6 +193,28 @@ function planDates(db: SyncDb, now: number): Reminder[] {
     })
     .sort((a, b) => a.at - b.at)
     .slice(0, MAX_DATE_REMINDERS);
+}
+
+/** Two weeks before a birthday, when there is still time to buy something. */
+function planGifts(db: SyncDb, now: number): Reminder[] {
+  if (!getReminderSettings(db).dates) return [];
+  const today = dayKey(new Date(now));
+  return getBirthdayGifts(db)
+    .flatMap(({ contactId, name, count, month, day }) => {
+      const first = nextOn({ month, day }, today);
+      return [first, nextOn({ month, day }, addDays(first, 1))]
+        .map((on): Reminder => ({
+          id: `gift:${contactId}:${on}`,
+          at: timeOn(addDays(on, -GIFT_DAYS), DUE_MINUTE),
+          title: `${name}’s birthday is in two weeks`,
+          body: count === 1 ? 'You have a gift idea' : `You have ${count} gift ideas`,
+          category: 'plain',
+          urgent: false,
+        }))
+        .filter((r) => r.at > now)
+        .slice(0, 1);
+    })
+    .slice(0, MAX_DUE_REMINDERS);
 }
 
 /** Insurance, warranties and anything else that ends. */
@@ -412,6 +439,7 @@ function planAll(db: SyncDb, now: number, canRing: boolean): Reminder[] {
   return [
     ...planDoses(db, now, canRing),
     ...planDates(db, now),
+    ...planGifts(db, now),
     ...planDues(db, now),
     ...planPapers(db, now),
     ...planBills(db, now),
