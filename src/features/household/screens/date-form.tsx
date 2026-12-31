@@ -4,10 +4,11 @@ import { Keyboard, View } from 'react-native';
 
 import { getReminderSettings } from '@/features/reminders/settings';
 import { useDb } from '@/shared/db/provider';
-import { formatDay, formatTime } from '@/shared/lib/dates';
+import { formatTime } from '@/shared/lib/dates';
+import { readDay, typeDay } from '@/shared/lib/typed-date';
 import { useToday } from '@/shared/lib/use-today';
 import { askToNotify } from '@/shared/notifications/device';
-import { DateSheet } from '@/shared/ui/date-sheet';
+import { DayField } from '@/shared/ui/day-field';
 import { Choices, DeleteButton, Field, FormScreen, Section, ValueRow, Wrap } from '@/shared/ui/form';
 import { Chip } from '@/shared/ui/chip';
 import { goBack } from '@/shared/ui/screen-header';
@@ -15,7 +16,7 @@ import { TimeSheet } from '@/shared/ui/time-sheet';
 
 import { getContacts } from '../contacts';
 import { DATE_KINDS, NOTICES, type DateKind } from '../constants';
-import { deleteSpecialDate, getSpecialDates, nextOn, saveSpecialDate } from '../dates';
+import { deleteSpecialDate, getSpecialDates, saveSpecialDate } from '../dates';
 
 const kindLabels: Record<DateKind, string> = {
   birthday: 'Birthday',
@@ -37,8 +38,7 @@ export function DateForm({ id, contact }: { id?: number; contact?: number }) {
   const [kind, setKind] = useState<DateKind>(saved?.kind ?? 'birthday');
   /** Without a year to count from. */
   const ageless = kind === 'other' || kind === 'remembrance';
-  const [on, setOn] = useState<string | null>(saved ? nextOn(saved, today) : null);
-  const [year, setYear] = useState(saved?.year ? String(saved.year) : '');
+  const [typed, setTyped] = useState(saved ? typeDay(saved) : '');
   const [notices, setNotices] = useState(saved?.notices ?? 1);
   const [minuteOfDay, setMinute] = useState(saved?.minuteOfDay ?? 540);
   const [contactId, setContact] = useState(saved?.contactId ?? whose?.id ?? null);
@@ -54,34 +54,29 @@ export function DateForm({ id, contact }: { id?: number; contact?: number }) {
     setSheet(which);
   };
   const thisYear = Number(today.slice(0, 4));
-  const yearIsRight =
-    ageless ||
-    year === '' ||
-    (/^\d{4}$/.test(year) && Number(year) >= FIRST_YEAR && Number(year) <= thisYear);
+  const years = [FIRST_YEAR, thisYear] as const;
+  const on = readDay(typed, ...years);
   const missing = !name.trim()
     ? ageless
       ? 'Say what it is.'
       : 'Say who it is for.'
     : !on
-      ? 'Choose the date.'
-      : !yearIsRight
-        ? `The year must be between ${FIRST_YEAR} and ${thisYear}.`
-        : null;
+      ? typed === ''
+        ? 'Type the date.'
+        : 'Check the date.'
+      : null;
 
   const save = async () => {
     if (!on) return;
-    const [, month, day] = on.split('-').map(Number);
-    // The calendar can't show 29 February most years, so keep it if it wasn't changed.
-    const same = saved && on === nextOn(saved, today);
     if (notices > 0 && getReminderSettings(db).dates) await askToNotify();
     saveSpecialDate(
       db,
       {
         name,
         kind,
-        month: same ? saved.month : month,
-        day: same ? saved.day : day,
-        year: ageless || year === '' ? null : Number(year),
+        month: on.month,
+        day: on.day,
+        year: ageless ? null : on.year,
         notices,
         minuteOfDay,
         contactId: kind === 'other' ? null : contactId,
@@ -128,16 +123,13 @@ export function DateForm({ id, contact }: { id?: number; contact?: number }) {
           </Wrap>
         </Section>
       )}
-      <ValueRow label="Date" value={on ? formatDay(on) : 'Choose'} onPress={() => openSheet('date')} />
-      {!ageless && (
-        <Field
-          label={kind === 'birthday' ? 'Year of birth, if you know it' : 'Year it began, if you know it'}
-          value={year}
-          onChange={(text) => setYear(text.replace(/\D/g, '').slice(0, 4))}
-          placeholder="Such as 1998"
-          number
-        />
-      )}
+      <DayField
+        label={kind === 'birthday' ? 'Date of birth' : 'Date'}
+        value={typed}
+        onChange={setTyped}
+        years={years}
+        yearless={ageless}
+      />
       <Section label="Remind me" hint={notices === 0 ? 'No reminders for this one' : undefined}>
         <Wrap>
           {NOTICES.map(({ bit, label }) => {
@@ -168,17 +160,6 @@ export function DateForm({ id, contact }: { id?: number; contact?: number }) {
           />
         </View>
       )}
-      <DateSheet
-        key={`date:${opened}`}
-        open={sheet === 'date'}
-        title="Which day?"
-        value={on ?? today}
-        onClose={() => setSheet(null)}
-        onSave={(day) => {
-          setOn(day);
-          setSheet(null);
-        }}
-      />
       <TimeSheet
         key={`time:${opened}`}
         open={sheet === 'time'}

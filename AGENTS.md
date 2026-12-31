@@ -50,6 +50,7 @@
 - Someone who has passed away has no age, sizes or gift ideas, and their days are worded quietly.
 - `getHealth` is only for screens behind the lock. The page never selects those columns.
 - Socials are what someone typed. Nilayam opens the page and never signs in or fetches it. Use our own plain icons, not the companies' logos.
+- Birthdays and yearly days are typed with `DayField`. `DateSheet` is for days near today, and its month opens the years.
 - Screen time is read from the phone each time and never saved. Only the limits are.
 - Notification text can be read on a locked phone. Never put health details in it unless the person turned names on.
 - Never describe a dish as safe for an allergy. Tags are a guide.

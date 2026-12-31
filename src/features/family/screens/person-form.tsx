@@ -4,16 +4,16 @@ import { Keyboard, View } from 'react-native';
 
 import { Face } from '@/features/household/components/face';
 import { findByNumber, getContact, getContacts, type Phone } from '@/features/household/contacts';
-import { getSpecialDates, nextOn } from '@/features/household/dates';
+import { getSpecialDates } from '@/features/household/dates';
 import { canPick, pickNumber } from '@/shared/contacts/device';
 import { useDb } from '@/shared/db/provider';
-import { formatDay } from '@/shared/lib/dates';
+import { readDay, typeDay } from '@/shared/lib/typed-date';
 import { useToday } from '@/shared/lib/use-today';
 import { askToNotify } from '@/shared/notifications/device';
 import { Button } from '@/shared/ui/button';
 import { Chip } from '@/shared/ui/chip';
-import { DateSheet } from '@/shared/ui/date-sheet';
-import { DeleteButton, Field, FormScreen, Section, ValueRow, Wrap } from '@/shared/ui/form';
+import { DayField } from '@/shared/ui/day-field';
+import { DeleteButton, Field, FormScreen, Section, Wrap } from '@/shared/ui/form';
 import { goBack } from '@/shared/ui/screen-header';
 import { Text } from '@/shared/ui/text';
 import { LinkRow } from '@/shared/ui/tile';
@@ -68,13 +68,11 @@ export function PersonForm({ id, contact }: Props) {
   const [photo, setPhoto] = useState(saved?.photo ?? null);
   const [phones, setPhones] = useState<Phone[] | undefined>(undefined);
   const birth = dates.find((d) => d.kind === 'birthday');
-  const [bornOn, setBornOn] = useState(birth ? nextOn(birth, today) : null);
-  const [born, setBorn] = useState(birth?.year ? String(birth.year) : '');
+  const [born, setBorn] = useState(birth ? typeDay(birth) : '');
   const [passed, setPassed] = useState(saved?.passed ?? false);
   const [died, setDied] = useState(saved?.passedYear ? String(saved.passedYear) : '');
   const memory = dates.find((d) => d.kind === 'remembrance');
-  const [rememberOn, setRememberOn] = useState(memory ? nextOn(memory, today) : null);
-  const [sheet, setSheet] = useState<'birth' | 'memory' | null>(null);
+  const [remember, setRemember] = useState(memory ? typeDay({ ...memory, year: null }) : '');
   if (existing !== undefined && !saved) return <Redirect href="/family" />;
 
   const gender = adding ? genderFor(relation) : (saved?.gender ?? null);
@@ -91,27 +89,24 @@ export function PersonForm({ id, contact }: Props) {
     });
 
   const thisYear = Number(today.slice(0, 4));
+  const years = [FIRST_YEAR, thisYear] as const;
+  const birthday = readDay(born, ...years);
+  const remembered = readDay(remember, ...years);
   const right = (year: string) =>
     year === '' || (/^\d{4}$/.test(year) && Number(year) >= FIRST_YEAR && Number(year) <= thisYear);
   const missing = !name.trim()
     ? me
       ? 'Type your name.'
       : 'Give them a name.'
-    : !right(born) || !right(died) || (born && died && passed && Number(died) < Number(born))
-      ? 'Check the year.'
-      : born !== '' && !bornOn && !passed
-        ? 'Choose the day of the birthday too.'
-        : null;
+    : born !== '' && !birthday
+      ? 'Check the birthday.'
+      : !me && passed && remember !== '' && !remembered
+        ? 'Check the day to remember them.'
+        : !right(died) || (passed && died && birthday?.year && Number(died) < birthday.year)
+          ? 'Check the year.'
+          : null;
 
-  const read = (on: string | null, before?: { month: number; day: number }) => {
-    if (!on) return null;
-    // The calendar can't show 29 February most years, so keep it if it wasn't changed.
-    if (before && on === nextOn(before, today)) return { month: before.month, day: before.day };
-    const [, month, day] = on.split('-').map(Number);
-    return { month, day };
-  };
   const save = async () => {
-    const birthday = read(bornOn, birth);
     if (birthday) await askToNotify();
     const you = ensureYou(db);
     const real = (ids: number[]) => ids.map((x) => (x === 0 ? you : x));
@@ -124,8 +119,8 @@ export function PersonForm({ id, contact }: Props) {
         photo,
         passed: !me && passed,
         passedYear: died === '' ? null : Number(died),
-        birthday: birthday && { ...birthday, year: born === '' ? null : Number(born) },
-        remembered: read(rememberOn, memory),
+        birthday,
+        remembered,
       },
       me && family.people.length < 2
         ? null
@@ -277,23 +272,12 @@ export function PersonForm({ id, contact }: Props) {
           </>
         )
       )}
-      <View className="gap-2.5 pt-1.5">
-        <ValueRow
-          label={me ? 'Your birthday' : 'Birthday'}
-          value={bornOn ? formatDay(bornOn) : 'If you know it'}
-          onPress={() => {
-            Keyboard.dismiss();
-            setSheet('birth');
-          }}
-        />
-        <Field
-          label="Year of birth, if you know it"
-          value={born}
-          onChange={(t) => setBorn(t.replace(/\D/g, '').slice(0, 4))}
-          placeholder="Such as 1968"
-          number
-        />
-      </View>
+      <DayField
+        label={me ? 'Your birthday' : 'Birthday, if you know it'}
+        value={born}
+        onChange={setBorn}
+        years={years}
+      />
       {!me && (
         <ToggleRow
           label="They’ve passed away"
@@ -304,13 +288,12 @@ export function PersonForm({ id, contact }: Props) {
       )}
       {!me && passed && (
         <>
-          <ValueRow
-            label="A day to remember them"
-            value={rememberOn ? formatDay(rememberOn) : 'If you want'}
-            onPress={() => {
-              Keyboard.dismiss();
-              setSheet('memory');
-            }}
+          <DayField
+            label="A day to remember them, if you want"
+            value={remember}
+            onChange={setRemember}
+            years={years}
+            yearless
           />
           <Field
             label="Year they passed away, if you know it"
@@ -344,18 +327,6 @@ export function PersonForm({ id, contact }: Props) {
           />
         </View>
       )}
-      <DateSheet
-        key={sheet}
-        open={sheet !== null}
-        title={sheet === 'memory' ? 'Which day?' : 'When is the birthday?'}
-        value={(sheet === 'memory' ? rememberOn : bornOn) ?? today}
-        onClose={() => setSheet(null)}
-        onSave={(day) => {
-          if (sheet === 'memory') setRememberOn(day);
-          else setBornOn(day);
-          setSheet(null);
-        }}
-      />
     </FormScreen>
   );
 }
