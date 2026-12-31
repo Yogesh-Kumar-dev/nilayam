@@ -21,17 +21,28 @@ const COMMIT_DISTANCE = 0.28;
 const COMMIT_VELOCITY = 900;
 const SPRING = { damping: 24, stiffness: 260, mass: 1 };
 
+const OWN = { left: 'Never', right: 'Like' };
+
 type Props = {
   ref?: Ref<SwipeCardHandle>;
   /** Only the front card can be swiped. */
   active: boolean;
   /** Where an undone card slides back in from. */
   enterFrom?: SwipeDirection;
+  /** Shown while dragging. */
+  labels?: Record<SwipeDirection, string>;
   onSwiped: (direction: SwipeDirection) => void;
   children: ReactNode;
 };
 
-export function SwipeCard({ ref, active, enterFrom, onSwiped, children }: Props) {
+export function SwipeCard({
+  ref,
+  active,
+  enterFrom,
+  labels = OWN,
+  onSwiped,
+  children,
+}: Props) {
   const { width } = useWindowDimensions();
   const away = width * 1.3;
   const arch = (width - 32) / 2;
@@ -116,12 +127,12 @@ export function SwipeCard({ ref, active, enterFrom, onSwiped, children }: Props)
         </View>
         <Animated.View aria-hidden pointerEvents="none" style={[styles.like, likeStyle]}>
           <View className="rounded-[13px] bg-foreground px-4 py-2">
-            <Text className="font-semibold text-title text-background">Like</Text>
+            <Text className="font-semibold text-title text-background">{labels.right}</Text>
           </View>
         </Animated.View>
         <Animated.View aria-hidden pointerEvents="none" style={[styles.never, neverStyle]}>
           <View className="rounded-[13px] bg-foreground px-4 py-2">
-            <Text className="font-semibold text-title text-background">Never</Text>
+            <Text className="font-semibold text-title text-background">{labels.left}</Text>
           </View>
         </Animated.View>
       </Animated.View>

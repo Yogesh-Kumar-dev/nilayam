@@ -15,41 +15,45 @@ import { goBack } from '@/shared/ui/screen-header';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 
+import { AtTheTable } from '../components/at-the-table';
 import { CardPlate } from '../components/meal-row';
 import { MealPlate } from '../components/meal-plate';
+import { CHAARU } from '../constants';
 import { mealLabels, warningText } from '../labels';
 import { describeMeal, getNames } from '../plan/describe';
-import { mealFromCard, mealKey, toggleBase, type Meal } from '../plan/fill';
+import { mealFromCard, mealKey, toggleBase, type Meal, type PlanCard } from '../plan/fill';
 import { getWeek, isRepeating, saveMeal, type Scope } from '../plan/plans';
-import { getPicks } from '../preferences';
 import { getBaseExtras, getMealCards, type CardOption, type MealCard } from '../queries';
 import { getSuitability } from '../suitability';
+import { getNotes, getTable, joinNames } from '../table';
 
 type Props = { week: string; weekday: number; slotId: string };
 
-const BASES = [
-  { id: 'rice', label: 'Rice' },
-  { id: 'roti', label: 'Roti' },
-];
+const BASES = ['rice', 'roti'];
+
+const BESIDE_RICE: readonly string[] = [CHAARU, 'avakaya'];
+const notForText = ({ against = [] }: PlanCard) =>
+  against.length > 0 ? `Not for ${joinNames(against).replace(/^You\b/, 'you')}` : null;
 
 export function EditMealScreen({ week, weekday, slotId }: Props) {
   const db = useDb();
   const { width } = useWindowDimensions();
   const today = useToday();
-  const { place, picks, all, names, baseExtras, bases, suitability, repeats } = useQuery((d) => {
+  const { place, table, all, names, baseExtras, bases, suitability, repeats } = useQuery((d) => {
     const diet = getDiet(d);
-    const fits = getSuitability(d, diet);
+    const atHome = getTable(d, diet);
+    const { fits } = atHome;
     const found = getWeek(d, week, diet).places.find(
       (p) => p.weekday === weekday && p.slotId === slotId,
     );
     return {
       place: found,
-      picks: found ? getPicks(d, diet)[found.mealType] : [],
+      table: atHome,
       all: found ? fits.cards(getMealCards(d, found.mealType)) : [],
       names: getNames(d),
       baseExtras: getBaseExtras(d).filter((e) => fits.allows('pairing', e.id)),
-      bases: BASES.filter((b) => fits.allows('dish', b.id)),
-      suitability: fits,
+      bases: BASES.filter((id) => fits.allows('dish', id)),
+      suitability: getSuitability(d, diet),
       repeats: isRepeating(d, week),
     };
   });
@@ -58,6 +62,7 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
   if (!place) return <Redirect href="/" />;
 
   const { mealType, slot } = place;
+  const picks = table.cards[mealType];
   const slotName = slot.name.toLowerCase();
   const day = WEEKDAYS[weekday];
   const key = meal && mealKey(meal);
@@ -65,8 +70,9 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
 
   // What is planned now comes first, even if it is no longer a pick.
   const planned = place.meal && mealKey(place.meal);
-  const now = all.find((c) => keyOf(c) === planned);
-  const choices = now ? [now, ...picks.filter((p) => keyOf(p) !== planned)] : picks;
+  const now =
+    picks.find((c) => keyOf(c) === planned) ?? all.find((c) => keyOf(c) === planned);
+  const choices: PlanCard[] = now ? [now, ...picks.filter((p) => keyOf(p) !== planned)] : picks;
 
   const card = all.find((c) => keyOf(c) === key);
   const extras: CardOption[] = !meal
@@ -76,6 +82,8 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
       : (card?.options ?? []);
   const text = meal && describeMeal(meal, names);
   const warning = meal && warningText(suitability.warnings(meal));
+
+  const notes = meal && getNotes(table, meal, mealType);
 
   const setBases = (ids: string[]) =>
     setMeal(
@@ -122,6 +130,9 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
             <Text accessibilityRole="header" className="font-display text-name text-foreground">
               {text?.title ?? 'Nothing planned'}
             </Text>
+            {text?.other ? (
+              <Text className="font-semibold text-title text-foreground">{text.other}</Text>
+            ) : null}
             <Text className="text-body text-foreground">
               {text?.detail ?? 'Choose from your picks'}
             </Text>
@@ -134,10 +145,10 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
       {meal?.mainId && (
         <Section label="Have it with">
           <Wrap>
-            {bases.map(({ id, label }) => (
+            {bases.map((id) => (
               <Chip
                 key={id}
-                label={label}
+                label={names.dishes.get(id)?.name ?? id}
                 on={meal.dishIds.includes(id)}
                 role="checkbox"
                 onPress={() => setBases(toggleBase(meal.dishIds, id))}
@@ -160,6 +171,22 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
             ))}
           </Wrap>
         </Section>
+      )}
+
+      {meal && notes && table.eaters.length > 1 && (
+        <AtTheTable
+          table={table}
+          meal={meal}
+          mealType={mealType}
+          notes={notes}
+          // On rice, these make a meal of it without the curry.
+          offers={
+            meal.dishIds.includes('rice')
+              ? baseExtras.filter((e) => BESIDE_RICE.includes(e.id) && !meal.extraIds.includes(e.id))
+              : []
+          }
+          onOffer={toggleExtra}
+        />
       )}
 
       <Section
@@ -187,7 +214,7 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
               <Pressable
                 key={keyOf(choice)}
                 accessibilityRole="radio"
-                accessibilityLabel={choice.name}
+                accessibilityLabel={[choice.name, choice.other, notForText(choice)].filter(Boolean).join(', ')}
                 accessibilityState={{ checked: on }}
                 onPress={() => !on && setMeal(mealFromCard(choice))}
                 style={{
@@ -200,6 +227,9 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
                 <Text className="text-center font-semibold text-sub text-foreground">
                   {choice.name}
                 </Text>
+                {notForText(choice) && (
+                  <Text className="text-center text-fine text-muted">{notForText(choice)}</Text>
+                )}
               </Pressable>
             );
           })}

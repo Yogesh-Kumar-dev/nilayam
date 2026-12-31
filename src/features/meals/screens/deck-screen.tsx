@@ -1,18 +1,17 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
 import { getDiet } from '@/shared/profile/diet';
 import { colors } from '@/shared/theme/colors';
-import { useRoom } from '@/shared/theme/room';
 import { Button } from '@/shared/ui/button';
-import { Icon, type IconName } from '@/shared/ui/icon';
 import { goBack } from '@/shared/ui/screen-header';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 import { Windows } from '@/shared/ui/windows';
 
+import { DeckButton } from '../components/deck-button';
 import { DeckCard } from '../components/deck-card';
 import { NeverSheet } from '../components/never-sheet';
 import { SwipeCard, type SwipeCardHandle, type SwipeDirection } from '../components/swipe-card';
@@ -31,6 +30,7 @@ import {
 } from '../preferences';
 import type { MealCard } from '../queries';
 import { getSuitability } from '../suitability';
+import { getTable, goalFor } from '../table';
 
 type Action = 'liked' | 'never' | 'skipped';
 
@@ -42,6 +42,7 @@ export function DeckScreen({ meal }: { meal: MealType }) {
   // The deck is read once. Skipped cards come back the next time it opens.
   const [deck] = useState(() => getDeck(db, meal, getDiet(db)));
   const [suitability] = useState(() => getSuitability(db, getDiet(db)));
+  const [goal] = useState(() => goalFor(getTable(db, getDiet(db)).eaters.length, meal));
   const [history, setHistory] = useState<Action[]>([]);
   const [liked, setLiked] = useState(() => getPicks(db, getDiet(db))[meal].length);
   const [choices, setChoices] = useState<Record<string, string[]>>({});
@@ -101,16 +102,16 @@ export function DeckScreen({ meal }: { meal: MealType }) {
   const progress = (
     <View className="flex-row items-center justify-center gap-3 pb-3 pt-0.5">
       <Windows
-        count={PICKS_FOR_A_WEEK}
+        count={goal}
         lit={liked}
-        width={22}
-        height={30}
-        gap={5}
+        width={goal > PICKS_FOR_A_WEEK ? 13 : 22}
+        height={goal > PICKS_FOR_A_WEEK ? 19 : 30}
+        gap={goal > PICKS_FOR_A_WEEK ? 3 : 5}
         light={colors.background}
         dim={colors.dim}
       />
       <Text accessibilityLiveRegion="polite" className="font-semibold text-body text-foreground">
-        {liked > PICKS_FOR_A_WEEK ? `${liked} picked` : `${liked} of ${PICKS_FOR_A_WEEK}`}
+        {liked > goal ? `${liked} picked` : `${liked} of ${goal}`}
       </Text>
     </View>
   );
@@ -148,11 +149,13 @@ export function DeckScreen({ meal }: { meal: MealType }) {
               >
                 <DeckCard
                   card={c}
-                  selected={selectedFor(c)}
-                  warning={warningText(suitability.warnings(mealOf(c)))}
-                  along={alongWith(c)}
-                  onAlong={(id) => toggleAlong(c, id)}
-                  onSelect={(ids) => setChoices((all) => ({ ...all, [c.id]: ids }))}
+                  choosing={{
+                    selected: selectedFor(c),
+                    warning: warningText(suitability.warnings(mealOf(c))),
+                    along: alongWith(c),
+                    onAlong: (id) => toggleAlong(c, id),
+                    onSelect: (ids) => setChoices((all) => ({ ...all, [c.id]: ids })),
+                  }}
                 />
               </SwipeCard>
             ))
@@ -190,25 +193,5 @@ export function DeckScreen({ meal }: { meal: MealType }) {
         onClose={() => setSheetOpen(false)}
       />
     </TaskScreen>
-  );
-}
-
-type DeckButtonProps = { label: string; icon: IconName; main?: boolean; onPress: () => void };
-
-function DeckButton({ label, icon, main, onPress }: DeckButtonProps) {
-  const { tint } = useRoom();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={{ backgroundColor: main ? colors.foreground : tint }}
-      className="min-h-[66px] flex-1 items-center justify-center gap-0.5 rounded-[18px] active:opacity-70"
-    >
-      <Icon name={icon} color={main ? colors.background : colors.foreground} />
-      <Text className={`font-semibold text-sub ${main ? 'text-background' : 'text-foreground'}`}>
-        {label}
-      </Text>
-    </Pressable>
   );
 }

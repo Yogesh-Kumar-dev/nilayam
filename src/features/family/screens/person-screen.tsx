@@ -422,6 +422,23 @@ function Page({ person, today }: { person: Person; today: string }) {
           <Act icon="send" label="Send" onPress={() => send(toMessage(person))} />
         </View>
       )}
+      <Tile
+        onPress={() => router.push({ pathname: '/edit-person', params: { id: String(id) } })}
+        className="flex-row items-center gap-3 px-3.5 py-3"
+      >
+        <Icon name="pen" />
+        <Lines
+          title="Edit details"
+          lines={[
+            me
+              ? 'Your name, photo, birthday and family'
+              : passed
+                ? 'Name, photo, days and family'
+                : 'Name, photo, birthday, family, and if they live with you',
+          ]}
+        />
+        <Icon name="forward" size={18} />
+      </Tile>
       {asked && (
         <Tile color={colors.caution} className="gap-2.5 p-3.5">
           <View>

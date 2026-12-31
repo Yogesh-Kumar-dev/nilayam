@@ -183,7 +183,7 @@ describe('foods to avoid in meals', () => {
     planWeek(db, W1, 'nonveg');
     saveIssue(db, issue({ avoids: ['gluten'] }));
     const [pick] = getPicks(db, 'nonveg').lunch;
-    expect(pick.options).toEqual([{ id: 'rice', name: 'Rice', isDefault: true }]);
+    expect(pick.options).toEqual([{ id: 'rice', name: 'అన్నం', isDefault: true }]);
     expect(lunches().every((m) => m === null)).toBe(true);
     fillGaps(db, W1, 'nonveg');
     expect(lunches().every((m) => m?.dishIds.join() === 'rice')).toBe(true);
@@ -224,7 +224,7 @@ describe('updating an installed app', () => {
     migrations.slice(2).forEach(apply);
     const old = drizzle(client);
     expect(seedMeals(old)).toBe(true);
-    expect(getPicks(old, 'nonveg').breakfast.map((c) => c.name)).toEqual(['Puri']);
+    expect(getPicks(old, 'nonveg').breakfast.map((c) => c.other)).toEqual(['Puri']);
     expect(old.select().from(dishes).all().find((d) => d.id === 'puri')?.isDeepFried).toBe(true);
   });
 });

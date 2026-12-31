@@ -8,6 +8,7 @@ import { ensureYou, getFamily } from '@/features/family/people';
 import { Face } from '@/features/household/components/face';
 import { DIETS } from '@/features/meals/constants';
 import { dietLabels } from '@/features/meals/labels';
+import { getNamesFirst, setNamesFirst, type NamesFirst } from '@/features/meals/names';
 import { getLastBackup } from '@/shared/backup/last';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
@@ -22,10 +23,16 @@ import { ToggleRow } from '@/shared/ui/toggle';
 
 const options = DIETS.map((value) => ({ value, label: dietLabels[value] }));
 
+const nameOptions: { value: NamesFirst; label: string }[] = [
+  { value: 'te', label: 'తెలుగు first' },
+  { value: 'en', label: 'English first' },
+];
+
 export function SettingsScreen() {
   const db = useDb();
   const you = useQuery(getFamily).you;
   const diet = useQuery(getDiet);
+  const namesFirst = useQuery(getNamesFirst);
   const devotion = useQuery(getDevotionSettings).room;
   const { at: backupAt } = useQuery(getLastBackup);
 
@@ -48,6 +55,17 @@ export function SettingsScreen() {
       <Section label="I eat" hint="Meals only shows dishes that fit.">
         <Choices label="I eat" options={options} value={diet} onChange={(d) => setDiet(db, d)} />
       </Section>
+      <Section
+        label="Dish names"
+        hint="Both are shown. This one is bigger, and used where only one fits."
+      >
+        <Choices
+          label="Dish names"
+          options={nameOptions}
+          value={namesFirst}
+          onChange={(first) => setNamesFirst(db, first)}
+        />
+      </Section>
       <Row
         title="Reminders"
         lines={['Medicines, chores, water and dates']}
@@ -65,7 +83,9 @@ export function SettingsScreen() {
       />
       <Row
         title="Backup"
-        lines={[backupAt ? `Last saved on ${formatDay(dayKey(new Date(backupAt)))}` : 'Never saved']}
+        lines={[
+          backupAt ? `Last saved on ${formatDay(dayKey(new Date(backupAt)))}` : 'Never saved',
+        ]}
         onPress={() => router.push('/backup')}
       />
       <View className="pt-1">

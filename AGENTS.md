@@ -11,7 +11,9 @@
 - SQLite is the source of truth. Zustand is for interface state only.
 - After changing a `schema.ts`, run `npm run db:generate`. Never edit a migration that has been pushed.
 - Dishes are added in the seed data, never by the person in the app. A changed catalogue loads by itself. Never change an id: likes and plans point to it, so rename only the `name`.
-- Show dishes through `getSuitability`, so the diet and foods to avoid always apply.
+- Every dish, side and curry also has a Telugu name in `seed/telugu.ts`, and a test fails without one. Read names through `getNamer`, which puts the chosen language first, and show `other` too wherever there is room. This is the dish's own data. If the app's words are ever translated, that is separate.
+- `Text` changes to the Telugu font and taller lines by itself. A new text size needs adding to its list.
+- Show dishes through `getSuitability`, or `getTable` once others eat here too, so diets and foods to avoid always apply.
 - Never guess a dose, a time or how long to take a medicine, and never hide a dose already taken.
 - Notifications are planned in `reminders/plan.ts` from the database alone, then `sync.ts` makes the phone match. Never schedule one from a screen. A new kind of reminder goes in the plan.
 - A notification's id says what it is about. Handling the same tap twice must change nothing.
@@ -48,7 +50,9 @@
 - Only parents, partners and (without parents) siblings are stored. `relationOf` works out every other word, and `drawHouse` places everyone. Both are plain functions with their own tests. Never store a relation.
 - Never ask for someone's gender. It comes from the word chosen for them, and everything has a neutral word without it.
 - Someone who has passed away has no age, sizes or gift ideas, and their days are worded quietly.
-- `getHealth` is only for screens behind the lock. The page never selects those columns.
+- `getHealth` is only for screens behind the lock. The page never selects those columns. What someone is allergic to is also in `eater_allergens`, which the family sees on meals. The two are never copied into each other.
+- Whoever lives here has a row in `eaters`. `getTable` puts everyone together, with you first. Your own likes stay in the preference tables; the others' answers are in `eater_answers`, one for a dish at any meal.
+- Meals reminds and the cook decides. Say who a dish isn't for and who is allergic, but never pick a dish for someone, block a swap or ask why. A dish one person can't have stays for the others, with a note.
 - Socials are what someone typed. Nilayam opens the page and never signs in or fetches it. Use our own plain icons, not the companies' logos.
 - Birthdays and yearly days are typed with `DayField`. `DateSheet` is for days near today, and its month opens the years.
 - Screen time is read from the phone each time and never saved. Only the limits are.

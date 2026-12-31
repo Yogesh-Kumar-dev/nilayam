@@ -69,8 +69,8 @@ export const curries: readonly SeedCurry[] = [
   curry('aloo-vepudu', 'Aloo vepudu', 'Spicy potato fry', 'rice'),
   curry('carrot-curry', 'Carrot curry', 'Soft-cooked with onion', 'both'),
   curry('beerakaya-curry', 'Beerakaya curry', 'Light ridge gourd curry', 'both'),
-  curry('cabbage-poriyal', 'Cabbage poriyal', 'Stir-fried with coconut', 'both'),
-  curry('beans-poriyal', 'Beans poriyal', 'Green beans with coconut', 'both'),
+  curry('cabbage-poriyal', 'Cabbage fry', 'Stir-fried with coconut', 'both'),
+  curry('beans-poriyal', 'Beans fry', 'Green beans with coconut', 'both'),
   curry('tomato-curry', 'Tomato curry', 'Quick onion and tomato', 'both'),
   curry('meal-maker-curry', 'Meal maker curry', 'Round soya balls in masala gravy', 'both', [
     'soy',

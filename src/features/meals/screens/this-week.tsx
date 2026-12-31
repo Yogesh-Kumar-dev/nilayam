@@ -4,14 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
-import {
-  addDays,
-  dayOfMonth,
-  formatTime,
-  mondayOf,
-  WEEKDAYS,
-  weekdayOf,
-} from '@/shared/lib/dates';
+import { addDays, dayOfMonth, formatTime, mondayOf, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
 import { getDiet } from '@/shared/profile/diet';
 import { useRoom } from '@/shared/theme/room';
 import { Button } from '@/shared/ui/button';
@@ -19,6 +12,7 @@ import { Text } from '@/shared/ui/text';
 import { Lines, Tile } from '@/shared/ui/tile';
 import { ToggleRow } from '@/shared/ui/toggle';
 
+import { MealNotes } from '../components/meal-notes';
 import { MealPlate } from '../components/meal-plate';
 import { StartWeek } from '../components/start-week';
 import { WeekTitle } from '../components/week-title';
@@ -34,18 +28,18 @@ import {
   type PlannedPlace,
 } from '../plan/plans';
 import { warningText } from '../labels';
-import { getPicks } from '../preferences';
 import { getSuitability } from '../suitability';
+import { getNotes, getTable, type Notes } from '../table';
 
 export function ThisWeek({ today, onNext }: { today: string; onNext: () => void }) {
   const db = useDb();
   const week = mondayOf(today);
   const [day, setDay] = useState(weekdayOf(today));
-  const { diet, picks, names, suitability, plan, places, repeats, hadLastWeek } = useQuery((d) => {
+  const { diet, table, names, suitability, plan, places, repeats, hadLastWeek } = useQuery((d) => {
     const current = getDiet(d);
     return {
       diet: current,
-      picks: getPicks(d, current),
+      table: getTable(d, current),
       names: getNames(d),
       suitability: getSuitability(d, current),
       ...getWeek(d, week, current),
@@ -53,6 +47,7 @@ export function ThisWeek({ today, onNext }: { today: string; onNext: () => void 
       hadLastWeek: getWeek(d, addDays(week, -7), current).plan !== null,
     };
   });
+  const picks = table.cards;
   const meals = places.filter((p) => p.weekday === day);
 
   if (!plan) {
@@ -61,6 +56,7 @@ export function ThisWeek({ today, onNext }: { today: string; onNext: () => void 
         <WeekTitle title="Plan your week" week={week} />
         <StartWeek
           counts={countPicks(places, picks)}
+          table={table}
           fillLabel="Fill my week"
           onFill={() => planWeek(db, week, diet)}
           onCopy={hadLastWeek ? () => copyLastWeek(db, week) : undefined}
@@ -78,6 +74,7 @@ export function ThisWeek({ today, onNext }: { today: string; onNext: () => void 
           place={place}
           week={week}
           names={names}
+          notes={place.meal && getNotes(table, place.meal, place.mealType)}
           warning={place.meal && warningText(suitability.warnings(place.meal))}
           hasPicks={picks[place.mealType].length > 0}
         />
@@ -135,7 +132,10 @@ function DayPicker({ week, today, value, onChange }: DayPickerProps) {
             <Text maxFontSizeMultiplier={1.2} className="font-medium text-fine text-foreground">
               {name.slice(0, 3)}
             </Text>
-            <Text maxFontSizeMultiplier={1.2} className="font-display text-[18px] leading-[22px] text-foreground">
+            <Text
+              maxFontSizeMultiplier={1.2}
+              className="font-display text-[18px] leading-[22px] text-foreground"
+            >
               {dayOfMonth(addDays(week, i))}
             </Text>
           </Pressable>
@@ -149,15 +149,22 @@ type MealTileProps = {
   place: PlannedPlace;
   week: string;
   names: Names;
+  notes: Notes | null;
   warning: string | null;
   hasPicks: boolean;
 };
 
-function MealTile({ place, week, names, warning, hasPicks }: MealTileProps) {
+function MealTile({ place, week, names, notes, warning, hasPicks }: MealTileProps) {
   const { meal, slot, weekday, mealType } = place;
   const text = meal ? describeMeal(meal, names) : null;
   const pickFirst = !meal && !hasPicks;
   const time = formatTime(slot.minuteOfDay);
+  const said = [
+    warning,
+    notes?.eats && `For ${notes.eats}`,
+    ...(notes?.others ?? []),
+    ...(notes?.allergies ?? []),
+  ].filter(Boolean);
   const open = () =>
     pickFirst
       ? router.push({ pathname: '/deck/[meal]', params: { meal: mealType } })
@@ -168,21 +175,28 @@ function MealTile({ place, week, names, warning, hasPicks }: MealTileProps) {
 
   return (
     <Tile
-      accessibilityLabel={`${slot.name}, ${time}, ${text ? `${text.title}, ${text.detail}` : 'nothing planned'}${warning ? `. ${warning}` : ''}`}
+      accessibilityLabel={`${slot.name}, ${time}, ${text ? `${[text.title, text.other, text.detail].filter(Boolean).join(', ')}` : 'nothing planned'}${said.map((s) => `. ${s}`).join('')}`}
       accessibilityHint={pickFirst ? 'Opens dishes to pick from' : 'Changes this meal'}
       onPress={open}
-      className="flex-row items-center gap-3 py-2 pl-2.5 pr-3.5"
+      className="gap-1.5 py-2 pl-2.5 pr-3.5"
     >
-      {meal ? (
-        <MealPlate meal={meal} size={54} />
-      ) : (
-        <View className="h-[54px] w-[54px] rounded-full border-2 border-dashed border-faint" />
-      )}
-      <Lines
-        title={text?.title ?? slot.name}
-        lines={[text?.detail ?? (pickFirst ? 'Pick some dishes first' : 'Tap to choose'), warning]}
-      />
-      <Text className="text-sub text-muted">{time}</Text>
+      <View className="flex-row items-center gap-3">
+        {meal ? (
+          <MealPlate meal={meal} size={54} />
+        ) : (
+          <View className="h-[54px] w-[54px] rounded-full border-2 border-dashed border-faint" />
+        )}
+        <Lines
+          title={text?.title ?? slot.name}
+          lines={[
+            text?.other,
+            text?.detail ?? (pickFirst ? 'Pick some dishes first' : 'Tap to choose'),
+            warning,
+          ]}
+        />
+        <Text className="text-sub text-muted">{time}</Text>
+      </View>
+      {notes && <MealNotes notes={notes} />}
     </Tile>
   );
 }

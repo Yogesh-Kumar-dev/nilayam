@@ -4,17 +4,32 @@ import { Button } from '@/shared/ui/button';
 import { Text } from '@/shared/ui/text';
 import { Lines, Tile } from '@/shared/ui/tile';
 
-import { MEAL_TYPES } from '../constants';
+import { MEAL_TYPES, type MealType } from '../constants';
 import { mealLabels } from '../labels';
 import type { Counts } from '../plan/counts';
+import { agreedOn, isTableMeal, remindersOf, type Table } from '../table';
 
 type Props = {
   /** How many you've picked, and how many the week needs, for each meal. */
   counts: Counts;
+  table: Table;
   fillLabel: string;
   onFill: () => void;
   onCopy?: () => void;
 };
+
+/** "6 for everyone", then who the others aren't for. */
+function forEveryone(cards: Table['cards'][MealType]): string[] {
+  const agreed = agreedOn(cards).length;
+  const left = new Map<string, number>();
+  cards.forEach((c) => c.against.forEach((who) => left.set(who, (left.get(who) ?? 0) + 1)));
+  const unsure = cards.filter((c) => c.against.length === 0 && c.unsure > 0).length;
+  return [
+    `${agreed} for everyone`,
+    ...[...left].map(([who, n]) => `${n} not for ${who === 'You' ? 'you' : who}`),
+    ...(unsure > 0 ? [`${unsure} that someone hasn’t seen yet`] : []),
+  ];
+}
 
 function summary(picked: number, needed: number): string {
   if (needed === 0) return 'Turned off in meal times';
@@ -24,8 +39,11 @@ function summary(picked: number, needed: number): string {
 }
 
 /** Shown when a week has no plan yet. */
-export function StartWeek({ counts, fillLabel, onFill, onCopy }: Props) {
+export function StartWeek({ counts, table, fillLabel, onFill, onCopy }: Props) {
   const hasPicks = MEAL_TYPES.some((meal) => counts[meal].picked > 0 && counts[meal].needed > 0);
+
+  const together = table.eaters.length > 1;
+  const reminders = table.eaters.flatMap(remindersOf);
 
   return (
     <>
@@ -33,7 +51,14 @@ export function StartWeek({ counts, fillLabel, onFill, onCopy }: Props) {
         const { picked, needed } = counts[meal];
         return (
           <Tile key={meal}>
-            <Lines title={mealLabels[meal]} lines={[summary(picked, needed)]} />
+            <Lines
+              title={mealLabels[meal]}
+              lines={
+                together && isTableMeal(meal) && picked > 0 && needed > 0
+                  ? forEveryone(table.cards[meal])
+                  : [summary(picked, needed)]
+              }
+            />
             {picked < needed && (
               <Button
                 label={picked === 0 ? 'Pick' : 'Pick more'}
@@ -46,6 +71,19 @@ export function StartWeek({ counts, fillLabel, onFill, onCopy }: Props) {
           </Tile>
         );
       })}
+      {together && (
+        <Tile className="gap-1 px-3.5 py-3">
+          <Text className="font-semibold text-title text-foreground">To keep in mind</Text>
+          {reminders.map((line) => (
+            <Text key={line} className="text-body text-foreground">
+              {line}
+            </Text>
+          ))}
+          <Text className="text-sub text-muted">
+            Dishes everyone eats go in first. It’s only a start, so swap any meal you like.
+          </Text>
+        </Tile>
+      )}
       {hasPicks ? (
         <Button label={fillLabel} main onPress={onFill} />
       ) : (

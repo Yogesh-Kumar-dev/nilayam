@@ -36,8 +36,8 @@ export function Windows({
             borderColor: i < lit ? colors.foreground : dim,
             borderTopLeftRadius: width / 2,
             borderTopRightRadius: width / 2,
-            borderBottomLeftRadius: 4,
-            borderBottomRightRadius: 4,
+            borderBottomLeftRadius: Math.min(4, width / 5),
+            borderBottomRightRadius: Math.min(4, width / 5),
             backgroundColor: i < lit ? light : 'transparent',
           }}
         />

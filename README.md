@@ -17,10 +17,13 @@ Early development. So far:
 - 51 dishes, 30 curries and 15 sides, leaning towards Andhra and South Indian food
 - One drawing per dish and per pairing, combined on the plate
 - An encrypted on-device database with migrations
+- Dish names in Telugu and English, with either one first
 - Swipe decks for breakfast, lunch, snacks and dinner, with undo
 - Your picks for each meal, and a list of dishes you never want
 - A veg, egg or everything setting
 - A weekly plan filled from your picks. Repeats are kept apart and change their sides
+- Everyone who lives with you says what they eat, on your phone or through you. The week starts from what all of you like, then takes turns
+- Notes on each meal: who eats it, who doesn’t and who is allergic
 - Swap a meal for this week or for every week, and change or mix up next week
 - Meal times, with up to five snack times and a choice of days
 - Long-term, short-term and past health issues, with foods to avoid
@@ -90,6 +93,7 @@ src/
     schema.ts          tables
     queries.ts         the dish catalogue
     preferences.ts     likes, nevers and decks
+    table.ts           everyone who eats at home, and what suits them
   shared/
     db/                opens, encrypts, migrates and seeds the database
     theme/colors.js    the only place colours are defined
@@ -101,8 +105,9 @@ src/
 ### Changing the dishes
 
 1. Edit `src/features/meals/seed/`.
-2. Add a drawing with the same id in `src/features/meals/art/`. The tests fail if one is missing.
-3. That’s all. The next launch notices the change, updates the dishes and leaves likes and plans alone. To rename a dish, change its name and keep its id.
+2. Add its Telugu name in `seed/telugu.ts`. The tests fail if one is missing.
+3. Add a drawing with the same id in `src/features/meals/art/`. The tests fail if one is missing.
+4. That’s all. The next launch notices the change, updates the dishes and leaves likes and plans alone. To rename a dish, change its name and keep its id.
 
 ### Changing the tables
 

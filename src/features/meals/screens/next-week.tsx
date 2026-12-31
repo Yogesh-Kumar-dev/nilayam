@@ -26,22 +26,30 @@ import {
   setKept,
 } from '../plan/plans';
 import { getSlots } from '../plan/slots';
-import { getPicks } from '../preferences';
+import { getNotes, getTable } from '../table';
 
 export function NextWeek({ week, onBack }: { week: string; onBack: () => void }) {
   const db = useDb();
   const { accent, tint } = useRoom();
-  const { diet, picks, names, slots, plan, places, changes } = useQuery((d) => {
+  const { diet, table, names, slots, plan, places, changes } = useQuery((d) => {
     const current = getDiet(d);
     return {
       diet: current,
-      picks: getPicks(d, current),
+      table: getTable(d, current),
       names: getNames(d),
       slots: getSlots(d).filter((s) => s.enabled),
       ...getWeek(d, week, current),
       changes: getChanges(d, week, current),
     };
   });
+  const picks = table.cards;
+  const allergies = places.flatMap((p) =>
+    p.meal
+      ? getNotes(table, p.meal, p.mealType).allergies.map(
+          (note) => `${WEEKDAYS[p.weekday]} ${p.slot.name.toLowerCase()}: ${note}`,
+        )
+      : [],
+  );
   const special = plan?.startsOn === week;
 
   const title = (
@@ -53,6 +61,7 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
         {title}
         <StartWeek
           counts={countPicks(places, picks)}
+          table={table}
           fillLabel="Fill next week"
           onFill={() => planWeek(db, week, diet)}
           onCopy={() => copyLastWeek(db, week)}
@@ -104,7 +113,7 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
                   key={slot.id}
                   accessibilityRole="button"
                   accessibilityLabel={`${name} ${slot.name.toLowerCase()}: ${
-                    text ? `${text.title}, ${text.detail.toLowerCase()}` : 'nothing planned'
+                    text ? `${[text.title, text.other, text.detail.toLowerCase()].filter(Boolean).join(', ')}` : 'nothing planned'
                   }${changed ? ', changed' : ''}`}
                   onPress={() =>
                     router.push({
@@ -130,6 +139,12 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
           </View>
         ))}
       </View>
+
+      {allergies.map((note) => (
+        <Text key={note} className="px-1 font-semibold text-sub text-alert">
+          {note}
+        </Text>
+      ))}
 
       {special && (
         <ToggleRow

@@ -5,6 +5,7 @@ import { pairingArt } from '@/features/meals/art/pairings';
 import { plateLayers } from '@/features/meals/art/plate';
 import { dishes } from '@/features/meals/seed/dishes';
 import { curries, sides } from '@/features/meals/seed/pairings';
+import { telugu } from '@/features/meals/seed/telugu';
 
 const pairings = [...sides, ...curries];
 const pairingIds = new Set(pairings.map((p) => p.id));
@@ -13,6 +14,16 @@ describe('catalogue data', () => {
   it('has no repeated ids', () => {
     expect(new Set(dishes.map((d) => d.id)).size).toBe(dishes.length);
     expect(pairingIds.size).toBe(pairings.length);
+  });
+
+  it('has a Telugu name for everything, and for nothing else', () => {
+    const ids = [...dishes, ...pairings].map((d) => d.id);
+    // One list of names serves both, so an id can't be a dish and a side at once.
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(Object.keys(telugu).sort()).toEqual([...ids].sort());
+    for (const [id, name] of Object.entries(telugu)) {
+      expect(name, id).toMatch(/^[\u0C00-\u0C7F]+( [\u0C00-\u0C7F]+)*$/);
+    }
   });
 
   it('only pairs dishes with pairings that exist, once each', () => {
