@@ -58,7 +58,7 @@ export function ReminderSettingsScreen() {
   const fills = canFillScreen();
 
   return (
-    <TaskScreen room="reminders" title="Reminders">
+    <TaskScreen room="household" title="Reminders">
       {anyOn && <BlockedNotice status={status} onChange={refresh} />}
       {!fills && (
         <Tile>
@@ -97,7 +97,7 @@ export function ReminderSettingsScreen() {
         onRing={(ring) => changeWaterSettings(db, { ring })}
       />
       <ToggleRow
-        label="Birthdays and anniversaries"
+        label="Dates and things that are due"
         detail="A notification on the days you choose"
         value={settings.dates}
         onChange={(dates) => turn(dates, () => changeReminderSettings(db, { dates }))}

@@ -5,6 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { foodLabels } from '@/features/health/labels';
 import { getDoses } from '@/features/health/medicines';
+import { countGlasses } from '@/features/health/water';
+import { finishChore, getChore, nextAfter } from '@/features/household/chores';
+import { getAllDues } from '@/features/household/things';
 import * as alarms from '@/shared/alarms/device';
 import type { Alarm, AlarmAction, AlarmKind } from '@/shared/alarms/types';
 import { useDb } from '@/shared/db/provider';
@@ -17,17 +20,16 @@ import { Icon } from '@/shared/ui/icon';
 import { Text } from '@/shared/ui/text';
 
 import { KnockScene, SCENE } from '../components/knock-scene';
-import { finishChore, getChore, nextAfter } from '../chores';
 import { waitingAt } from '../plan';
 import { getReminderSettings, getWaterSettings } from '../settings';
 import { syncReminders } from '../sync';
-import { countGlasses } from '../water';
 
 const looks: Record<AlarmKind, { wall: string; shade: string; item?: Item }> = {
-  chore: { wall: rooms.reminders.walls[2], shade: rooms.reminders.shades[2] },
-  check: { wall: rooms.reminders.walls[2], shade: rooms.reminders.shades[2] },
+  chore: { wall: rooms.household.walls[1], shade: rooms.household.shades[1] },
+  check: { wall: rooms.household.walls[1], shade: rooms.household.shades[1] },
   medicine: { wall: rooms.health.walls[0], shade: rooms.health.shades[0], item: 'tray' },
-  water: { wall: rooms.reminders.walls[1], shade: rooms.reminders.shades[1], item: 'glass' },
+  water: { wall: rooms.health.walls[1], shade: rooms.health.shades[1], item: 'glass' },
+  due: { wall: rooms.household.walls[0], shade: rooms.household.shades[0] },
 };
 
 /** Everything but the picture and the buttons, in points. */
@@ -48,7 +50,7 @@ function leave() {
   // Over a locked screen the rest of the app must never show.
   if (alarms.closeIfLocked()) return;
   if (router.canGoBack()) router.back();
-  else router.replace('/reminders');
+  else router.replace('/household');
 }
 
 export function AlarmScreen({ id }: { id?: string }) {
@@ -110,7 +112,13 @@ function Ringing({ alarm }: { alarm: Alarm }) {
 
   const give = async (action: AlarmAction) => {
     const at = await giveAnswer(db, id, action);
-    if (action === 'start' && alarm.check) {
+    if (kind === 'due' && action === 'done') {
+      const due = getAllDues(db).find((d) => d.id === Number(id.split(':')[1]));
+      // The page is private, so a locked phone has to be unlocked first.
+      if (due && (await alarms.unlock())) {
+        router.replace({ pathname: '/thing', params: { id: String(due.thingId) } });
+      } else leave();
+    } else if (action === 'start' && alarm.check) {
       setPhase({ name: 'doing', startedAt: at, until: at + alarm.check.minutes * 60_000 });
     } else if (action.startsWith('more')) {
       setPhase({ name: 'doing', startedAt: at, until: at + Number(action.slice(4)) * 60_000 });
@@ -254,6 +262,7 @@ const MAIN: Record<AlarmKind, { action: AlarmAction; label: string }> = {
   check: { action: 'done', label: 'Yes, it’s done' },
   medicine: { action: 'taken', label: 'I’ve taken them' },
   water: { action: 'drank', label: 'I drank it' },
+  due: { action: 'done', label: 'See it' },
 };
 type Other = { action: AlarmAction; label: string; spoken?: string };
 const OTHERS: Record<AlarmKind, Other[]> = {
@@ -269,6 +278,10 @@ const OTHERS: Record<AlarmKind, Other[]> = {
   medicine: [
     { action: 'snooze', label: 'In 10 min' },
     { action: 'skip', label: 'Skip' },
+  ],
+  due: [
+    { action: 'snooze', label: 'In 10 min' },
+    { action: 'skip', label: 'Got it' },
   ],
   water: [
     { action: 'snooze', label: 'In 10 min' },

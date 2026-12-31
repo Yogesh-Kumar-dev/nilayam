@@ -102,3 +102,17 @@ export const doseLogs = sqliteTable(
     index('dose_logs_day_idx').on(t.day),
   ],
 );
+
+/**
+ * One row per glass. One added from a notification uses the notification's id,
+ * so the same tap can never count twice.
+ */
+export const waterGlasses = sqliteTable(
+  'water_glasses',
+  {
+    id: text('id').primaryKey(),
+    day: text('day').notNull(),
+    drunkAt: integer('drunk_at').notNull(),
+  },
+  (t) => [index('water_glasses_day_idx').on(t.day)],
+);

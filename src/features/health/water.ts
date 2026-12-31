@@ -1,9 +1,10 @@
 import { desc, eq } from 'drizzle-orm';
 
+import type { WaterSettings } from '@/features/reminders/settings';
 import type { SyncDb } from '@/shared/db/types';
 
 import { waterGlasses } from './schema';
-import type { WaterSettings } from './settings';
+
 
 export const countGlasses = (db: SyncDb, day: string) =>
   db.select().from(waterGlasses).where(eq(waterGlasses.day, day)).all().length;

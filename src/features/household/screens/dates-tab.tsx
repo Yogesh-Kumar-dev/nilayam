@@ -2,6 +2,8 @@ import { router } from 'expo-router';
 import { Fragment } from 'react';
 import { View } from 'react-native';
 
+import { BlockedNotice } from '@/features/reminders/components/blocked-notice';
+import { getReminderSettings } from '@/features/reminders/settings';
 import { useQuery } from '@/shared/db/use-query';
 import { dayOfMonth, formatDay } from '@/shared/lib/dates';
 import { useNotificationStatus } from '@/shared/notifications/use-status';
@@ -10,9 +12,7 @@ import { Empty } from '@/shared/ui/empty';
 import { Text } from '@/shared/ui/text';
 import { GroupTitle, Lines, Tile } from '@/shared/ui/tile';
 
-import { BlockedNotice } from '../components/blocked-notice';
 import { describeYears, getUpcoming, type Upcoming } from '../dates';
-import { getReminderSettings } from '../settings';
 
 const SOON = 30;
 const add = () => router.push('/special-date');

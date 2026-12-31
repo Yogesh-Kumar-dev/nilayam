@@ -1,22 +1,24 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { BlockedNotice } from '@/features/reminders/components/blocked-notice';
+import { changeWaterSettings, getWaterSettings } from '@/features/reminders/settings';
+import { syncReminders } from '@/features/reminders/sync';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { formatTime, timeOn } from '@/shared/lib/dates';
 import { useMinute } from '@/shared/lib/use-minute';
+import { useToday } from '@/shared/lib/use-today';
 import { askToNotify } from '@/shared/notifications/device';
 import { useNotificationStatus } from '@/shared/notifications/use-status';
 import { Button } from '@/shared/ui/button';
 import { Choices, Section, ValueRow } from '@/shared/ui/form';
+import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 import { Lines, Tile } from '@/shared/ui/tile';
 import { TimeSheet } from '@/shared/ui/time-sheet';
 import { ToggleRow } from '@/shared/ui/toggle';
 
-import { BlockedNotice } from '../components/blocked-notice';
-import { changeWaterSettings, getWaterSettings } from '../settings';
-import { syncReminders } from '../sync';
 import { countGlasses, drinkGlass, undoGlass, waterTimes } from '../water';
 
 const MIN_GOAL = 1;
@@ -27,7 +29,17 @@ const EVERY = [
   { value: '180', label: '3 hours' },
 ] as const;
 
-export function WaterTab({ today }: { today: string }) {
+export function WaterScreen() {
+  const today = useToday();
+  // Yesterday's glasses don't count today.
+  return (
+    <TaskScreen room="health" title="Water">
+      <Water key={today} today={today} />
+    </TaskScreen>
+  );
+}
+
+function Water({ today }: { today: string }) {
   const db = useDb();
   const now = useMinute();
   const { status, refresh } = useNotificationStatus();

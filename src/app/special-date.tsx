@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { DateForm } from '@/features/reminders/screens/date-form';
+import { DateForm } from '@/features/household/screens/date-form';
 
 export default function SpecialDateRoute() {
   const { id } = useLocalSearchParams<{ id?: string }>();

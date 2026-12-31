@@ -1,19 +1,21 @@
 import { gte } from 'drizzle-orm';
 
-import { doseLogs } from '@/features/health/schema';
+import { doseLogs, waterGlasses } from '@/features/health/schema';
 import { foodLabels } from '@/features/health/labels';
 import { dosesOn, getMedicines, isFinished, type Dose } from '@/features/health/medicines';
+import { countGlasses, waterTimes } from '@/features/health/water';
+import { getChores, nextAfter, type Chore } from '@/features/household/chores';
+import { DUE_NOTICES, NOTICES } from '@/features/household/constants';
+import { describeYears, getSpecialDates, nextOn } from '@/features/household/dates';
+import { getAllDues, willRenew } from '@/features/household/things';
 import type { SyncDb } from '@/shared/db/types';
 import type { AlarmButton, AlarmKind, AlarmPlan, RingMode } from '@/shared/alarms/types';
 import { addDays, dayKey, formatSpan, formatTime, minuteOf, timeOn } from '@/shared/lib/dates';
 import type { Reminder } from '@/shared/notifications/types';
 
-import { getChores, getSnoozes, nextAfter, type Chore } from './chores';
-import { NOTICES, type Ring } from './constants';
-import { describeYears, getSpecialDates, nextOn } from './dates';
+import type { Ring } from './constants';
 import { getReminderSettings, getWaterSettings, type ReminderSettings } from './settings';
-import { waterGlasses } from './schema';
-import { countGlasses, waterTimes } from './water';
+import { getSnoozes } from './snoozes';
 
 // Android keeps at most 500 alarms for an app, so each kind has a share. The plan
 // is renewed whenever the app opens or a notification button is used.
@@ -21,6 +23,9 @@ const DOSE_DAYS = 60;
 const MAX_DOSE_REMINDERS = 300;
 const WATER_DAYS = 7;
 const MAX_DATE_REMINDERS = 100;
+const MAX_DUE_REMINDERS = 60;
+/** Reminders about things come in the morning, with time left to act on them. */
+const DUE_MINUTE = 9 * 60;
 const CHORE_DAYS = 60;
 const MAX_CHORE_REMINDERS = 100;
 /** A chore nobody finished comes back at its time on this many more days. */
@@ -44,6 +49,10 @@ const buttons: Record<AlarmKind, AlarmButton[]> = {
     { action: 'taken', label: 'Taken' },
     { action: 'snooze', label: 'In 10 min' },
     { action: 'skip', label: 'Skip' },
+  ],
+  due: [
+    { action: 'snooze', label: 'In 10 min' },
+    { action: 'skip', label: 'Got it' },
   ],
   water: [
     { action: 'drank', label: 'I drank it' },
@@ -172,6 +181,33 @@ function planDates(db: SyncDb, now: number): Reminder[] {
     .slice(0, MAX_DATE_REMINDERS);
 }
 
+/** Insurance, warranties and anything else that ends. */
+function planDues(db: SyncDb, now: number): Reminder[] {
+  const settings = getReminderSettings(db);
+  if (!settings.dates) return [];
+  const snoozed = getSnoozes(db);
+
+  return getAllDues(db)
+    .flatMap((due) =>
+      DUE_NOTICES.filter(({ bit }) => due.notices & bit).map(({ days, when }): Reminder => {
+        const id = `due:${due.id}:${due.endsOn}:${days}`;
+        const knocks = days === 0 && due.knock;
+        return {
+          id,
+          at: snoozed.get(id) ?? timeOn(addDays(due.endsOn, -days), DUE_MINUTE),
+          title: `${due.name} ${willRenew(due.name) ? 'is due' : 'ends'} ${when}`,
+          body: [due.thing, due.note].filter(Boolean).join(', '),
+          category: 'plain',
+          urgent: false,
+          ...(knocks && { alarm: alarmFor('due', 'alarm', settings) }),
+        };
+      }),
+    )
+    .filter((r) => r.at > now - (r.alarm ? STILL_RINGING_MS : 0))
+    .sort((a, b) => a.at - b.at)
+    .slice(0, MAX_DUE_REMINDERS);
+}
+
 function planWater(db: SyncDb, now: number, canRing: boolean): Reminder[] {
   const settings = getWaterSettings(db);
   if (!settings.remind) return [];
@@ -279,6 +315,7 @@ function planAll(db: SyncDb, now: number, canRing: boolean): Reminder[] {
   return [
     ...planDoses(db, now, canRing),
     ...planDates(db, now),
+    ...planDues(db, now),
     ...planWater(db, now, canRing),
     ...planChores(db, now),
   ];

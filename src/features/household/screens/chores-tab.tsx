@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Fragment } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { BlockedNotice } from '@/features/reminders/components/blocked-notice';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { daysBetween, formatDay, formatSpan, formatTime, minuteOf, timeOn, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
@@ -13,8 +14,8 @@ import { Empty } from '@/shared/ui/empty';
 import { Text } from '@/shared/ui/text';
 import { GroupTitle, Lines, Row, Tile } from '@/shared/ui/tile';
 
-import { BlockedNotice } from '../components/blocked-notice';
 import { describeRepeat, finishChore, getChores, startChore, type ChoreNow } from '../chores';
+import { getThings } from '../things';
 
 const add = () => router.push('/chore');
 const edit = (id: number) => router.push({ pathname: '/chore', params: { id: String(id) } });
@@ -34,6 +35,10 @@ function lateText(c: ChoreNow, today: string, now: number): string {
   return `${formatTime(c.minuteOfDay)}, ${formatSpan(now - timeOn(c.day, c.minuteOfDay))} late`;
 }
 
+/** With the name of the thing it is for. */
+const aboutWith = (c: ChoreNow, names: Map<number, string>) =>
+  [c.thingId && names.get(c.thingId), describeRepeat(c)].filter(Boolean).join(', ');
+
 export function ChoresTab({ today }: { today: string }) {
   const now = useMinute();
   // A new minute can make one late, so the list is read again.
@@ -42,7 +47,10 @@ export function ChoresTab({ today }: { today: string }) {
 
 function Chores({ today, now }: { today: string; now: number }) {
   const { status, refresh } = useNotificationStatus();
-  const chores = useQuery((d) => getChores(d, now));
+  const { chores, names } = useQuery((d) => ({
+    chores: getChores(d, now),
+    names: new Map(getThings(d).map((t) => [t.id, t.name])),
+  }));
 
   if (chores.length === 0) {
     return (
@@ -67,7 +75,13 @@ function Chores({ today, now }: { today: string; now: number }) {
         <Text className="px-1 pb-1 text-body text-muted">Nothing left to do today.</Text>
       )}
       {open.map((c) => (
-        <OpenChore key={c.id} chore={c} today={today} now={now} />
+        <OpenChore
+          key={c.id}
+          chore={c}
+          thing={c.thingId ? names.get(c.thingId) : undefined}
+          today={today}
+          now={now}
+        />
       ))}
       {groups.map(({ label, items }) =>
         items.length === 0 ? null : (
@@ -77,7 +91,7 @@ function Chores({ today, now }: { today: string; now: number }) {
               <Row
                 key={c.id}
                 title={c.name}
-                lines={[about(c)]}
+                lines={[c.thingId ? aboutWith(c, names) : about(c)]}
                 side={c.state === 'later' ? awayText(c.day, today) : null}
                 quiet={c.state === 'finished'}
                 onPress={() => edit(c.id)}
@@ -91,7 +105,9 @@ function Chores({ today, now }: { today: string; now: number }) {
   );
 }
 
-function OpenChore({ chore, today, now }: { chore: ChoreNow; today: string; now: number }) {
+type OpenProps = { chore: ChoreNow; thing?: string; today: string; now: number };
+
+function OpenChore({ chore, thing, today, now }: OpenProps) {
   const db = useDb();
   const { id, name, day, state, log, minuteOfDay } = chore;
   const doing = state === 'doing' && log?.startedAt;
@@ -103,7 +119,7 @@ function OpenChore({ chore, today, now }: { chore: ChoreNow; today: string; now:
       : formatTime(minuteOfDay);
   const line = doing ? (left > 0 ? `${left} min left` : 'Time is up') : about(chore);
   return (
-    <Tile color={doing ? rooms.reminders.walls[2] : undefined}>
+    <Tile color={doing ? rooms.household.walls[1] : undefined}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${name}, ${above}, ${line}`}
@@ -111,7 +127,7 @@ function OpenChore({ chore, today, now }: { chore: ChoreNow; today: string; now:
         onPress={() => edit(id)}
         className="flex-1 active:opacity-60"
       >
-        <Lines above={above} alert={state === 'late'} title={name} lines={[line]} />
+        <Lines above={above} alert={state === 'late'} title={name} lines={[thing, line]} />
       </Pressable>
       <View>
         {doing ? (

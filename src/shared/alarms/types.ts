@@ -1,4 +1,4 @@
-export type AlarmKind = 'chore' | 'check' | 'medicine' | 'water';
+export type AlarmKind = 'chore' | 'check' | 'medicine' | 'water' | 'due';
 export type AlarmAction =
   | 'start'
   | 'done'

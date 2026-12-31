@@ -11,11 +11,11 @@ import {
   saveChore,
   startChore,
   type ChoreInput,
-} from '@/features/reminders/chores';
+} from '@/features/household/chores';
 import { planReminders, waitingAlarms } from '@/features/reminders/plan';
 import { changeReminderSettings, changeWaterSettings } from '@/features/reminders/settings';
 import { syncReminders } from '@/features/reminders/sync';
-import { countGlasses } from '@/features/reminders/water';
+import { countGlasses } from '@/features/health/water';
 import type { Alarm, AlarmAction, Answer } from '@/shared/alarms/types';
 import { timeOn } from '@/shared/lib/dates';
 
@@ -63,6 +63,7 @@ const chore = (o: Partial<ChoreInput> = {}): ChoreInput => ({
   every: 1,
   minutes: 20,
   ring: 'alarm',
+  thingId: null,
   ...o,
 });
 

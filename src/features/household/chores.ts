@@ -1,4 +1,4 @@
-import { and, asc, eq, lt } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 
 import type { SyncDb } from '@/shared/db/types';
 import {
@@ -10,7 +10,7 @@ import {
 } from '@/shared/lib/dates';
 
 import type { ChoreOutcome, ChoreUnit } from './constants';
-import { choreLogs, chores, snoozes } from './schema';
+import { choreLogs, chores } from './schema';
 
 export type Chore = typeof chores.$inferSelect;
 export type ChoreInput = Omit<Chore, 'id' | 'createdAt'>;
@@ -135,17 +135,6 @@ export function finishChore(db: SyncDb, id: number, day: string, outcome: ChoreO
     })
     .run();
 }
-
-export function snooze(db: SyncDb, id: string, until: number) {
-  // Old ones no longer mean anything.
-  db.delete(snoozes).where(lt(snoozes.until, until - 24 * 60 * MINUTE)).run();
-  db.insert(snoozes)
-    .values({ id, until })
-    .onConflictDoUpdate({ target: snoozes.id, set: { until } })
-    .run();
-}
-export const getSnoozes = (db: SyncDb) =>
-  new Map(db.select().from(snoozes).all().map((s) => [s.id, s.until]));
 
 const units: Record<Exclude<ChoreUnit, 'once'>, string> = { day: 'day', week: 'week', month: 'month' };
 

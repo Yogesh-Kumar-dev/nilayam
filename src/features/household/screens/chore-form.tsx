@@ -2,6 +2,8 @@ import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, View } from 'react-native';
 
+import { ringOptions } from '@/features/reminders/constants';
+import { getReminderSettings } from '@/features/reminders/settings';
 import { useDb } from '@/shared/db/provider';
 import { formatDayFrom, formatSpan, formatTime, minutesNow, timeOn } from '@/shared/lib/dates';
 import { useMinute } from '@/shared/lib/use-minute';
@@ -25,8 +27,8 @@ import {
   saveChore,
   type ChoreInput,
 } from '../chores';
-import { ringOptions, type ChoreUnit } from '../constants';
-import { getReminderSettings } from '../settings';
+import type { ChoreUnit } from '../constants';
+import { getThings } from '../things';
 
 const REPEATS: { label: string; unit: ChoreUnit }[] = [
   { label: 'Once', unit: 'once' },
@@ -41,7 +43,13 @@ const UNITS = [
 ] as const;
 const USUAL_MINUTES = [5, 10, 20, 30, 60];
 
-export function ChoreForm({ id }: { id?: number }) {
+type Props = {
+  id?: number;
+  /** The thing it is for, when adding one from its page. */
+  thing?: number;
+};
+
+export function ChoreForm({ id, thing }: Props) {
   const db = useDb();
   const today = useToday();
   const now = useMinute();
@@ -57,8 +65,10 @@ export function ChoreForm({ id }: { id?: number }) {
         every: 1,
         minutes: 20,
         ring: getReminderSettings(db).choreRing,
+        thingId: thing ?? null,
       },
   );
+  const [things] = useState(() => getThings(db));
   const [other, setOther] = useState((saved?.every ?? 1) > 1);
   const [otherLength, setOtherLength] = useState(
     saved !== undefined && !USUAL_MINUTES.includes(saved.minutes),
@@ -66,9 +76,9 @@ export function ChoreForm({ id }: { id?: number }) {
   const [sheet, setSheet] = useState<'day' | 'time' | null>(null);
   // A new key each time one opens, so the sheet starts from the current value.
   const [opened, setOpened] = useState(0);
-  if (id !== undefined && !saved) return <Redirect href="/reminders" />;
+  if (id !== undefined && !saved) return <Redirect href="/household" />;
 
-  const { name, startsOn, minuteOfDay, unit, every, minutes, ring } = chore;
+  const { name, startsOn, minuteOfDay, unit, every, minutes, ring, thingId } = chore;
   const change = (next: Partial<ChoreInput>) => setChore((c) => ({ ...c, ...next }));
   const openSheet = (which: 'day' | 'time') => {
     Keyboard.dismiss();
@@ -81,13 +91,13 @@ export function ChoreForm({ id }: { id?: number }) {
 
   const save = async () => {
     await askToNotify();
-    saveChore(db, { name, startsOn, minuteOfDay, unit, every: unit === 'once' ? 1 : every, minutes, ring }, id);
+    saveChore(db, { name, startsOn, minuteOfDay, unit, every: unit === 'once' ? 1 : every, minutes, ring, thingId }, id);
     goBack();
   };
 
   return (
     <FormScreen
-      room="reminders"
+      room="household"
       title={id ? 'Change chore' : 'Add a chore'}
       saveLabel="Save chore"
       missing={name.trim() ? null : 'Say what it is.'}
@@ -184,6 +194,22 @@ export function ChoreForm({ id }: { id?: number }) {
           We’ll check back {formatSpan(minutes * 60_000)} after you start.
         </Text>
       </Section>
+
+      {things.length > 0 && (
+        <Section label="Which thing is it for?">
+          <Wrap>
+            {[{ id: null, name: 'None' }, ...things].map((t) => (
+              <Chip
+                key={t.id}
+                label={t.name}
+                on={t.id === thingId}
+                role="radio"
+                onPress={() => change({ thingId: t.id })}
+              />
+            ))}
+          </Wrap>
+        </Section>
+      )}
 
       <Section label="How should we remind you?">
         <Choices label="How should we remind you?" options={ringOptions} value={ring} onChange={(r) => change({ ring: r })} wide compact />

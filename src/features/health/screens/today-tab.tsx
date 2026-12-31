@@ -12,13 +12,21 @@ import { Text } from '@/shared/ui/text';
 import { Lines, Tile } from '@/shared/ui/tile';
 import { Windows } from '@/shared/ui/windows';
 
+import { WaterCard } from '../components/water-card';
 import { foodLabels } from '../labels';
 import { getDoses, getMedicines, markDose, undoDose, type Dose } from '../medicines';
 
 const LATE_AFTER = 15;
 
-/** The medicines due today. Tapping one marks it as taken, and again undoes it. */
-export function TodayTab({ today }: { today: string }) {
+/** Today's water, then the medicines due. */
+export const TodayTab = ({ today }: { today: string }) => (
+  <>
+    <WaterCard today={today} />
+    <Doses today={today} />
+  </>
+);
+
+function Doses({ today }: { today: string }) {
   const db = useDb();
   const { doses, hasMedicines } = useQuery((d) => ({
     doses: getDoses(d, today),
@@ -60,7 +68,7 @@ export function TodayTab({ today }: { today: string }) {
 
   return (
     <>
-      <View className="flex-row items-center justify-between gap-3 pb-1">
+      <View className="flex-row items-center justify-between gap-3 pb-1 pt-2">
         <View className="flex-1">
           <Text accessibilityRole="header" className="font-display text-heading text-foreground">
             {WEEKDAYS[weekdayOf(today)]}

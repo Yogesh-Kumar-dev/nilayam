@@ -2,6 +2,7 @@ import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, View } from 'react-native';
 
+import { getReminderSettings } from '@/features/reminders/settings';
 import { useDb } from '@/shared/db/provider';
 import { formatDay, formatTime } from '@/shared/lib/dates';
 import { useToday } from '@/shared/lib/use-today';
@@ -14,7 +15,6 @@ import { TimeSheet } from '@/shared/ui/time-sheet';
 
 import { DATE_KINDS, NOTICES, type DateKind } from '../constants';
 import { deleteSpecialDate, getSpecialDates, nextOn, saveSpecialDate } from '../dates';
-import { getReminderSettings } from '../settings';
 
 const kindLabels: Record<DateKind, string> = {
   birthday: 'Birthday',
@@ -38,7 +38,7 @@ export function DateForm({ id }: { id?: number }) {
   // A new key each time one opens, so the sheet starts from the current value.
   const [opened, setOpened] = useState(0);
 
-  if (id !== undefined && !saved) return <Redirect href="/reminders" />;
+  if (id !== undefined && !saved) return <Redirect href="/household" />;
 
   const openSheet = (which: 'date' | 'time') => {
     Keyboard.dismiss();
@@ -84,7 +84,7 @@ export function DateForm({ id }: { id?: number }) {
 
   return (
     <FormScreen
-      room="reminders"
+      room="household"
       title={id ? kindLabels[kind] : 'Add a date'}
       saveLabel="Save date"
       missing={missing}
@@ -97,7 +97,7 @@ export function DateForm({ id }: { id?: number }) {
         label={kind === 'other' ? 'What is it called?' : 'Who is it for?'}
         value={name}
         onChange={setName}
-        placeholder={kind === 'other' ? 'Such as renew insurance' : 'A name'}
+        placeholder={kind === 'other' ? 'Such as moving day' : 'A name'}
       />
       <ValueRow label="Date" value={on ? formatDay(on) : 'Choose'} onPress={() => openSheet('date')} />
       {kind !== 'other' && (

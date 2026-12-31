@@ -12,10 +12,11 @@ import {
 } from '@/shared/notifications/device';
 import { signatureOf, type Reminder, type Response } from '@/shared/notifications/types';
 import { getDoses, markDose } from '@/features/health/medicines';
+import { drinkGlass } from '@/features/health/water';
+import { finishChore, giveMoreTime, startChore } from '@/features/household/chores';
 
-import { finishChore, giveMoreTime, snooze, startChore } from './chores';
 import { planReminders, waitingAlarms, waitingAt } from './plan';
-import { drinkGlass } from './water';
+import { acknowledge, snooze } from './snoozes';
 
 const SNOOZE_MS = 10 * 60_000;
 
@@ -44,6 +45,12 @@ export function applyAnswer(db: SyncDb, { id, action, at }: Answer) {
     else if (action === 'start') startChore(db, choreId, day, at);
     else if (action === 'done') finishChore(db, choreId, day, 'done', at);
     else if (action === 'skip') finishChore(db, choreId, day, 'skipped', at);
+    return;
+  }
+
+  if (id.startsWith('due:')) {
+    if (later) snooze(db, id, later);
+    else acknowledge(db, id);
     return;
   }
 

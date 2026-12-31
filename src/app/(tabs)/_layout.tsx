@@ -9,7 +9,7 @@ import { Icon, type IconName } from '@/shared/ui/icon';
 const MODULES: { name: string; title: string; room: RoomName; icon: IconName }[] = [
   { name: 'index', title: 'Meals', room: 'meals', icon: 'meals' },
   { name: 'health', title: 'Health', room: 'health', icon: 'health' },
-  { name: 'reminders', title: 'Reminders', room: 'reminders', icon: 'bell' },
+  { name: 'household', title: 'Household', room: 'household', icon: 'house' },
   { name: 'digital', title: 'Digital', room: 'digital', icon: 'phone' },
 ];
 

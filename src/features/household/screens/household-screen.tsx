@@ -4,15 +4,15 @@ import { useState } from 'react';
 import { useToday } from '@/shared/lib/use-today';
 import { RoomsScreen } from '@/shared/ui/rooms';
 
-import { ChoresObject, DatesObject, WaterObject } from '../components/wall-objects';
+import { ChoresObject, DatesObject, ThingsObject } from '../components/wall-objects';
 import { ChoresTab } from './chores-tab';
 import { DatesTab } from './dates-tab';
-import { WaterTab } from './water-tab';
+import { ThingsTab } from './things-tab';
 
-type Tab = 'dates' | 'water' | 'chores';
-const toTab = (tab?: string): Tab => (tab === 'water' || tab === 'chores' ? tab : 'dates');
+type Tab = 'things' | 'chores' | 'dates';
+const toTab = (tab?: string): Tab => (tab === 'chores' || tab === 'dates' ? tab : 'things');
 
-export function RemindersScreen() {
+export function HouseholdScreen() {
   const today = useToday();
   const params = useLocalSearchParams<{ tab?: Tab; from?: string }>();
   const [tab, setTab] = useState<Tab>(toTab(params.tab));
@@ -26,19 +26,19 @@ export function RemindersScreen() {
 
   return (
     <RoomsScreen
-      room="reminders"
-      title="Reminders"
+      room="household"
+      title="Household"
       tabs={[
-        { key: 'dates', label: 'Dates', object: <DatesObject /> },
-        { key: 'water', label: 'Water', object: <WaterObject key={today} today={today} /> },
+        { key: 'things', label: 'Things', object: <ThingsObject /> },
         { key: 'chores', label: 'Chores', object: <ChoresObject /> },
+        { key: 'dates', label: 'Dates', object: <DatesObject /> },
       ]}
       value={tab}
       onChange={setTab}
     >
       {tab === 'dates' && <DatesTab today={today} />}
       {tab === 'chores' && <ChoresTab today={today} />}
-      {tab === 'water' && <WaterTab key={today} today={today} />}
+      {tab === 'things' && <ThingsTab today={today} />}
     </RoomsScreen>
   );
 }

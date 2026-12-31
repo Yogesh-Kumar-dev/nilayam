@@ -20,6 +20,10 @@
 - Answers to an alarm wait on the phone until `applyAnswer` writes them down, at the time they were given. The same one can come twice, so it must change nothing the second time.
 - Everything an alarm needs must be in the plan already. JavaScript doesn't run until someone answers.
 - The alarm screen can show over a locked phone, and nothing else may. Leave it through `closeIfLocked`, and never put a name on it that `showNames` hides.
+- `household` has things, chores and dates, `health` has water, and `reminders` only plans and delivers. Keep it that way round.
+- Never assume what someone owns. Nothing is filled in, and everything about a thing but its name is optional.
+- A thing's picture comes from `catalogue.ts`, by its key or else by the words in its name. Without one it gets a box with its first letter. To cover a new thing, draw it in `pictures.ts` on the same grid and add it to the catalogue: things already saved pick it up by name.
+- Drizzle leaves out `ON DELETE` when it adds a column with a reference. Add it to the migration by hand.
 - Chores are counted from their first day. Only the latest one waits, so missed ones never pile up.
 - The one who knocks is drawn in parts in `src/shared/ui/characters`. A new character fills the same `CharacterParts`.
 - `USE_EXACT_ALARM` and full-screen alarms need a declaration before a Play Store release. Google only allows them for alarm and calendar apps.

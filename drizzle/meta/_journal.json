@@ -50,6 +50,13 @@
       "when": 1798652014008,
       "tag": "0006_strong_butterfly",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798686045399,
+      "tag": "0007_loud_korg",
+      "breakpoints": true
     }
   ]
 }

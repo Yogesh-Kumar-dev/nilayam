@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getDoses, getMedicines, markDose, saveMedicine, type MedicineInput } from '@/features/health/medicines';
-import { dayIn, describeYears, getUpcoming, nextOn, saveSpecialDate, type SpecialDateInput } from '@/features/reminders/dates';
+import { dayIn, describeYears, getUpcoming, nextOn, saveSpecialDate, type SpecialDateInput } from '@/features/household/dates';
 import { planReminders } from '@/features/reminders/plan';
 import { changeReminderSettings, changeWaterSettings, getReminderSettings } from '@/features/reminders/settings';
 import { handleResponse, syncReminders } from '@/features/reminders/sync';
-import { countGlasses, drinkGlass, undoGlass, waterTimes } from '@/features/reminders/water';
+import { countGlasses, drinkGlass, undoGlass, waterTimes } from '@/features/health/water';
 import { dayKey, timeOn } from '@/shared/lib/dates';
 import type { Reminder } from '@/shared/notifications/types';
 

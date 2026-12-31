@@ -28,9 +28,9 @@ export function ReminderSync() {
     const stop = onResponse((response) => {
       if (response.action !== 'open') {
         void handleResponse(db, response).catch(() => {});
-      } else if (/^(date|water):/.test(response.id)) {
-        const tab = response.id.startsWith('water') ? 'water' : 'dates';
-        router.navigate({ pathname: '/reminders', params: { tab, from: response.id } });
+      } else if (/^(date|due):/.test(response.id)) {
+        const tab = response.id.startsWith('due') ? 'things' : 'dates';
+        router.navigate({ pathname: '/household', params: { tab, from: response.id } });
       } else {
         router.navigate({ pathname: '/health', params: { tab: 'today', from: response.id } });
       }

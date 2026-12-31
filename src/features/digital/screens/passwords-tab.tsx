@@ -20,7 +20,7 @@ import { findLogins, getLogins, getPassword, KIND_ORDER, kindLabels, type LoginR
 import { lockVault, useVault } from '../vault';
 
 const FEW = 6;
-const DOORS = [colors.lit, rooms.health.accent, rooms.reminders.accent, rooms.health.walls[1]];
+const DOORS = [colors.lit, rooms.health.accent, rooms.household.accent, rooms.health.walls[1]];
 const add = () => router.push('/edit-password');
 
 export function PasswordsTab() {

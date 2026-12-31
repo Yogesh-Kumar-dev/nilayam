@@ -39,11 +39,11 @@ const rooms = {
     walls: ['#9CC5EC', '#A5D8CE', '#C3CEF7'],
     shades: ['#82AFDB', '#88C2B7', '#A7B5E6'],
   },
-  reminders: {
+  household: {
     accent: '#F5A6A0',
     tint: '#FDE6E3',
-    walls: ['#F5A6A0', '#F9C5A0', '#F4C0CE'],
-    shades: ['#E38C86', '#E8AC82', '#DD9CAF'],
+    walls: ['#F5A6A0', '#F4C0CE', '#F9C5A0'],
+    shades: ['#E38C86', '#DD9CAF', '#E8AC82'],
   },
   digital: {
     accent: '#BCAEF0',
