@@ -36,7 +36,7 @@ async function unlessCancelled<T>(pick: Promise<T>): Promise<T | null> {
 async function withBackup<T>(
   db: Db,
   password: string,
-  use: (file: File) => Promise<T>,
+  give: (file: File) => Promise<T>,
 ): Promise<T> {
   const client = db.$client;
   remove(OUTGOING);
