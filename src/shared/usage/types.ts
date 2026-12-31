@@ -5,4 +5,4 @@ export type PhoneApp = { app: string; name: string };
 export type Spent = Record<string, number>;
 
 /** What the phone needs to watch a limit while Nilayam is closed. */
-export type WatchedLimit = PhoneApp & { minutes: number; days: number };
+export type WatchedLimit = PhoneApp & { minutes: number; days: number; cover: boolean };

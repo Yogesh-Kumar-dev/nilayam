@@ -15,7 +15,7 @@
 - Never guess a dose, a time or how long to take a medicine, and never hide a dose already taken.
 - Notifications are planned in `reminders/plan.ts` from the database alone, then `sync.ts` makes the phone match. Never schedule one from a screen. A new kind of reminder goes in the plan.
 - A notification's id says what it is about. Handling the same tap twice must change nothing.
-- App limits are the exception. `modules/usage` watches them on the phone, because they depend on what is being used while Nilayam is closed. `LimitSync` passes it the limits from the database. Its sums live in `UsageMath.kt`, which has its own tests.
+- App limits are the exception. `modules/usage` watches them on the phone, because they depend on what is being used while Nilayam is closed. `LimitSync` passes it the limits from the database. `CoverService` runs only from when a covered limit is reached until midnight, and `CoverActivity` is drawn in Kotlin so it works without React. Never cover the calling app or anything during a call. Its sums live in `UsageMath.kt`, which has its own tests.
 - Alarms are reminders with an `alarm` in the plan. `modules/alarm` rings them with Nilayam closed, repeats them and asks the check-back. Its choices live in `AlarmRules.kt`, which has its own tests.
 - Answers to an alarm wait on the phone until `applyAnswer` writes them down, at the time they were given. The same one can come twice, so it must change nothing the second time.
 - Everything an alarm needs must be in the plan already. JavaScript doesn't run until someone answers.

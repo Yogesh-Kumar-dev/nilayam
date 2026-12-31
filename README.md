@@ -32,6 +32,7 @@ Early development. So far:
 - Quiet hours that silence chores and water, but never medicines
 - Screen time for the last seven days, by app, read from the phone and never saved
 - Daily limits for any app, with a notification when the time is up, even while Nilayam is closed (Android only)
+- An app can be covered for the rest of the day once its time is up, with 5 more minutes if you need them
 - Passwords for websites, apps and banking, behind the phone's own lock. They hide again after 10 seconds, and screenshots are blocked
 - A backup of everything in one encrypted file, opened with a password only you know
 - A page for each thing you own, with what is due, its history and what that cost. 32 common things have their own picture
@@ -48,7 +49,7 @@ Early development. So far:
 - Five characters who can knock at the door, and four half sarees for the neighbour
 - A backup sent to Drive, WhatsApp or email
 
-Next: covering an app when its limit is reached.
+Next: trying everything on a real phone with the family, and changing what doesn’t fit.
 
 ## Run it
 

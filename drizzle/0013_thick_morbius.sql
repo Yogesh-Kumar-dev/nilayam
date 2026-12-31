@@ -1,0 +1,1 @@
+ALTER TABLE `app_limits` ADD `cover` integer DEFAULT false NOT NULL;

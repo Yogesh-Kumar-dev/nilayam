@@ -39,6 +39,20 @@ class UsageModule : Module() {
       open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(self))
     }
 
+    Function("canCover") {
+      PhoneUsage.canCover(context)
+    }
+
+    Function("openCoverSettings") {
+      val self = Uri.fromParts("package", context.packageName, null)
+      val settings = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+      open(Intent(settings).setData(self)) || open(settings)
+    }
+
+    Function("isDialer") { app: String ->
+      PhoneUsage.isDialer(context, app)
+    }
+
     /** Every app that can be opened, apart from this one and the home screen. */
     AsyncFunction("getApps") {
       val manager = context.packageManager

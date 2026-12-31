@@ -14,6 +14,8 @@ export const appLimits = sqliteTable(
     minutes: integer('minutes').notNull(),
     /** One bit per day, Monday = 1. */
     daysMask: integer('days_mask').notNull().default(127),
+    /** Covers the app when its time is up, instead of only saying so. */
+    cover: integer('cover', { mode: 'boolean' }).notNull().default(false),
     enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
     createdAt: integer('created_at').notNull().default(sql`(unixepoch())`),
   },

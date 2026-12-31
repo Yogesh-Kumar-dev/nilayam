@@ -12,9 +12,10 @@ import { Empty } from '@/shared/ui/empty';
 import { Lines, Tile } from '@/shared/ui/tile';
 import { Toggle } from '@/shared/ui/toggle';
 
-import { AccessNeeded, AccessNotice, Unsupported } from '../components/access';
+import { AccessNeeded, AccessNotice, CoverNotice, Unsupported } from '../components/access';
 import { AppIcon } from '../components/app-icon';
 import { getLimits, setLimitOn } from '../limits';
+import { useCanCover } from '../use-can-cover';
 import { useScreenTime } from '../use-screen-time';
 
 const add = () => router.push('/choose-app');
@@ -24,6 +25,7 @@ export function LimitsTab() {
   const { status: access } = useScreenTime();
   const { status, refresh } = useNotificationStatus();
   const limits = useQuery(getLimits);
+  const canCover = useCanCover();
 
   if (access === 'unsupported') return <Unsupported />;
   if (limits.length === 0) {
@@ -58,7 +60,8 @@ export function LimitsTab() {
           />
         </Tile>
       )}
-      {limits.map(({ app, name, minutes, daysMask, enabled }) => (
+      {access !== 'blocked' && !canCover && limits.some((l) => l.enabled && l.cover) && <CoverNotice />}
+      {limits.map(({ app, name, minutes, daysMask, cover, enabled }) => (
         <Tile key={app} className="flex-row items-center gap-3 py-2 pl-2.5 pr-3.5">
           <Pressable
             accessibilityRole="button"
@@ -69,7 +72,10 @@ export function LimitsTab() {
             <AppIcon app={app} name={name} />
             <Lines
               title={name}
-              lines={[`${formatSpan(minutes * 60_000)}, ${formatDays(daysMask).replace('Every', 'every')}`]}
+              lines={[
+                `${formatSpan(minutes * 60_000)}, ${formatDays(daysMask).replace('Every', 'every')}`,
+                cover ? 'Covered when time is up' : null,
+              ]}
               quiet={!enabled}
             />
           </Pressable>

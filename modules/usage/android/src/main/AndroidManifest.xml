@@ -5,6 +5,10 @@
     android:name="android.permission.PACKAGE_USAGE_STATS"
     tools:ignore="ProtectedPermissions" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- For covering an app. The first one is also turned on in the phone's settings. -->
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
   <!-- Lets us see the apps that can be opened, and nothing else that is installed. -->
   <queries>
@@ -15,6 +19,23 @@
   </queries>
 
   <application>
+    <activity
+      android:name=".CoverActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:screenOrientation="portrait"
+      android:taskAffinity="com.yogeshkumardev.nilayam.cover"
+      android:theme="@android:style/Theme.Material.NoActionBar"
+      tools:ignore="DiscouragedApi,LockedOrientationActivity" />
+    <service
+      android:name=".CoverService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Covers the apps a person chose to limit, once their time for the day is used up" />
+    </service>
     <receiver
       android:name=".LimitReceiver"
       android:exported="false">

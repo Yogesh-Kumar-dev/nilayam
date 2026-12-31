@@ -2,7 +2,7 @@ import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
 import { Text } from '@/shared/ui/text';
 import { Lines, Tile } from '@/shared/ui/tile';
-import { openAccessSettings, openAppInfo } from '@/shared/usage/device';
+import { openAccessSettings, openAppInfo, openCoverSettings } from '@/shared/usage/device';
 
 /** Asks for usage access, which the phone only gives through its own settings. */
 export const AccessNeeded = () => (
@@ -27,6 +27,23 @@ export const AccessNotice = () => (
   <Tile>
     <Lines title="Usage access is off" lines={['Limits can’t work without it.']} />
     <Button label="Allow" accessibilityLabel="Allow usage access" size="small" main onPress={openAccessSettings} />
+  </Tile>
+);
+
+/** Without this the person still gets the notification. */
+export const CoverNotice = () => (
+  <Tile>
+    <Lines
+      title="Covering is off"
+      lines={['Allow Nilayam to show over other apps. Until then you’ll get a notification.']}
+    />
+    <Button
+      label="Allow"
+      accessibilityLabel="Allow showing over other apps"
+      size="small"
+      main
+      onPress={openCoverSettings}
+    />
   </Tile>
 );
 

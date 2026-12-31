@@ -5,7 +5,10 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Process
+import android.provider.Settings
+import android.telecom.TelecomManager
 import java.util.Calendar
 
 /** How far before a span to start reading, to catch an app that was already open. */
@@ -37,6 +40,20 @@ object PhoneUsage {
       ?: return TimeSpent(List(bounds.size - 1) { emptyMap() }, emptySet())
     return timeSpent(screenEvents(found), bounds, now)
   }
+
+  /** The app that came to the front last in this time, or null if none did. */
+  fun lastOpened(context: Context, from: Long, to: Long): String? {
+    val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+    return manager.queryEvents(from, to)?.let { lastOpened(screenEvents(it)) }
+  }
+
+  /** Someone must always be able to call, so this app is never covered. */
+  fun isDialer(context: Context, app: String): Boolean =
+    app == (context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager)?.defaultDialerPackage
+
+  /** Turned on by the person, as covering is showing something over another app. */
+  fun canCover(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
 
   private fun screenEvents(found: UsageEvents): Sequence<ScreenEvent> = sequence {
     val event = UsageEvents.Event()

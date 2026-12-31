@@ -5,19 +5,29 @@ import { View } from 'react-native';
 import { useDb } from '@/shared/db/provider';
 import { EVERY_DAY, formatDays, formatSpan } from '@/shared/lib/dates';
 import { askToNotify } from '@/shared/notifications/device';
+import { isDialer } from '@/shared/usage/device';
 import { Button } from '@/shared/ui/button';
 import { Chip } from '@/shared/ui/chip';
-import { DeleteButton, Section, Wrap } from '@/shared/ui/form';
+import { Choices, DeleteButton, Section, Wrap } from '@/shared/ui/form';
 import { goBack } from '@/shared/ui/screen-header';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 import { Lines, Tile } from '@/shared/ui/tile';
 import { WeekdayPicker } from '@/shared/ui/weekday-picker';
 
+import { CoverNotice } from '../components/access';
 import { AppIcon } from '../components/app-icon';
 import { MAX_MINUTES, MIN_MINUTES, STEP_MINUTES, USUAL_MINUTES } from '../constants';
 import { deleteLimit, getLimits, saveLimit } from '../limits';
+import { useCanCover } from '../use-can-cover';
 import { useScreenTime } from '../use-screen-time';
+
+type Ending = 'tell' | 'cover';
+
+const ENDINGS = [
+  { value: 'tell', label: 'Just tell me' },
+  { value: 'cover', label: 'Cover the app' },
+] as const;
 
 export function LimitForm({ app, name: given }: { app?: string; name?: string }) {
   const db = useDb();
@@ -25,9 +35,12 @@ export function LimitForm({ app, name: given }: { app?: string; name?: string })
   const [saved] = useState(() => getLimits(db).find((l) => l.app === app));
   const [minutes, setMinutes] = useState<number | null>(saved?.minutes ?? null);
   const [daysMask, setDaysMask] = useState(saved?.daysMask ?? EVERY_DAY);
+  const [ending, setEnding] = useState<Ending>(saved?.cover ? 'cover' : 'tell');
+  const canCover = useCanCover();
   const name = saved?.name ?? given;
   if (!app || !name) return <Redirect href="/digital" />;
 
+  const dialer = isDialer(app);
   const today =
     time.status === 'ready' ? (time.days.at(-1)?.apps.find((a) => a.app === app)?.ms ?? 0) : null;
   // The first six days are whole, so today doesn't pull the average down.
@@ -38,7 +51,7 @@ export function LimitForm({ app, name: given }: { app?: string; name?: string })
 
   const save = async () => {
     if (minutes === null) return;
-    saveLimit(db, { app, name, minutes, daysMask });
+    saveLimit(db, { app, name, minutes, daysMask, cover: ending === 'cover' && !dialer });
     await askToNotify();
     goBack();
   };
@@ -107,10 +120,28 @@ export function LimitForm({ app, name: given }: { app?: string; name?: string })
       <Section label="On which days?" hint={formatDays(daysMask)}>
         <WeekdayPicker label="Limit it" value={daysMask} onChange={setDaysMask} />
       </Section>
-      <Text className="pt-1.5 text-sub text-muted">
-        You’ll get a notification when the time is up. The app stays open, so what you do next is
-        up to you.
-      </Text>
+      <Section label="When the time is up">
+        {dialer ? (
+          <Text className="text-sub text-muted">
+            You’ll get a notification. {name} is never covered, so you can always make a call.
+          </Text>
+        ) : (
+          <>
+            <Choices
+              label="When the time is up"
+              options={ENDINGS}
+              value={ending}
+              onChange={setEnding}
+            />
+            <Text className="text-sub text-muted">
+              {ending === 'tell'
+                ? 'You’ll get a notification. The app stays open, so what you do next is up to you.'
+                : 'Nilayam stands in front of the app until tomorrow, and tells you a little before. You can always take 5 more minutes, and calls are never covered.'}
+            </Text>
+            {ending === 'cover' && !canCover && <CoverNotice />}
+          </>
+        )}
+      </Section>
       {saved && (
         <View className="pt-3">
           <DeleteButton

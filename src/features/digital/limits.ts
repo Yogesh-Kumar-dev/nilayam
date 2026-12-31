@@ -7,14 +7,14 @@ import type { WatchedLimit } from '@/shared/usage/types';
 import { appLimits } from './schema';
 
 export type Limit = typeof appLimits.$inferSelect;
-export type LimitInput = Pick<Limit, 'app' | 'name' | 'minutes' | 'daysMask'>;
+export type LimitInput = Pick<Limit, 'app' | 'name' | 'minutes' | 'daysMask'> & { cover?: boolean };
 
 export const getLimits = (db: SyncDb): Limit[] =>
   db.select().from(appLimits).orderBy(asc(appLimits.name), asc(appLimits.app)).all();
 
 /** Adds a limit or changes the one for that app. Saving it turns it on. */
 export function saveLimit(db: SyncDb, limit: LimitInput) {
-  const values = { ...limit, enabled: true };
+  const values = { ...limit, cover: limit.cover ?? false, enabled: true };
   db.insert(appLimits)
     .values(values)
     .onConflictDoUpdate({ target: appLimits.app, set: values })
@@ -31,7 +31,13 @@ export const deleteLimit = (db: SyncDb, app: string) =>
 export const toWatch = (limits: Limit[]): WatchedLimit[] =>
   limits
     .filter((l) => l.enabled)
-    .map(({ app, name, minutes, daysMask }) => ({ app, name, minutes, days: daysMask }));
+    .map(({ app, name, minutes, daysMask, cover }) => ({
+      app,
+      name,
+      minutes,
+      days: daysMask,
+      cover,
+    }));
 
 /** Milliseconds left today, 0 once reached, or null if there is no limit today. */
 export function timeLeft(limit: Limit | undefined, spent: number, weekday: number): number | null {

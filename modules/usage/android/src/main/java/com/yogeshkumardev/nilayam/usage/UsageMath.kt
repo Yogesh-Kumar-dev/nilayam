@@ -65,6 +65,33 @@ fun timeSpent(events: Sequence<ScreenEvent>, bounds: List<Long>, now: Long): Tim
   return TimeSpent(spans, since.keys.toSet())
 }
 
+/** The app that came to the front last, or null if none did. */
+fun lastOpened(events: Sequence<ScreenEvent>): String? =
+  events.lastOrNull { it.kind == Kind.OPENED }?.app
+
+const val MORE_MINUTES = 5
+
+/** What an app may have today after a few more minutes, counted from now. */
+fun withMore(spent: Long): Long = spent + MORE_MINUTES * 60_000L
+
+/** An app that will be covered gets a word this long before, unless its limit is short. */
+const val WARN_MS = 5 * 60_000L
+
+/** Whether it's the moment to say that the time is nearly up. */
+fun isNearlyUp(limit: Long, left: Long): Boolean = left in 1..WARN_MS && limit > 2 * WARN_MS
+
+/** Time until the next thing to say about an app: the word before, or the end. */
+fun untilNext(limit: Long, left: Long, warned: Boolean): Long =
+  if (warned || left <= WARN_MS || limit <= 2 * WARN_MS) left else left - WARN_MS
+
+/** "Clipster is closed for today", "Clipster and Chatly are closed for today" */
+fun closedTitle(names: List<String>): String = when (names.size) {
+  0 -> "Nothing is closed"
+  1 -> "${names[0]} is closed for today"
+  2 -> "${names[0]} and ${names[1]} are closed for today"
+  else -> "${names.size} apps are closed for today"
+}
+
 /** An app with time left today, and whether it is open at this moment. */
 data class Left(val ms: Long, val open: Boolean)
 

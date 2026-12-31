@@ -30,10 +30,17 @@ describe('limits', () => {
     saveLimit(db, { ...clip, minutes: 30 });
     expect(getLimits(db)).toHaveLength(1);
     expect(toWatch(getLimits(db))).toEqual([
-      { app: 'a.clip', name: 'Clipster', minutes: 30, days: 127 },
+      { app: 'a.clip', name: 'Clipster', minutes: 30, days: 127, cover: false },
     ]);
     deleteLimit(db, clip.app);
     expect(getLimits(db)).toEqual([]);
+  });
+
+  it('covers an app only when asked', () => {
+    saveLimit(db, { ...clip, cover: true });
+    expect(toWatch(getLimits(db))[0].cover).toBe(true);
+    saveLimit(db, clip);
+    expect(toWatch(getLimits(db))[0].cover).toBe(false);
   });
 
   it('refuses a limit without days or time', () => {

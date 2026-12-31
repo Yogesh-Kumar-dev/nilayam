@@ -32,6 +32,34 @@ class UsageMathTest {
   @Test fun aStopWithoutAPauseStillCloses() =
     assertEquals(mapOf("a" to 8L), minutes(spent(on("a", 0), stop("a", 8))))
 
+  @Test fun findsTheAppInFront() {
+    assertEquals("b", lastOpened(sequenceOf(on("a", 0), pause("a", 1), on("b", 1), pause("a", 2), off(3))))
+    assertEquals(null, lastOpened(sequenceOf(pause("a", 1), stop("a", 2))))
+  }
+
+  @Test fun moreTimeCountsFromNow() =
+    assertEquals(55 * MIN, withMore(50 * MIN))
+
+  @Test fun saysSoFiveMinutesBefore() {
+    assertEquals(40 * MIN, untilNext(45 * MIN, 45 * MIN, warned = false))
+    assertEquals(45 * MIN, untilNext(45 * MIN, 45 * MIN, warned = true))
+    assertEquals(3 * MIN, untilNext(45 * MIN, 3 * MIN, warned = false))
+    assertEquals(true, isNearlyUp(45 * MIN, 5 * MIN))
+    assertEquals(false, isNearlyUp(45 * MIN, 6 * MIN))
+    assertEquals(false, isNearlyUp(45 * MIN, 0))
+  }
+
+  @Test fun aShortLimitHasNoWordBefore() {
+    assertEquals(10 * MIN, untilNext(10 * MIN, 10 * MIN, warned = false))
+    assertEquals(false, isNearlyUp(10 * MIN, 4 * MIN))
+  }
+
+  @Test fun namesWhatIsClosed() {
+    assertEquals("A is closed for today", closedTitle(listOf("A")))
+    assertEquals("A and B are closed for today", closedTitle(listOf("A", "B")))
+    assertEquals("3 apps are closed for today", closedTitle(listOf("A", "B", "C")))
+  }
+
   @Test fun screenOffClosesEverything() {
     val result = spent(on("a", 0), off(12), now = 500)
     assertEquals(mapOf("a" to 12L), minutes(result))

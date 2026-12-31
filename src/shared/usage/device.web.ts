@@ -14,6 +14,7 @@ const APPS: PhoneApp[] = [
 ];
 const MINUTES = [45, 38, 22, 17, 12, 6, 4, 0.5];
 let access = false;
+let cover = false;
 
 export const isSupported = true;
 export const hasAccess = () => access;
@@ -22,6 +23,12 @@ export const openAccessSettings = () => {
   document.dispatchEvent(new Event('visibilitychange'));
 };
 export const openAppInfo = () => {};
+export const canCover = () => cover;
+export const openCoverSettings = () => {
+  cover = true;
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+export const isDialer = (_app: string) => false;
 export const getApps = async () => APPS;
 export const getUsage = async (bounds: number[]): Promise<Spent[]> =>
   bounds.slice(1).map((end, i) => {
