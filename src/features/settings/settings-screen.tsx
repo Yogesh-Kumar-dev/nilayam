@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { createdAt as madeAt, runtimeVersion as build } from 'expo-updates';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { getFamilyName } from '@/features/family/family-name';
@@ -9,6 +10,7 @@ import { Face } from '@/features/household/components/face';
 import { getLastBackup } from '@/shared/backup/last';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
+import { addWidget, isSupported } from '@/shared/home/device';
 import { dayKey, formatDay, formatTime, minuteOf } from '@/shared/lib/dates';
 import { Section } from '@/shared/ui/form';
 import { Icon } from '@/shared/ui/icon';
@@ -18,6 +20,7 @@ import { Lines, Row, Tile } from '@/shared/ui/tile';
 
 export function SettingsScreen() {
   const db = useDb();
+  const [help, setHelp] = useState(false);
   const you = useQuery(getFamily).you;
   const familyName = useQuery(getFamilyName);
   const { at: backupAt } = useQuery(getLastBackup);
@@ -48,6 +51,20 @@ export function SettingsScreen() {
         lines={['Medicines, chores, water and dates']}
         onPress={() => router.push('/reminder-settings')}
       />
+      {isSupported && (
+        <Row
+          title="Home screen widget"
+          lines={['The next meal, and a button for water']}
+          onPress={() => {
+            if (!addWidget()) setHelp(true);
+          }}
+        />
+      )}
+      {help && (
+        <Text className="px-1 text-sub text-muted">
+          Hold an empty part of your home screen, tap Widgets, and look for Nilayam.
+        </Text>
+      )}
       <Section
         label="Your data"
         hint="Everything is stored encrypted on this phone and is never sent anywhere."

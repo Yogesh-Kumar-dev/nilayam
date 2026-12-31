@@ -1,0 +1,5 @@
+<resources>
+  <string name="widget_name">Next meal and water</string>
+  <string name="widget_about">What’s next to eat, and a button for each glass of water</string>
+  <string name="widget_empty">Open Nilayam once to fill this</string>
+</resources>

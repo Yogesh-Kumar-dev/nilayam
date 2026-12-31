@@ -17,6 +17,7 @@ import android.os.Vibrator
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Rings until it is answered or its time is up. Android needs a service for that. */
@@ -54,30 +55,48 @@ class RingService : Service() {
       .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nilayam:alarm")
       .apply { acquire(length + 5_000) }
     try {
-      playBell()
+      play(next.optString("sound"))
     } catch (error: Exception) {
       // Without sound there is still the screen and the vibration.
       Log.w("NilayamAlarms", "Could not play the bell", error)
     }
-    if (next.optBoolean("vibrate", true)) vibrate()
+    if (next.optBoolean("vibrate", true)) vibrate(next.optJSONArray("pattern"))
     handler.postDelayed({ finish(leaveNotice = true) }, length)
     return START_NOT_STICKY
   }
 
-  private fun playBell() {
-    val sound = resources.openRawResourceFd(R.raw.bell)
-    val bell = MediaPlayer()
-    bell.setAudioAttributes(
-      AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ALARM)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-        .build()
-    )
-    bell.setDataSource(sound.fileDescriptor, sound.startOffset, sound.length)
-    sound.close()
-    bell.isLooping = true
-    bell.setVolume(volumeAt(0), volumeAt(0))
-    bell.prepare()
+  private fun prepared(from: MediaPlayer.() -> Unit): MediaPlayer {
+    val player = MediaPlayer()
+    try {
+      player.setAudioAttributes(
+        AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_ALARM)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+          .build()
+      )
+      player.from()
+      player.isLooping = true
+      player.setVolume(volumeAt(0), volumeAt(0))
+      player.prepare()
+      return player
+    } catch (error: Exception) {
+      player.release()
+      throw error
+    }
+  }
+
+  /** The app can keep another sound in a file, so changing it doesn't need a new build. */
+  private fun play(path: String) {
+    val bell = try {
+      if (path.isEmpty()) null else prepared { setDataSource(path) }
+    } catch (error: Exception) {
+      Log.w("NilayamAlarms", "Could not play the chosen sound", error)
+      null
+    } ?: prepared {
+      val sound = resources.openRawResourceFd(R.raw.bell)
+      setDataSource(sound.fileDescriptor, sound.startOffset, sound.length)
+      sound.close()
+    }
     bell.start()
     player = bell
     val began = SystemClock.elapsedRealtime()
@@ -91,9 +110,11 @@ class RingService : Service() {
   }
 
   @Suppress("DEPRECATION")
-  private fun vibrate() {
+  private fun vibrate(chosen: JSONArray?) {
     // Once for each ring of the bell.
-    val pattern = longArrayOf(50, 260, 1_140, 260, 1_090)
+    val usual = longArrayOf(50, 260, 1_140, 260, 1_090)
+    val pattern = chosen?.takeIf { it.length() > 1 }
+      ?.let { all -> LongArray(all.length()) { all.getLong(it) } } ?: usual
     val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     val asAlarm = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

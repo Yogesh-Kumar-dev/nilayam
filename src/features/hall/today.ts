@@ -5,7 +5,7 @@ import { getChores, type ChoreNow } from '@/features/household/chores';
 import { describeYears, getUpcoming } from '@/features/household/dates';
 import { getAllDues, whenDue, willRenew } from '@/features/household/things';
 import { getWeek, type PlannedPlace } from '@/features/meals/plan/plans';
-import { getNotes, getTable } from '@/features/meals/table';
+import { getNotes, getTable, type Table } from '@/features/meals/table';
 import { daysOf, getRegulars } from '@/features/money/regulars';
 import { getEnding } from '@/features/papers/papers';
 import { getWaterSettings } from '@/features/reminders/settings';
@@ -25,7 +25,7 @@ import type { RoomName } from '@/shared/theme/colors';
 import type { IconName } from '@/shared/ui/icon';
 
 /** A meal is still the next one for this long after its time. */
-const STILL_EATING = 60;
+export const STILL_EATING = 60;
 const SOON = 7;
 /** Something nobody renewed stops being news after this. */
 const LATE = 30;
@@ -68,9 +68,13 @@ export type Hall = {
   soon: Soon[];
 };
 
-function nextMeal(db: SyncDb, today: string, minute: number): Hall['meal'] {
+export function nextMeal(
+  db: SyncDb,
+  today: string,
+  minute: number,
+  table: Table = getTable(db, getDiet(db)),
+): Hall['meal'] {
   const diet = getDiet(db);
-  const table = getTable(db, diet);
   for (const day of [today, addDays(today, 1)]) {
     const week = mondayOf(day);
     const { plan, places } = getWeek(db, week, diet, table);
