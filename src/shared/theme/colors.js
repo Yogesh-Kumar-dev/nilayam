@@ -42,8 +42,8 @@ const rooms = {
   household: {
     accent: '#F5A6A0',
     tint: '#FDE6E3',
-    walls: ['#F5A6A0', '#F4C0CE', '#F9C5A0'],
-    shades: ['#E38C86', '#DD9CAF', '#E8AC82'],
+    walls: ['#F5A6A0', '#F4C0CE', '#F9C5A0', '#E3B4D6'],
+    shades: ['#E38C86', '#DD9CAF', '#E8AC82', '#C896BA'],
   },
   digital: {
     accent: '#BCAEF0',

@@ -4,9 +4,11 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { AppState, Linking, Platform } from 'react-native';
 
 // Our own module, in `modules/secure-screen`.
-const screen = requireOptionalNativeModule<{ setSecure(on: boolean): Promise<void> }>(
-  'NilayamSecureScreen',
-);
+const screen = requireOptionalNativeModule<{
+  setSecure(on: boolean): Promise<void>;
+  clearClipboardAfter(milliseconds: number): void;
+  keepClipboard(): void;
+}>('NilayamSecureScreen');
 
 /** Whether the phone has a PIN, pattern, password or fingerprint. */
 export const hasPhoneLock = async () =>
@@ -30,14 +32,17 @@ export const openLockSettings = () =>
 export const setSecure = async (on: boolean) => screen?.setSecure(on);
 
 const CLEAR_AFTER_MS = 30_000;
+/** From another app we can't see what is on the clipboard, so leave longer to paste. */
+const CLEAR_AWAY_AFTER_MS = 60_000;
 let copied: { text: string; timer: ReturnType<typeof setTimeout> } | null = null;
 
 /**
- * Copies without a preview on screen. Timers stop while Nilayam is in the background,
- * so clearing it can wait until the person comes back.
+ * Copies without a preview on screen, then clears it. Timers stop while Nilayam is in
+ * the background, so the phone clears it itself if the person hasn't come back.
  */
 export async function copySecret(text: string) {
   await Clipboard.setStringAsync(text, { android: { isSensitive: true } });
+  screen?.clearClipboardAfter(CLEAR_AWAY_AFTER_MS);
   if (copied) clearTimeout(copied.timer);
   copied = { text, timer: setTimeout(clearCopied, CLEAR_AFTER_MS) };
 }
@@ -52,6 +57,7 @@ async function clearCopied(triesLeft = 5) {
     return;
   }
   // Anything copied since then is not ours to clear.
+  screen?.keepClipboard();
   if (found === copied.text) await Clipboard.setStringAsync('');
   copied = null;
 }

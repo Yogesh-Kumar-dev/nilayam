@@ -101,8 +101,8 @@ function Password({ id }: { id: number }) {
       </Detail>
       <Text accessibilityLiveRegion="polite" className="px-0.5 text-sub text-muted">
         {copied === 'password'
-          ? 'Copied. We’ll clear it when you come back to Nilayam.'
-          : 'A copied password is cleared when you come back to Nilayam.'}
+          ? 'Copied. We’ll clear it within a minute.'
+          : 'A copied password is cleared within a minute.'}
       </Text>
       {note !== '' && (
         <Detail label="Note">

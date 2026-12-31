@@ -24,3 +24,14 @@ export const DUE_NOTICES = [
   { bit: 1, days: 0, label: 'On the day', when: 'today' },
 ] as const;
 export const USUAL_NOTICES = 8 | 4 | 1;
+
+export const CONTACT_GROUPS = ['help', 'health', 'people', 'places'] as const;
+export type ContactGroup = (typeof CONTACT_GROUPS)[number];
+export const groupLabels: Record<ContactGroup, string> = {
+  help: 'Help',
+  health: 'Health',
+  people: 'People',
+  places: 'Places',
+};
+/** For police, fire and ambulance anywhere in India. */
+export const EMERGENCY = '112';

@@ -13,6 +13,7 @@ import { Chip } from '@/shared/ui/chip';
 import { goBack } from '@/shared/ui/screen-header';
 import { TimeSheet } from '@/shared/ui/time-sheet';
 
+import { getContacts } from '../contacts';
 import { DATE_KINDS, NOTICES, type DateKind } from '../constants';
 import { deleteSpecialDate, getSpecialDates, nextOn, saveSpecialDate } from '../dates';
 
@@ -34,6 +35,8 @@ export function DateForm({ id }: { id?: number }) {
   const [year, setYear] = useState(saved?.year ? String(saved.year) : '');
   const [notices, setNotices] = useState(saved?.notices ?? 1);
   const [minuteOfDay, setMinute] = useState(saved?.minuteOfDay ?? 540);
+  const [people] = useState(() => getContacts(db).filter((c) => c.group === 'people'));
+  const [contactId, setContact] = useState(saved?.contactId ?? null);
   const [sheet, setSheet] = useState<'date' | 'time' | null>(null);
   // A new key each time one opens, so the sheet starts from the current value.
   const [opened, setOpened] = useState(0);
@@ -76,6 +79,7 @@ export function DateForm({ id }: { id?: number }) {
         year: kind === 'other' || year === '' ? null : Number(year),
         notices,
         minuteOfDay,
+        contactId: kind === 'other' ? null : contactId,
       },
       id,
     );
@@ -99,6 +103,24 @@ export function DateForm({ id }: { id?: number }) {
         onChange={setName}
         placeholder={kind === 'other' ? 'Such as moving day' : 'A name'}
       />
+      {kind !== 'other' && people.length > 0 && (
+        <Section label="Are they in your contacts?" hint="Then you can call them on the day.">
+          <Wrap>
+            {people.map((p) => (
+              <Chip
+                key={p.id}
+                label={p.name}
+                on={p.id === contactId}
+                role="checkbox"
+                onPress={() => {
+                  setContact(p.id === contactId ? null : p.id);
+                  if (!name.trim()) setName(p.name);
+                }}
+              />
+            ))}
+          </Wrap>
+        </Section>
+      )}
       <ValueRow label="Date" value={on ? formatDay(on) : 'Choose'} onPress={() => openSheet('date')} />
       {kind !== 'other' && (
         <Field

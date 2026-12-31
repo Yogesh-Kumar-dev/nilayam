@@ -54,6 +54,7 @@ const date = (o: Partial<SpecialDateInput> = {}): SpecialDateInput => ({
   year: 1998,
   notices: 1,
   minuteOfDay: 540,
+  contactId: null,
   ...o,
 });
 

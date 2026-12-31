@@ -6,7 +6,7 @@ It has four modules so far:
 
 - **Meals**: swipe on the dishes you like, choose what goes with them, and get a plan for the week.
 - **Health**: keep track of health issues and medicines, tick off each dose, and keep foods you avoid out of your meals.
-- **Household**: the things you own, chores and special dates, with someone at the door when it's time.
+- **Household**: the things you own, chores, special dates and useful contacts, with someone at the door when it's time.
 - **Digital**: see your screen time, set daily limits for any app, and keep your passwords behind your fingerprint.
 
 ## Status
@@ -36,7 +36,9 @@ Early development. So far:
 
 - A page for each thing you own, with what is due, its history and what that cost. 32 common things have their own picture
 
-Next: contacts and addresses in Household, then a Money module.
+- The few contacts and addresses a home depends on, picked one at a time from the phone without access to the rest, and linked to the things and health issues they help with
+
+Next: photos of papers for each thing, then a Money module.
 
 ## Run it
 

@@ -31,7 +31,7 @@ type Props<T extends string> = {
 };
 
 /**
- * A module. Each part is a room: at the top you stand inside it, and its side
+ * A module. Each part is a room: at the top you stand inside it, and its
  * doors lead to the others. Scrolling swaps the room for a slim row of doors.
  */
 export function RoomsScreen<T extends string>({ room, title, tabs, value, onChange, extra, children }: Props<T>) {

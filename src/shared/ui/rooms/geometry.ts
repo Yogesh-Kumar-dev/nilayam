@@ -10,13 +10,29 @@ export const DOOR_PANELS = 'M22 128V110C22 78 82 88 82 120V126ZM22 212V186L82 16
 /** The floor seen through an open door. */
 export const DOOR_FLOOR = 'M11 231 93 180 92 170 12 214Z';
 
-export type Side = 'left' | 'right';
+/** The small door in the back wall, for the room straight ahead when there are four. */
+export const BACK_DOOR = { x: 217, y: 91, width: 62, height: 80 };
+export const BACK_DOOR_SHAPE = 'M217 171V122a31 31 0 0 1 62 0V171Z';
+export const BACK_DOOR_PANEL = 'M222 148v-25a26 26 0 0 1 52 0v25Z';
 
-/** Which rooms the side doors lead to. With two rooms, one wall has a window instead. */
+export type Side = 'left' | 'right' | 'ahead';
+
+/**
+ * Which rooms the doors lead to. With two rooms, one wall has a window instead. With
+ * four, the one that isn't next door is straight ahead.
+ */
 export function neighbours(index: number, count: number): Record<Side, number | null> {
-  if (count < 2) return { left: null, right: null };
-  if (count === 2) return index === 0 ? { left: null, right: 1 } : { left: 0, right: null };
-  return { left: (index + count - 1) % count, right: (index + 1) % count };
+  if (count < 2) return { left: null, right: null, ahead: null };
+  if (count === 2) {
+    return index === 0
+      ? { left: null, right: 1, ahead: null }
+      : { left: 0, right: null, ahead: null };
+  }
+  return {
+    left: (index + count - 1) % count,
+    right: (index + 1) % count,
+    ahead: count === 4 ? (index + 2) % count : null,
+  };
 }
 
 /** Walking through a door, in milliseconds. */

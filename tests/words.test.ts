@@ -27,7 +27,12 @@ describe('side doors', () => {
   });
 
   it('puts a window where a second door would be', () => {
-    expect(neighbours(0, 2)).toEqual({ left: null, right: 1 });
-    expect(neighbours(1, 2)).toEqual({ left: 0, right: null });
+    expect(neighbours(0, 2)).toEqual({ left: null, right: 1, ahead: null });
+    expect(neighbours(1, 2)).toEqual({ left: 0, right: null, ahead: null });
+  });
+
+  it('put the fourth room straight ahead', () => {
+    expect(neighbours(0, 4)).toEqual({ left: 3, right: 1, ahead: 2 });
+    expect(neighbours(3, 4)).toEqual({ left: 2, right: 0, ahead: 1 });
   });
 });

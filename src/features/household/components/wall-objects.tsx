@@ -1,4 +1,4 @@
-import { G, parse, Path, Rect } from 'react-native-svg';
+import { Circle, G, parse, Path, Rect } from 'react-native-svg';
 
 import { useQuery } from '@/shared/db/use-query';
 import { colors } from '@/shared/theme/colors';
@@ -46,3 +46,14 @@ export function ThingsObject() {
     </G>
   );
 }
+
+/** An address book with a map pin on it. */
+export const ContactsObject = () => (
+  <G stroke={colors.foreground} strokeWidth={3} strokeLinejoin="round">
+    <Path d="M158 96h58a8 8 0 0 1 8 8v52a8 8 0 0 1-8 8h-58Z" fill={colors.background} />
+    <Path d="M158 96h11v68h-11Z" fill="#E0685F" />
+    <Path d="M224 108h7v11h-7M224 126h7v11h-7M224 144h7v11h-7" fill={colors.lit} />
+    <Path d="M197 149c9-10 14-16 14-23a14 14 0 0 0-28 0c0 7 5 13 14 23Z" fill="#7FB6E6" />
+    <Circle cx={197} cy={126} r={4.5} fill={colors.background} />
+  </G>
+);

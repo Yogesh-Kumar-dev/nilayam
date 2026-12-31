@@ -70,6 +70,7 @@ type FieldProps = {
   placeholder: string;
   multiline?: boolean;
   number?: boolean;
+  phone?: boolean;
   /** Kept exactly as typed: no capitals, corrections or suggestions. */
   exact?: boolean;
   /** Shows dots instead. */
@@ -87,6 +88,7 @@ export function Field({
   placeholder,
   multiline,
   number,
+  phone,
   exact,
   hidden,
   maxLength = multiline ? 500 : 60,
@@ -113,7 +115,7 @@ export function Field({
         {...(exact && EXACT)}
         secureTextEntry={hidden}
         multiline={multiline}
-        keyboardType={number ? 'number-pad' : 'default'}
+        keyboardType={number ? 'number-pad' : phone ? 'phone-pad' : 'default'}
         className={`min-h-9 pb-2 pt-0.5 text-title text-foreground outline-none ${
           value ? 'font-semibold' : 'font-regular'
         }`}

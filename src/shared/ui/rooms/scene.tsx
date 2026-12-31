@@ -8,6 +8,9 @@ import { useRoom } from '@/shared/theme/room';
 
 import { Text } from '../text';
 import {
+  BACK_DOOR,
+  BACK_DOOR_PANEL,
+  BACK_DOOR_SHAPE,
   DOOR,
   DOOR_FLOOR,
   DOOR_PANELS,
@@ -19,6 +22,8 @@ import {
 } from './geometry';
 
 const SIDES = ['left', 'right'] as const;
+/** What you walk towards. */
+const THROUGH: Record<Side, string> = { left: '13% 62%', right: '87% 62%', ahead: '64% 58%' };
 const MIRROR = `matrix(-1 0 0 1 ${GRID.width} 0)`;
 
 function progress(time: number, [from, to]: readonly [number, number]) {
@@ -77,7 +82,7 @@ export function Scene({
     }
     return { opacity: 1, transform: [{ scale: 1 }] };
   });
-  const origin = leaving === 'left' ? '13% 62%' : leaving === 'right' ? '87% 62%' : '50% 72%';
+  const origin = leaving ? THROUGH[leaving] : '50% 72%';
 
   return (
     <Animated.View
@@ -110,7 +115,15 @@ export function Scene({
               </G>
             );
           })}
-          {object}
+          {doors.ahead === null ? (
+            object
+          ) : (
+            <>
+              {/* Smaller, to make room for the door beside it. */}
+              <G transform="translate(40.5 58) scale(0.64)">{object}</G>
+              <Path d={BACK_DOOR_SHAPE} fill={colors.background} />
+            </>
+          )}
         </Svg>
       </View>
       <View
@@ -148,6 +161,19 @@ export function Scene({
           />
         );
       })}
+      {doors.ahead !== null && (
+        <BackDoor
+          name={names[doors.ahead]}
+          color={shades[doors.ahead]}
+          panel={walls[doors.ahead]}
+          across={width / GRID.width}
+          down={scale}
+          top={top}
+          time={time}
+          opening={leaving === 'ahead'}
+          onPress={() => doors.ahead !== null && onEnter(doors.ahead, 'ahead')}
+        />
+      )}
     </Animated.View>
   );
 }
@@ -160,7 +186,7 @@ const Window = () => (
 );
 
 type DoorProps = {
-  side: Side;
+  side: 'left' | 'right';
   name: string;
   color: string;
   panel: string;
@@ -172,13 +198,18 @@ type DoorProps = {
   onPress: () => void;
 };
 
-function Door({ side, name, color, panel, across, down, top, time, opening, onPress }: DoorProps) {
-  const width = DOOR.width * across;
-  const height = DOOR.height * down;
-  const swing = useAnimatedStyle(() => {
+/** Swings on its hinge, and stays a little in view. */
+function useSwing(time: SharedValue<number>, opening: boolean) {
+  return useAnimatedStyle(() => {
     const p = opening ? 1 - (1 - progress(time.get(), WALK.swing)) ** 2 : 0;
     return { transform: [{ scaleX: 1 - p * 0.88 }] };
   });
+}
+
+function Door({ side, name, color, panel, across, down, top, time, opening, onPress }: DoorProps) {
+  const width = DOOR.width * across;
+  const height = DOOR.height * down;
+  const swing = useSwing(time, opening);
   return (
     <Pressable
       accessibilityRole="tab"
@@ -208,6 +239,46 @@ function Door({ side, name, color, panel, across, down, top, time, opening, onPr
           <Text
             maxFontSizeMultiplier={1.1}
             className={`text-center font-bold text-foreground ${name.length > 8 ? 'text-meta' : 'text-sub'}`}
+          >
+            {name}
+          </Text>
+        </View>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function BackDoor({ name, color, panel, across, down, top, time, opening, onPress }: Omit<DoorProps, 'side'>) {
+  const width = BACK_DOOR.width * across;
+  const height = BACK_DOOR.height * down;
+  const swing = useSwing(time, opening);
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityLabel={name}
+      accessibilityState={{ selected: false }}
+      onPress={onPress}
+      hitSlop={6}
+      className="absolute active:opacity-80"
+      style={{ left: BACK_DOOR.x * across, top: top + BACK_DOOR.y * down, width, height }}
+    >
+      <Animated.View style={[{ width, height, transformOrigin: 'left' }, swing]}>
+        <Svg
+          width={width}
+          height={height}
+          viewBox={`${BACK_DOOR.x} ${BACK_DOOR.y} ${BACK_DOOR.width} ${BACK_DOOR.height}`}
+          preserveAspectRatio="none"
+        >
+          <Path d={BACK_DOOR_SHAPE} fill={color} />
+          <Path d={BACK_DOOR_PANEL} fill={panel} />
+          <Circle cx={271} cy={158} r={3.5} fill={colors.foreground} />
+        </Svg>
+        <View className="absolute inset-x-0 items-center" style={{ top: '39%' }}>
+          <Text
+            maxFontSizeMultiplier={1}
+            numberOfLines={1}
+            className="font-bold text-fine text-foreground"
+            style={{ fontSize: Math.min(13, 13 * across) }}
           >
             {name}
           </Text>

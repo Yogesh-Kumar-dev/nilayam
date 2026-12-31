@@ -54,6 +54,14 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": false,
+          "microphonePermission": false,
+          "cameraPermission": "Allow Nilayam to photograph papers you want to keep."
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

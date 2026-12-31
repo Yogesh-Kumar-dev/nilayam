@@ -11,7 +11,9 @@ import {
 
 import { RINGS } from '@/features/reminders/constants';
 
-import { CHORE_OUTCOMES, CHORE_UNITS, DATE_KINDS, THING_KINDS } from './constants';
+import { healthIssues } from '@/features/health/schema';
+
+import { CHORE_OUTCOMES, CHORE_UNITS, CONTACT_GROUPS, DATE_KINDS, THING_KINDS } from './constants';
 
 /** What the person owns: vehicles, homes, appliances and so on. */
 export const things = sqliteTable(
@@ -100,6 +102,76 @@ export const thingHistory = sqliteTable(
   ],
 );
 
+/** The few people and places a home depends on. Never a copy of the phone's contacts. */
+export const contacts = sqliteTable(
+  'contacts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    group: text('group', { enum: CONTACT_GROUPS }).notNull(),
+    name: text('name').notNull(),
+    /** What they do or who they are, such as "Plumber" or "Aunt". */
+    role: text('role').notNull().default(''),
+    address: text('address').notNull().default(''),
+    mapLink: text('map_link'),
+    note: text('note').notNull().default(''),
+    createdAt: integer('created_at').notNull().default(sql`(unixepoch())`),
+  },
+  (t) => [
+    check('contacts_name_ck', sql`length(trim(${t.name})) > 0`),
+    check('contacts_link_ck', sql`${t.mapLink} is null or ${t.mapLink} like 'https://%'`),
+  ],
+);
+
+export const contactPhones = sqliteTable(
+  'contact_phones',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    contactId: integer('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    /** Such as "Mobile" or "Clinic". */
+    label: text('label').notNull(),
+    number: text('number').notNull(),
+  },
+  (t) => [
+    index('contact_phones_contact_idx').on(t.contactId),
+    check('contact_phones_number_ck', sql`length(trim(${t.number})) > 0`),
+  ],
+);
+
+/** Who looks after what. */
+export const contactThings = sqliteTable(
+  'contact_things',
+  {
+    contactId: integer('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    thingId: integer('thing_id')
+      .notNull()
+      .references(() => things.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.contactId, t.thingId] }),
+    index('contact_things_thing_idx').on(t.thingId),
+  ],
+);
+
+export const contactIssues = sqliteTable(
+  'contact_issues',
+  {
+    contactId: integer('contact_id')
+      .notNull()
+      .references(() => contacts.id, { onDelete: 'cascade' }),
+    issueId: integer('issue_id')
+      .notNull()
+      .references(() => healthIssues.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.contactId, t.issueId] }),
+    index('contact_issues_issue_idx').on(t.issueId),
+  ],
+);
+
 /** Birthdays, anniversaries and anything else that comes round every year. */
 export const specialDates = sqliteTable(
   'special_dates',
@@ -114,6 +186,8 @@ export const specialDates = sqliteTable(
     /** Bits from `NOTICES`. 0 is no reminder. */
     notices: integer('notices').notNull().default(1),
     minuteOfDay: integer('minute_of_day').notNull().default(540),
+    /** Whose day it is, to call them from here. */
+    contactId: integer('contact_id').references(() => contacts.id, { onDelete: 'set null' }),
     createdAt: integer('created_at').notNull().default(sql`(unixepoch())`),
   },
   (t) => [

@@ -34,7 +34,7 @@ export function SlimDoors({ module, names, index, width, top, shown, onEnter }: 
   const slide = useAnimatedStyle(() => ({
     transform: [{ translateY: (down.get() - 1) * (height + 12) }],
   }));
-  const doorWidth = ((names.length > 2 ? 92 : 124) * Math.min(width, 430)) / GRID.width;
+  const doorWidth = ((names.length > 3 ? 74 : names.length > 2 ? 92 : 124) * Math.min(width, 430)) / GRID.width;
 
   return (
     <Animated.View
@@ -85,6 +85,8 @@ function SlimDoor({ name, color, width, open, reachable, onPress }: DoorProps) {
   const label = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, swing.get() * 2) }));
   // On a narrow phone two words need two lines.
   const paddingTop = name.includes(' ') && width < 86 ? 20 : 30;
+  // Four doors leave less room for each name.
+  const size = width < 70 ? 'text-fine' : width < 80 ? 'text-meta' : 'text-sub';
   return (
     <Pressable
       accessibilityRole="tab"
@@ -98,13 +100,13 @@ function SlimDoor({ name, color, width, open, reachable, onPress }: DoorProps) {
         className="absolute inset-0 items-center overflow-hidden rounded-t-[40px] bg-background"
         style={{ paddingTop }}
       >
-        <Text maxFontSizeMultiplier={1.1} className="text-center font-bold text-sub text-foreground">
+        <Text maxFontSizeMultiplier={1.1} className={`text-center font-bold text-foreground ${size}`}>
           {name}
         </Text>
       </View>
       <Animated.View style={[styles.leaf, { backgroundColor: color, paddingTop }, leaf]}>
         <Animated.View style={label}>
-          <Text maxFontSizeMultiplier={1.1} className="text-center font-semibold text-sub text-foreground">
+          <Text maxFontSizeMultiplier={1.1} className={`text-center font-semibold text-foreground ${size}`}>
             {name}
           </Text>
         </Animated.View>

@@ -6,12 +6,15 @@ import { BlockedNotice } from '@/features/reminders/components/blocked-notice';
 import { getReminderSettings } from '@/features/reminders/settings';
 import { useQuery } from '@/shared/db/use-query';
 import { dayOfMonth, formatDay } from '@/shared/lib/dates';
+import { dial } from '@/shared/lib/open';
 import { useNotificationStatus } from '@/shared/notifications/use-status';
 import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
+import { IconButton } from '@/shared/ui/icon-button';
 import { Text } from '@/shared/ui/text';
 import { GroupTitle, Lines, Tile } from '@/shared/ui/tile';
 
+import { getContacts } from '../contacts';
 import { describeYears, getUpcoming, type Upcoming } from '../dates';
 
 const SOON = 30;
@@ -27,8 +30,9 @@ function awayText(days: number): string {
 
 export function DatesTab({ today }: { today: string }) {
   const { status, refresh } = useNotificationStatus();
-  const { dates, remind } = useQuery((d) => ({
+  const { dates, remind, numbers } = useQuery((d) => ({
     dates: getUpcoming(d, today),
+    numbers: new Map(getContacts(d).map((c) => [c.id, c.phones[0]?.number])),
     remind: getReminderSettings(d).dates,
   }));
 
@@ -57,7 +61,11 @@ export function DatesTab({ today }: { today: string }) {
           <Fragment key={label}>
             <GroupTitle label={label} />
             {items.map((date) => (
-              <DateTile key={date.id} date={date} />
+              <DateTile
+                key={date.id}
+                date={date}
+                number={date.contactId ? numbers.get(date.contactId) : undefined}
+              />
             ))}
           </Fragment>
         ),
@@ -67,7 +75,7 @@ export function DatesTab({ today }: { today: string }) {
   );
 }
 
-function DateTile({ date }: { date: Upcoming }) {
+function DateTile({ date, number }: { date: Upcoming; number?: string }) {
   const { id, name, kind, year, on, daysAway } = date;
   const years = describeYears(kind, year, on)?.toLowerCase();
   const about = `${kindText[kind]}${years ? `, ${years}` : ''}`;
@@ -89,6 +97,9 @@ function DateTile({ date }: { date: Upcoming }) {
       <Text className={`text-sub ${daysAway === 0 ? 'font-semibold text-foreground' : 'text-muted'}`}>
         {awayText(daysAway)}
       </Text>
+      {number && daysAway === 0 && (
+        <IconButton icon="call" label={`Call ${name}`} onPress={() => dial(number)} />
+      )}
     </Tile>
   );
 }

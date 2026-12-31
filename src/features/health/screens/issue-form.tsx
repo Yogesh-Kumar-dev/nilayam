@@ -4,6 +4,8 @@ import { Keyboard, View } from 'react-native';
 
 import { AVOIDABLES, type Avoidable } from '@/features/meals/constants';
 import { avoidableLabels } from '@/features/meals/labels';
+import { ContactRow } from '@/features/household/components/contact-row';
+import { getContactsForIssue } from '@/features/household/contacts';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { formatDayFrom } from '@/shared/lib/dates';
@@ -14,7 +16,7 @@ import { Button } from '@/shared/ui/button';
 import { Chip } from '@/shared/ui/chip';
 import { goBack } from '@/shared/ui/screen-header';
 import { Text } from '@/shared/ui/text';
-import { Row } from '@/shared/ui/tile';
+import { GroupTitle, Row } from '@/shared/ui/tile';
 
 import { ISSUE_KINDS } from '../constants';
 import { deleteIssue, getIssues, saveIssue, type IssueInput } from '../issues';
@@ -47,6 +49,8 @@ export function IssueForm({ id }: { id?: number }) {
   // A new key each time it opens, so the sheet starts from the current value.
   const [opened, setOpened] = useState(0);
   const medicines = useQuery((d) => (id ? getMedicines(d).filter((m) => m.issueId === id) : []));
+
+  const contacts = useQuery((d) => (id ? getContactsForIssue(d, id) : []));
 
   if (id !== undefined && !saved) return <Redirect href="/health" />;
 
@@ -156,6 +160,10 @@ export function IssueForm({ id }: { id?: number }) {
               side={describeCourse(m, today)}
               onPress={() => router.push({ pathname: '/medicine', params: { id: String(m.id) } })}
             />
+          ))}
+          {contacts.length > 0 && <GroupTitle label="Who to call" />}
+          {contacts.map((c) => (
+            <ContactRow key={c.id} contact={c} />
           ))}
           <View className="gap-2.5 pt-3">
             {!issue.endedOn && (

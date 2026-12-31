@@ -9,16 +9,17 @@ import { useMinute } from '@/shared/lib/use-minute';
 import { useToday } from '@/shared/lib/use-today';
 import { colors } from '@/shared/theme/colors';
 import { Button } from '@/shared/ui/button';
-import { IconButton } from '@/shared/ui/icon-button';
+import { CopyTile } from '@/shared/ui/copy-tile';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 import { GroupTitle, Lines, Row, Tile } from '@/shared/ui/tile';
 import { Windows } from '@/shared/ui/windows';
-import { copyText } from '@/shared/vault/device';
 
 import { doneWord, kindLabels } from '../catalogue';
 import { describeRepeat, getChores } from '../chores';
+import { ContactRow } from '../components/contact-row';
 import { Picture } from '../components/picture';
+import { getContactsFor } from '../contacts';
 import {
   describeDue,
   getDetails,
@@ -29,7 +30,6 @@ import {
   isSoon,
   nextOf,
   whenDue,
-  type Detail,
   type Due,
   type Past,
 } from '../things';
@@ -55,10 +55,11 @@ function Page({ id }: { id: number }) {
       inside: getInside(d, id).map((t) => ({ ...t, next: nextOf(getDues(d, t.id), today) })),
       chores: getChores(d, now).filter((c) => c.thingId === id),
       past: getPast(d, id),
+      contacts: getContactsFor(d, id),
     };
   });
   const [all, setAll] = useState(false);
-  const { thing, home, details, dues, inside, chores, past } = found;
+  const { thing, home, details, dues, inside, chores, past, contacts } = found;
   if (!thing) return null;
 
   const params = { thing: String(id) };
@@ -91,8 +92,17 @@ function Page({ id }: { id: number }) {
       }
     >
       {details.map((d) => (
-        <DetailTile key={d.id} detail={d} />
+        <CopyTile key={d.id} label={d.label} value={d.value} />
       ))}
+
+      <GroupTitle label="Who to call" />
+      {contacts.map((c) => (
+        <ContactRow key={c.id} contact={c} />
+      ))}
+      <Button
+        label="Add someone to call"
+        onPress={() => router.push({ pathname: '/edit-contact', params })}
+      />
 
       {dues.length > 0 && <GroupTitle label="What’s due" />}
       {dues.map((due) => (
@@ -146,26 +156,6 @@ function Page({ id }: { id: number }) {
         onPress={() => router.push({ pathname: '/history', params })}
       />
     </TaskScreen>
-  );
-}
-
-function DetailTile({ detail: { label, value } }: { detail: Detail }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Tile className="min-h-[66px] flex-row items-center gap-2 rounded-2xl py-2.5 pl-3.5 pr-2.5">
-      <View className="flex-1">
-        <Text className="text-meta text-muted">{label}</Text>
-        <Text className="font-semibold text-title text-foreground">{value}</Text>
-      </View>
-      <IconButton
-        icon={copied ? 'check' : 'copy'}
-        label={`Copy the ${label.toLowerCase()}`}
-        onPress={async () => {
-          await copyText(value);
-          setCopied(true);
-        }}
-      />
-    </Tile>
   );
 }
 

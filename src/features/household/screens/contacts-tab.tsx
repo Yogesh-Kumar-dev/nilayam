@@ -1,0 +1,75 @@
+import { router } from 'expo-router';
+import { Fragment, useState } from 'react';
+
+import { useQuery } from '@/shared/db/use-query';
+import { dial } from '@/shared/lib/open';
+import { rooms } from '@/shared/theme/colors';
+import { Button } from '@/shared/ui/button';
+import { Empty } from '@/shared/ui/empty';
+import { Field } from '@/shared/ui/form';
+import { Text } from '@/shared/ui/text';
+import { GroupTitle, Lines, Tile } from '@/shared/ui/tile';
+
+import { ContactRow } from '../components/contact-row';
+import { CONTACT_GROUPS, EMERGENCY, groupLabels } from '../constants';
+import { getContacts } from '../contacts';
+
+/** From here on, finding one by eye takes too long. */
+const MANY = 8;
+const add = () => router.push('/edit-contact');
+
+export function ContactsTab() {
+  const contacts = useQuery(getContacts);
+  const [search, setSearch] = useState('');
+  const wanted = search.trim().toLowerCase();
+  const found = contacts.filter((c) => `${c.name}\n${c.role}`.toLowerCase().includes(wanted));
+
+  return (
+    <>
+      <Tile color={rooms.household.walls[3]}>
+        <Lines title="Emergency" lines={[`${EMERGENCY}, for police, fire or ambulance`]} />
+        <Button
+          label="Call"
+          accessibilityLabel={`Call ${EMERGENCY}`}
+          size="small"
+          main
+          onPress={() => dial(EMERGENCY)}
+        />
+      </Tile>
+      {contacts.length === 0 ? (
+        <Empty
+          title="Only the ones you need"
+          text="Keep the few people and places your home depends on, such as a doctor or a plumber."
+          action={{ label: 'Add a contact', onPress: add }}
+        />
+      ) : (
+        <>
+          {contacts.length >= MANY && (
+            <Field
+              label="Find someone"
+              value={search}
+              onChange={setSearch}
+              placeholder="A name or what they do"
+              exact
+            />
+          )}
+          {found.length === 0 && (
+            <Text className="py-4 text-center text-body text-muted">Nobody with that name.</Text>
+          )}
+          {CONTACT_GROUPS.map((group) => {
+            const items = found.filter((c) => c.group === group);
+            return items.length === 0 ? null : (
+              <Fragment key={group}>
+                <GroupTitle label={groupLabels[group]} />
+                {items.map((c) => (
+                  <ContactRow key={c.id} contact={c} />
+                ))}
+              </Fragment>
+            );
+          })}
+          <Button label="Add a contact" main onPress={add} />
+        </>
+      )}
+    </>
+  );
+}

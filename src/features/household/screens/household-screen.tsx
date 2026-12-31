@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { useToday } from '@/shared/lib/use-today';
 import { RoomsScreen } from '@/shared/ui/rooms';
 
-import { ChoresObject, DatesObject, ThingsObject } from '../components/wall-objects';
+import { ChoresObject, ContactsObject, DatesObject, ThingsObject } from '../components/wall-objects';
 import { ChoresTab } from './chores-tab';
+import { ContactsTab } from './contacts-tab';
 import { DatesTab } from './dates-tab';
 import { ThingsTab } from './things-tab';
 
-type Tab = 'things' | 'chores' | 'dates';
-const toTab = (tab?: string): Tab => (tab === 'chores' || tab === 'dates' ? tab : 'things');
+type Tab = 'things' | 'chores' | 'dates' | 'contacts';
+const toTab = (tab?: string): Tab => (tab === 'chores' || tab === 'dates' || tab === 'contacts' ? tab : 'things');
 
 export function HouseholdScreen() {
   const today = useToday();
@@ -32,12 +33,14 @@ export function HouseholdScreen() {
         { key: 'things', label: 'Things', object: <ThingsObject /> },
         { key: 'chores', label: 'Chores', object: <ChoresObject /> },
         { key: 'dates', label: 'Dates', object: <DatesObject /> },
+        { key: 'contacts', label: 'Contacts', object: <ContactsObject /> },
       ]}
       value={tab}
       onChange={setTab}
     >
       {tab === 'dates' && <DatesTab today={today} />}
       {tab === 'chores' && <ChoresTab today={today} />}
+      {tab === 'contacts' && <ContactsTab />}
       {tab === 'things' && <ThingsTab today={today} />}
     </RoomsScreen>
   );
