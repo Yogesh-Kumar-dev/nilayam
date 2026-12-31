@@ -7,7 +7,7 @@ import { hasPlan } from '../plan/plans';
 import { NextWeek } from './next-week';
 import { ThisWeek } from './this-week';
 
-export function WeekTab({ today }: { today: string }) {
+export function WeekTab({ today, onDishes }: { today: string; onDishes: () => void }) {
   const [next, setNext] = useState(false);
   const monday = mondayOf(today);
   const planned = useQuery((d) => hasPlan(d, monday));
@@ -15,6 +15,6 @@ export function WeekTab({ today }: { today: string }) {
   return planned && next ? (
     <NextWeek week={addDays(monday, 7)} onBack={() => setNext(false)} />
   ) : (
-    <ThisWeek today={today} onNext={() => setNext(true)} />
+    <ThisWeek today={today} onNext={() => setNext(true)} onDishes={onDishes} />
   );
 }

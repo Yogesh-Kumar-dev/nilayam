@@ -13,6 +13,7 @@
 - Dishes are added in the seed data, never by the person in the app. A changed catalogue loads by itself. Never change an id: likes and plans point to it, so rename only the `name`.
 - Every dish, side and curry also has a Telugu name in `seed/telugu.ts`, and a test fails without one. Read names through `getNamer`, which puts the chosen language first, and show `other` too wherever there is room. This is the dish's own data. If the app's words are ever translated, that is separate.
 - `Text` changes to the Telugu font and taller lines by itself. A new text size needs adding to its list.
+- `getMealCards` leaves out what the cook doesn't make (`not_cooked`). The same goes for its sides. Only the master list, `DishesScreen`, reads `getEveryCard` and `getEverySide`.
 - Show dishes through `getSuitability`, or `getTable` once others eat here too, so diets and foods to avoid always apply.
 - Never guess a dose, a time or how long to take a medicine, and never hide a dose already taken.
 - Notifications are planned in `reminders/plan.ts` from the database alone, then `sync.ts` makes the phone match. Never schedule one from a screen. A new kind of reminder goes in the plan.
@@ -41,7 +42,7 @@
 - Money is counted in paise. A regular's days are worked out from its start, prices and exceptions, never written down one by one, so a change of price keeps the past.
 - What a thing costs lives in its history. `getSpent` reads it from there, so never save it as an expense too.
 - `useQuery` runs again when the data changes, not when its inputs do. Give the component a `key` for those.
-- Devotion is a room in Household with its own feature folder and colours. It suits any faith: nothing is filled in, no text ships with it, and its door can be taken away without losing anything.
+- Devotion is a room in Household with its own feature folder and colours. It suits any faith: nothing is filled in, and no text ships with it. Every household has its door, used or not.
 - A lamp is only for today, and older ones are cleared. Never add streaks, scores or a history of what someone prays, and never put a reading's name in a notification.
 - Festivals have no built-in dates, because many move each year. The person sets each one.
 - A reading's pages are loaded one at a time with `getReadingPage`. Lists and the form use the small ones.

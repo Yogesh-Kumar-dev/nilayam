@@ -42,7 +42,7 @@ export function TurnScreen({ meal, person }: Props) {
     return { eater: found, turn: found && getTurn(db, table, found, meal) };
   });
   const [who, setWho] = useState<'they' | 'you' | null>(null);
-  if (!eater || !turn) return <Redirect href="/table" />;
+  if (!eater || !turn) return <Redirect href="/" />;
   const { them } = wordsFor(eater.person?.gender ?? null);
 
   if (who) {

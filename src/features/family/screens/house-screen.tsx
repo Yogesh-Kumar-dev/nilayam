@@ -12,6 +12,7 @@ import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 import { Lines, Tile } from '@/shared/ui/tile';
 
+import { callFamily, getFamilyName } from '../family-name';
 import { drawHouse, HOUSE } from '../house';
 import { bracketOf, describeRelation, getFamily, type Person } from '../people';
 
@@ -25,17 +26,18 @@ const open = (p: Person) => router.push({ pathname: '/person', params: { id: Str
 export function HouseScreen() {
   const { width } = useWindowDimensions();
   const { people, kin, you } = useQuery(getFamily);
+  const name = useQuery(getFamilyName);
   const [chosen, setChosen] = useState<number | null>(null);
   if (!you) {
     return (
       <TaskScreen
         room="people"
-        title="The family house"
+        title={callFamily(name)}
         scroll={false}
         footer={<Button label="Add someone" main onPress={add} />}
       >
         <ScrollView contentContainerClassName="gap-3 pb-3 pt-3.5">
-          <House people={[NOBODY]} width={width} chosen={null} onChoose={add} />
+          <House name={name} people={[NOBODY]} width={width} chosen={null} onChoose={add} />
           <Text className="px-6 text-center text-body text-muted">
             Start with anyone: your mother, your son, your husband. Everyone finds their own floor.
           </Text>
@@ -47,7 +49,7 @@ export function HouseScreen() {
   return (
     <TaskScreen
       room="people"
-      title="The family house"
+      title={callFamily(name)}
       action={{ label: 'Add', onPress: add }}
       scroll={false}
       footer={
@@ -68,6 +70,7 @@ export function HouseScreen() {
     >
       <ScrollView contentContainerClassName="pb-3 pt-3.5">
         <House
+          name={name}
           people={people}
           kin={kin}
           you={you.id}
@@ -92,6 +95,7 @@ const NOBODY: Shown = {
 };
 
 type HouseProps = {
+  name: string;
   people: readonly Shown[];
   kin?: Parameters<typeof drawHouse>[0];
   you?: number;
@@ -109,7 +113,7 @@ const ALONE: Parameters<typeof drawHouse>[0] = {
   descendants: () => new Map(),
 };
 
-function House({ people, kin = ALONE, you = 0, width, chosen, onChoose }: HouseProps) {
+function House({ name, people, kin = ALONE, you = 0, width, chosen, onChoose }: HouseProps) {
   const house = drawHouse(
     kin,
     you,
@@ -153,6 +157,26 @@ function House({ people, kin = ALONE, you = 0, width, chosen, onChoose }: HouseP
           />
           <Path d={house.lines.join('')} fill="none" stroke={colors.foreground} strokeWidth={2.5} />
         </Svg>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={name ? `Family name, ${name}` : 'Give the family a name'}
+          onPress={() => router.push('/family-name')}
+          hitSlop={10}
+          className="absolute items-center self-center active:opacity-70"
+          // Low in the roof, where it is widest.
+          style={{ top: roof - 34, maxWidth: w * 0.5 }}
+        >
+          <View className="rounded-md border-2 border-foreground bg-background px-2.5">
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1}
+              className={`text-foreground ${name ? 'font-display text-title' : 'font-medium text-meta'}`}
+            >
+              {name || 'Add a family name'}
+            </Text>
+          </View>
+        </Pressable>
         {house.rooms.map(({ id, x, y }) => {
           const p = people.find((q) => q.id === id);
           return p ? (

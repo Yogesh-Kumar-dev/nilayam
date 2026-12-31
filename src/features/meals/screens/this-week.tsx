@@ -36,7 +36,9 @@ import { warningText } from '../labels';
 import { getSuitability } from '../suitability';
 import { getNotes, getTable, getVisitors, joinNames, setHome, type Notes } from '../table';
 
-export function ThisWeek({ today, onNext }: { today: string; onNext: () => void }) {
+type Props = { today: string; onNext: () => void; onDishes: () => void };
+
+export function ThisWeek({ today, onNext, onDishes }: Props) {
   const db = useDb();
   const week = mondayOf(today);
   // Days gone by are left as they were.
@@ -101,7 +103,7 @@ export function ThisWeek({ today, onNext }: { today: string; onNext: () => void 
         <Row
           title={`${joinNames(silent)} ${silent.length === 1 ? 'hasn’t' : 'haven’t'} said what they like yet`}
           lines={['Ask them, and the week can suit them too']}
-          onPress={() => router.push('/table')}
+          onPress={onDishes}
         />
       )}
       {better.length > 0 && <BetterTile week={week} better={better} />}

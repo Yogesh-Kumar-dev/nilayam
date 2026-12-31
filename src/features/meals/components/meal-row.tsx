@@ -1,4 +1,5 @@
 import { memo, type ReactNode } from 'react';
+import { View } from 'react-native';
 
 import { Lines, Tile } from '@/shared/ui/tile';
 
@@ -21,14 +22,23 @@ export function CardPlate({ card, size }: { card: MealCard; size: number }) {
 export const describeSelection = (card: MealCard) =>
   listBeside([...card.options, ...card.along].filter((o) => o.isDefault));
 
-type Props = { card: MealCard; detail?: string; action?: ReactNode };
+type Props = {
+  card: MealCard;
+  detail?: string;
+  action?: ReactNode;
+  /** Faded, for one that is turned off. */
+  quiet?: boolean;
+};
 
-export const MealRow = memo(function MealRow({ card, detail, action }: Props) {
+export const MealRow = memo(function MealRow({ card, detail, action, quiet }: Props) {
   return (
     <Tile className="flex-row items-center gap-3 py-2 pl-2.5 pr-3.5">
-      <CardPlate card={card} size={54} />
+      <View style={{ opacity: quiet ? 0.45 : 1 }}>
+        <CardPlate card={card} size={54} />
+      </View>
       <Lines
         title={card.name}
+        quiet={quiet}
         lines={[card.other, ...(detail ? [detail] : [card.about, describeSelection(card)])]}
       />
       {action}

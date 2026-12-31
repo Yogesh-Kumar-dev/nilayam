@@ -5,6 +5,15 @@ import { contacts } from '@/features/household/schema';
 import type { Allergen, Diet } from '@/features/meals/constants';
 import { mealFromCard, mealKey, type Meal } from '@/features/meals/plan/fill';
 import {
+  getBaseExtras,
+  getEveryCard,
+  getEverySide,
+  getMealCards,
+  setCooked,
+} from '@/features/meals/queries';
+import { appMeta } from '@/shared/db/schema';
+import {
+  fillGaps,
   getBetterMeals,
   getWeek,
   isLeft,
@@ -369,6 +378,79 @@ describe('planning for everyone', () => {
   it('asks for more picks when more people have to agree', () => {
     expect([1, 2, 3, 4, 6].map((n) => goalFor(n, 'lunch'))).toEqual([7, 10, 12, 15, 15]);
     expect(goalFor(4, 'snack')).toBe(7);
+  });
+});
+
+describe('what the cook makes', () => {
+  it('leaves everything while it is off, and comes back as it was', () => {
+    const arjun = add('Arjun');
+    like('rajma', 'dal-tadka');
+    saveAnswer(db, arjun, curry('rajma'), true);
+    planWeek(db, WEEK, 'nonveg', () => 0.5);
+    saveMeal(db, { week: WEEK, weekday: 0, slotId: 'lunch', meal: onRice('rajma'), scope: 'week' });
+    const seen = () => {
+      const t = table();
+      const has = (cards: readonly { id: string }[]) => cards.some((c) => c.id === 'rajma');
+      return [
+        has(getMealCards(db, 'lunch')),
+        has(getPicks(db, 'nonveg').lunch),
+        has(t.cards.lunch),
+        has(getTurn(db, t, t.eaters[1], 'lunch').all),
+        getWeek(db, WEEK, 'nonveg').places.some((p) => p.meal?.mainId === 'rajma'),
+      ];
+    };
+    expect(seen()).toEqual([true, true, true, true, true]);
+
+    setCooked(db, 'rajma', false);
+    setCooked(db, 'rajma', false);
+    expect(seen()).toEqual([false, false, false, false, false]);
+    expect(getEveryCard(db, 'lunch').some((c) => c.id === 'rajma')).toBe(true);
+    fillGaps(db, WEEK, 'nonveg');
+    expect(seen()[4]).toBe(false);
+
+    // An update to the dishes doesn't turn it on again.
+    db.update(appMeta).set({ value: '0' }).where(eq(appMeta.key, 'meals.catalogue_version')).run();
+    seedMeals(db);
+    expect(seen()[0]).toBe(false);
+
+    setCooked(db, 'rajma', true);
+    expect(seen().slice(0, 4)).toEqual([true, true, true, true]);
+    expect(table().eaters[1].answers.has('curry:rajma')).toBe(true);
+  });
+});
+
+describe('sides that aren’t made', () => {
+  it('leave every card and plate, and the dish stays', () => {
+    const arjun = add('Arjun');
+    saveLike(db, 'lunch', curry('rajma'), ['rice'], ['curd', 'avakaya']);
+    saveLike(db, 'breakfast', dish('idli'), ['coconut-chutney', 'karam-podi']);
+    saveAnswer(db, arjun, curry('rajma'), true, { sides: ['rice', 'curd'] });
+    planWeek(db, WEEK, 'nonveg', () => 0.5);
+    const plate = (slot: string) =>
+      getWeek(db, WEEK, 'nonveg').places.find((p) => p.weekday === 0 && p.slotId === slot)?.meal
+        ?.extraIds;
+    expect(plate('lunch')).toEqual(['curd', 'avakaya']);
+
+    ['curd', 'karam-podi'].forEach((id) => setCooked(db, id, false));
+    expect(plate('lunch')).toEqual(['avakaya']);
+    expect(plate('breakfast')).toEqual(['coconut-chutney']);
+    const idli = getMealCards(db, 'breakfast').find((c) => c.id === 'idli')!;
+    expect(idli.options.some((o) => o.id === 'karam-podi')).toBe(false);
+    expect(getBaseExtras(db).some((e) => e.id === 'curd')).toBe(false);
+    expect([...table().eaters[1].answers.get('curry:rajma')!.sides]).toEqual(['rice']);
+
+    ['curd', 'karam-podi'].forEach((id) => setCooked(db, id, true));
+    expect(plate('lunch')).toEqual(['curd', 'avakaya']);
+  });
+
+  it('are listed apart from the curries, and sambar is one switch for both', () => {
+    const ids = getEverySide(db).map((s) => s.id);
+    expect(ids).toEqual(expect.arrayContaining(['palli-chutney', 'kandi-podi', 'appadam']));
+    expect(ids).not.toContain('sambar');
+    setCooked(db, 'sambar', false);
+    expect(getMealCards(db, 'lunch').some((c) => c.id === 'sambar')).toBe(false);
+    const idli = getMealCards(db, 'breakfast').find((c) => c.id === 'idli')!;
+    expect(idli.options.some((o) => o.id === 'sambar')).toBe(false);
   });
 });
 

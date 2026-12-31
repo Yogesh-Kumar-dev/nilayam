@@ -2,12 +2,14 @@ import { ScrollView } from 'react-native';
 
 import { Chip } from '@/shared/ui/chip';
 
-import { MEAL_TYPES, type MealType } from '../constants';
-import { mealLabels } from '../labels';
+type Props<T extends string> = {
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+};
 
-type Props = { value: MealType; onChange: (value: MealType) => void };
-
-export function MealTabs({ value, onChange }: Props) {
+/** One row of choices that scrolls sideways. */
+export function MealTabs<T extends string>({ options, value, onChange }: Props<T>) {
   return (
     <ScrollView
       horizontal
@@ -17,13 +19,13 @@ export function MealTabs({ value, onChange }: Props) {
       className="shrink-0 grow-0"
       contentContainerClassName="gap-2 px-4 pb-1 pt-[18px]"
     >
-      {MEAL_TYPES.map((meal) => (
+      {options.map((o) => (
         <Chip
-          key={meal}
-          label={mealLabels[meal]}
-          on={meal === value}
+          key={o.value}
+          label={o.label}
+          on={o.value === value}
           role="radio"
-          onPress={() => onChange(meal)}
+          onPress={() => onChange(o.value)}
         />
       ))}
     </ScrollView>

@@ -9,6 +9,7 @@ import { Icon } from '@/shared/ui/icon';
 import { Text } from '@/shared/ui/text';
 import { GroupTitle, Lines, Tile } from '@/shared/ui/tile';
 
+import { callFamily, getFamilyName } from '../family-name';
 import { floorsOf } from '../kin';
 import { getFamily } from '../people';
 
@@ -17,6 +18,7 @@ const openHouse = () => router.push('/family');
 /** The nearest ones first, and the way into the house. */
 export function FamilyRow() {
   const { people, kin, you } = useQuery(getFamily);
+  const name = useQuery(getFamilyName);
   const others = people.filter((p) => p.family === 'kin' && !p.passed);
   const floors = you
     ? new Set(
@@ -58,7 +60,7 @@ export function FamilyRow() {
       <Tile onPress={openHouse} className="flex-row items-center gap-3 px-3.5 py-2.5">
         <SmallHouse />
         <Lines
-          title="The family house"
+          title={callFamily(name)}
           lines={[
             people.length > 1
               ? `${people.length} people on ${floors} ${floors === 1 ? 'floor' : 'floors'}`

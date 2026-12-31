@@ -7,6 +7,7 @@ import { addDays, hasDay } from '@/shared/lib/dates';
 import { ALONG, type Diet } from '../constants';
 import { planEntries, planEntryDishes, planEntryPairings, weekPlans } from '../schema';
 import type { CardRef } from '../preferences';
+import { getNotCooked } from '../queries';
 import { forPlan, getTable, type Table } from '../table';
 import { fillPlaces, mealKey, sameMeal, type Meal, type Place } from './fill';
 import { getSlots, type Slot } from './slots';
@@ -88,19 +89,24 @@ function readMeals(db: SyncDb, planId: number): Map<string, Meal> {
 
 /**
  * A meal that nobody at home eats reads as empty: swiped away as "never", outside
- * the diet, or left out for a health issue. One that suits someone stays. Sides
+ * the diet, or left out for a health issue. So does one the cook doesn't make. One that suits someone stays. Sides
  * that suit nobody are dropped from the plate. The rows stay, so changing any of
  * those brings the meal back.
  */
 function readWeek(db: SyncDb, plan: Plan | null, table: Table): Week {
   const meals = plan ? readMeals(db, plan.id) : new Map<string, Meal>();
   const slots = getSlots(db).filter((s) => s.enabled);
+  const off = getNotCooked(db);
   const places = [0, 1, 2, 3, 4, 5, 6].flatMap((weekday) =>
     slots
       .filter((slot) => hasDay(slot.daysMask, weekday))
       .map((slot) => {
         const saved = meals.get(placeKey({ weekday, slotId: slot.id }));
-        const meal = saved && !table.isNever(mealKey(saved)) ? table.fits.meal(saved) : null;
+        const main = saved && (saved.mainId ?? saved.dishIds[0]);
+        const meal =
+          saved && main && !off.has(main) && !table.isNever(mealKey(saved))
+            ? table.fits.meal({ ...saved, extraIds: saved.extraIds.filter((id) => !off.has(id)) })
+            : null;
         return {
           weekday,
           slotId: slot.id,

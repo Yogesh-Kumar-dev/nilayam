@@ -10,6 +10,6 @@ export default function TurnRoute() {
   return isTableMeal(meal) && id !== undefined ? (
     <TurnScreen key={`${meal}:${id}`} meal={meal} person={id} />
   ) : (
-    <Redirect href="/table" />
+    <Redirect href="/" />
   );
 }

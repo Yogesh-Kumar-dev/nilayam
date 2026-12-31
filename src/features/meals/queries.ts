@@ -4,7 +4,7 @@ import type { SyncDb } from '@/shared/db/types';
 
 import { ALONG, type CardKind, type Diet, type MealType } from './constants';
 import { getNamer, type BothNames } from './names';
-import { dishes, dishMealTypes, dishPairings, pairings } from './schema';
+import { dishes, dishMealTypes, dishPairings, notCooked, pairings } from './schema';
 
 export type CardOption = BothNames & { id: string; isDefault: boolean };
 /** A side for rice or roti, with the bases it suits. */
@@ -27,7 +27,58 @@ export type MealCard = {
   along: BaseExtra[];
 };
 
+/** The ids of every dish, curry and side that isn't made here. */
+export const getNotCooked = (db: SyncDb): Set<string> =>
+  new Set(
+    db
+      .select()
+      .from(notCooked)
+      .all()
+      .map((r) => r.itemId),
+  );
+
+export function setCooked(db: SyncDb, itemId: string, on: boolean) {
+  if (on) db.delete(notCooked).where(eq(notCooked.itemId, itemId)).run();
+  else db.insert(notCooked).values({ itemId }).onConflictDoNothing().run();
+}
+
+/** The dishes for a meal that the cook makes, with the sides there are. */
 export function getMealCards(db: SyncDb, mealType: MealType): MealCard[] {
+  const off = getNotCooked(db);
+  const isOn = ({ id }: { id: string }) => !off.has(id);
+  return getEveryCard(db, mealType)
+    .filter(isOn)
+    .map((c) => ({ ...c, options: c.options.filter(isOn), along: c.along.filter(isOn) }));
+}
+
+/** Everything that only goes beside something else, as a bowl of its own. */
+export function getEverySide(db: SyncDb): MealCard[] {
+  const both = getNamer(db);
+  const uses = db
+    .select({ id: dishPairings.pairingId, role: dishPairings.role })
+    .from(dishPairings)
+    .all();
+  const mains = new Set(uses.filter((u) => u.role === 'main').map((u) => u.id));
+  const sides = new Set(uses.filter((u) => !mains.has(u.id)).map((u) => u.id));
+  return db
+    .select()
+    .from(pairings)
+    .all()
+    .filter((p) => sides.has(p.id))
+    .map((p) => ({
+      kind: 'curry' as const,
+      id: p.id,
+      ...both(p),
+      about: p.about,
+      diet: p.diet,
+      options: [],
+      along: [],
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The whole catalogue for a meal. Only for the list where dishes are turned on and off. */
+export function getEveryCard(db: SyncDb, mealType: MealType): MealCard[] {
   const both = getNamer(db);
   const dishRows = db
     .select({ dish: dishes })
@@ -134,5 +185,6 @@ export function getBaseExtras(db: SyncDb): BaseExtra[] {
       });
     }
   }
-  return [...extras.values()];
+  const off = getNotCooked(db);
+  return [...extras.values()].filter((e) => !off.has(e.id));
 }
