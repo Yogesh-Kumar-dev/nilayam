@@ -112,7 +112,7 @@ export function DishesTab() {
       />
       <LinkRow label="All dishes, and what the cook makes" onPress={() => router.push('/dishes')} />
       <LinkRow
-        label="What you eat, and dish names"
+        label="Diet and dish names"
         detail={dietLabels[diet]}
         onPress={() => router.push('/meal-choices')}
       />

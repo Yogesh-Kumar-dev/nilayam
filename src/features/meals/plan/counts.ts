@@ -11,6 +11,6 @@ export function countPicks(places: readonly Place[], picks: Picks): Counts {
   return Object.fromEntries(MEAL_TYPES.map((meal) => [meal, count(meal)])) as Counts;
 }
 
-/** Whether filling would change anything: an empty meal with picks to use. */
+/** Whether filling would change anything: a meal not decided yet with picks to use. */
 export const canFill = (places: readonly Place[], picks: Picks) =>
-  places.some((p) => p.meal === null && picks[p.mealType].length > 0);
+  places.some((p) => p.meal === null && !p.off && picks[p.mealType].length > 0);

@@ -1,1 +1,1 @@
-export { MealsScreen as default } from '@/features/meals/screens/meals-screen';
+export { HallScreen as default } from '@/features/hall/hall-screen';

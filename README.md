@@ -22,10 +22,13 @@ Early development. So far:
 - Your picks for each meal, and a list of dishes you never want
 - A veg, egg or everything setting
 - A weekly plan filled from your picks. Repeats are kept apart and change their sides
+- Opens in the hall: the next meal, medicines, water, chores and what is coming up, from every room
+- Take a dish off a day: leave it to decide later, or say nobody is cooking and why, if you like
 - Everyone who lives with you says what they eat, on your phone or through you. The week starts from what all of you like, then takes turns
 - Breakfast items at night for whoever has them, planned for everyone if you all do
 - Swap only the meals that don’t suit someone, once the others have answered
 - See at a glance what everyone at home likes
+- A photo for everyone, cropped from any photo they are in
 - One family name on the front of the family house
 - A master list to turn off the dishes and sides your cook doesn’t make
 - Notes on each meal: who eats it, who doesn’t and who is allergic
@@ -90,6 +93,7 @@ npm test
 ```
 src/
   app/                 routes only
+  features/hall/      what needs someone today, from every room
   features/meals/
     art/               the drawings, as data
     components/

@@ -9,7 +9,7 @@ import { planEntries, planEntryDishes, planEntryPairings, weekPlans } from '../s
 import type { CardRef } from '../preferences';
 import { getNotCooked } from '../queries';
 import { forPlan, getTable, type Table } from '../table';
-import { fillPlaces, mealKey, sameMeal, type Meal, type Place } from './fill';
+import { fillPlaces, mealKey, sameChoice, type Choice, type Meal, type Place } from './fill';
 import { getSlots, type Slot } from './slots';
 
 type Plan = typeof weekPlans.$inferSelect;
@@ -21,8 +21,13 @@ export type Week = {
 };
 
 const placeKey = (p: { weekday: number; slotId: string }) => `${p.weekday}:${p.slotId}`;
+const placeOf = (key: string) => {
+  const split = key.indexOf(':');
+  return { weekday: Number(key.slice(0, split)), slotId: key.slice(split + 1) };
+};
 const cardOf = (meal: Meal): CardRef =>
   meal.mainId ? { kind: 'curry', id: meal.mainId } : { kind: 'dish', id: meal.dishIds[0] };
+const choiceOf = ({ meal, off }: Place): Choice | null => (meal ? { meal } : off ? { off } : null);
 const nextMonday = (week: string) => addDays(week, 7);
 
 // ------------------------------------------------------------ Finding a plan
@@ -53,12 +58,16 @@ const planFor = (db: SyncDb, week: string) => planStarting(db, week, false) ?? u
 
 // ------------------------------------------------------------------- Reading
 
-function readMeals(db: SyncDb, planId: number): Map<string, Meal> {
-  const meals = new Map<string, Meal>();
+function readChoices(db: SyncDb, planId: number): Map<string, Choice> {
+  const choices = new Map<string, Choice>();
   const byEntry = new Map<number, Meal>();
   for (const entry of db.select().from(planEntries).where(eq(planEntries.planId, planId)).all()) {
+    if (entry.off) {
+      choices.set(placeKey(entry), { off: entry.off });
+      continue;
+    }
     const meal: Meal = { dishIds: [], mainId: null, extraIds: [] };
-    meals.set(placeKey(entry), meal);
+    choices.set(placeKey(entry), { meal });
     byEntry.set(entry.id, meal);
   }
   for (const { row } of db
@@ -84,7 +93,7 @@ function readMeals(db: SyncDb, planId: number): Map<string, Meal> {
   for (const meal of byEntry.values()) {
     meal.extraIds.sort((a, b) => ALONG.indexOf(a) - ALONG.indexOf(b));
   }
-  return meals;
+  return choices;
 }
 
 /**
@@ -94,14 +103,15 @@ function readMeals(db: SyncDb, planId: number): Map<string, Meal> {
  * those brings the meal back.
  */
 function readWeek(db: SyncDb, plan: Plan | null, table: Table): Week {
-  const meals = plan ? readMeals(db, plan.id) : new Map<string, Meal>();
+  const choices = plan ? readChoices(db, plan.id) : new Map<string, Choice>();
   const slots = getSlots(db).filter((s) => s.enabled);
   const off = getNotCooked(db);
   const places = [0, 1, 2, 3, 4, 5, 6].flatMap((weekday) =>
     slots
       .filter((slot) => hasDay(slot.daysMask, weekday))
       .map((slot) => {
-        const saved = meals.get(placeKey({ weekday, slotId: slot.id }));
+        const choice = choices.get(placeKey({ weekday, slotId: slot.id }));
+        const saved = choice && 'meal' in choice ? choice.meal : null;
         const main = saved && (saved.mainId ?? saved.dishIds[0]);
         const meal =
           saved && main && !off.has(main) && !table.isNever(mealKey(saved))
@@ -113,6 +123,7 @@ function readWeek(db: SyncDb, plan: Plan | null, table: Table): Week {
           mealType: slot.mealType,
           slot,
           meal,
+          off: choice && 'off' in choice ? choice.off : null,
         };
       }),
   );
@@ -141,10 +152,10 @@ export function getChanges(
 ): Set<string> {
   const before = addDays(week, -7);
   const usual = readWeek(db, usualPlan(db, before) ?? planFor(db, before), table).places;
-  const usualMeals = new Map(usual.map((p) => [placeKey(p), p.meal]));
+  const usualChoices = new Map(usual.map((p) => [placeKey(p), choiceOf(p)]));
   return new Set(
     getWeek(db, week, diet, table)
-      .places.filter((p) => !sameMeal(p.meal, usualMeals.get(placeKey(p))))
+      .places.filter((p) => !sameChoice(choiceOf(p), usualChoices.get(placeKey(p))))
       .map(placeKey),
   );
 }
@@ -153,7 +164,13 @@ export const isChanged = (changes: Set<string>, place: Place) => changes.has(pla
 
 // ------------------------------------------------------------------- Writing
 
-function writeMeal(db: SyncDb, planId: number, at: Pick<Place, 'weekday' | 'slotId'>, meal: Meal) {
+/** Null leaves it undecided. */
+function writeChoice(
+  db: SyncDb,
+  planId: number,
+  at: Pick<Place, 'weekday' | 'slotId'>,
+  choice: Choice | null,
+) {
   db.delete(planEntries)
     .where(
       and(
@@ -163,6 +180,14 @@ function writeMeal(db: SyncDb, planId: number, at: Pick<Place, 'weekday' | 'slot
       ),
     )
     .run();
+  if (!choice) return;
+  if ('off' in choice) {
+    db.insert(planEntries)
+      .values({ planId, weekday: at.weekday, slotId: at.slotId, off: choice.off })
+      .run();
+    return;
+  }
+  const { meal } = choice;
   const { id: entryId } = db
     .insert(planEntries)
     .values({ planId, weekday: at.weekday, slotId: at.slotId })
@@ -195,50 +220,54 @@ function newPlan(
     .get().id;
 }
 
-function copyMeals(db: SyncDb, fromId: number, toId: number) {
-  for (const [key, meal] of readMeals(db, fromId)) {
-    const split = key.indexOf(':');
-    writeMeal(
-      db,
-      toId,
-      { weekday: Number(key.slice(0, split)), slotId: key.slice(split + 1) },
-      meal,
-    );
-  }
+function copyChoices(db: SyncDb, fromId: number, toId: number) {
+  for (const [key, choice] of readChoices(db, fromId)) writeChoice(db, toId, placeOf(key), choice);
 }
 
 function fillPlan(db: SyncDb, plan: Plan, diet: Diet, random?: () => number) {
   const table = getTable(db, diet);
   const { places } = readWeek(db, plan, table);
   for (const place of fillPlaces(places, forPlan(table), random)) {
-    writeMeal(db, plan.id, place, place.meal);
+    writeChoice(db, plan.id, place, { meal: place.meal });
   }
 }
 
 /**
  * Plans a week from your picks, replacing what was there. The first plan
  * repeats. After that it is for this week only, unless a plan that repeats
- * already starts that week.
+ * already starts that week. Meals nobody is cooking stay that way.
  */
 export function planWeek(db: SyncDb, week: string, diet: Diet, random?: () => number) {
   db.transaction((tx) => {
     const oneOff = planStarting(tx, week, false);
     const repeating = planStarting(tx, week, true);
     const repeats = !oneOff && (repeating !== null || !latestRepeating(tx, week));
+    const current = planFor(tx, week);
+    const offs = current
+      ? [...readChoices(tx, current.id)].filter(([, choice]) => 'off' in choice)
+      : [];
     newPlan(tx, week, repeats, repeating?.endsBefore);
     const plan = planStarting(tx, week, repeats);
+    if (plan) offs.forEach(([key, choice]) => writeChoice(tx, plan.id, placeOf(key), choice));
     if (plan) fillPlan(tx, plan, diet, random);
   });
 }
 
-/** Fills only the empty meals of a week, from a day on. Weeks before it stay as they were. */
+/**
+ * Fills only what isn't decided in a week, from a day on. Weeks before it stay as they
+ * were. One left open just for this week is filled just for this week.
+ */
 export function fillGaps(db: SyncDb, week: string, diet: Diet, from = 0, random?: () => number) {
   db.transaction((tx) => {
     const table = getTable(tx, diet);
     const { places } = getWeek(tx, week, diet, table);
-    for (const p of fillPlaces(places, forPlan(table), random)) {
-      if (p.weekday < from) continue;
-      changeMeal(tx, { week, weekday: p.weekday, slotId: p.slotId, meal: p.meal, scope: 'every' });
+    const usual = new Set(
+      readWeek(tx, usualPlan(tx, week), table).places.filter(choiceOf).map(placeKey),
+    );
+    for (const { weekday, slotId, meal } of fillPlaces(places, forPlan(table), random)) {
+      if (weekday < from) continue;
+      const scope = usual.has(placeKey({ weekday, slotId })) ? 'week' : 'every';
+      change(tx, { week, weekday, slotId, scope }, { meal });
     }
   });
 }
@@ -290,7 +319,7 @@ export function getBetterMeals(
 export function suitEveryone(db: SyncDb, week: string, better: readonly Better[]) {
   db.transaction((tx) => {
     better.forEach(({ weekday, slotId, meal, scope }) =>
-      changeMeal(tx, { week, weekday, slotId, meal, scope }),
+      change(tx, { week, weekday, slotId, scope }, { meal }),
     );
   });
 }
@@ -323,44 +352,47 @@ export function leaveAsIs(db: SyncDb, week: string, better: readonly Better[]) {
 export function copyLastWeek(db: SyncDb, week: string) {
   db.transaction((tx) => {
     const from = planFor(tx, addDays(week, -7));
-    if (from) copyMeals(tx, from.id, newPlan(tx, week, false));
+    if (from) copyChoices(tx, from.id, newPlan(tx, week, false));
   });
 }
 
 export type Scope = 'week' | 'every';
-type Change = Pick<Place, 'weekday' | 'slotId'> & { week: string; meal: Meal; scope: Scope };
+type At = Pick<Place, 'weekday' | 'slotId'> & { week: string; scope: Scope };
 
-/** Changes one meal, for this week or for the same day every week from now on. */
-export const saveMeal = (db: SyncDb, change: Change) =>
-  db.transaction((tx) => changeMeal(tx, change));
+/**
+ * Changes one meal, for this week or for the same day every week from now on. Null
+ * takes the dish off and leaves it to be decided.
+ */
+export const saveChoice = (db: SyncDb, at: At, choice: Choice | null) =>
+  db.transaction((tx) => change(tx, at, choice));
 
-function changeMeal(tx: SyncDb, { week, meal, scope, ...at }: Change) {
+function change(tx: SyncDb, { week, scope, ...at }: At, choice: Choice | null) {
   const oneOff = planStarting(tx, week, false);
   const usual = usualPlan(tx, week);
 
   if (scope === 'week' || !usual) {
-    if (oneOff) return writeMeal(tx, oneOff.id, at, meal);
+    if (oneOff) return writeChoice(tx, oneOff.id, at, choice);
     if (!usual) return;
     const onlyThisWeek = usual.startsOn === week && !isRepeating(tx, week);
-    if (onlyThisWeek) return writeMeal(tx, usual.id, at, meal);
+    if (onlyThisWeek) return writeChoice(tx, usual.id, at, choice);
     const id = newPlan(tx, week, false);
-    copyMeals(tx, usual.id, id);
-    return writeMeal(tx, id, at, meal);
+    copyChoices(tx, usual.id, id);
+    return writeChoice(tx, id, at, choice);
   }
 
-  const before = readMeals(tx, usual.id).get(placeKey(at));
+  const before = readChoices(tx, usual.id).get(placeKey(at));
   let usualId = usual.id;
   if (usual.startsOn !== week) {
     usualId = newPlan(tx, week, true, usual.endsBefore);
-    copyMeals(tx, usual.id, usualId);
+    copyChoices(tx, usual.id, usualId);
   }
-  writeMeal(tx, usualId, at, meal);
-  if (oneOff) writeMeal(tx, oneOff.id, at, meal);
+  writeChoice(tx, usualId, at, choice);
+  if (oneOff) writeChoice(tx, oneOff.id, at, choice);
 
   // Later weeks already planned follow along, unless that meal was changed there.
   for (const later of tx.select().from(weekPlans).where(gt(weekPlans.startsOn, week)).all()) {
-    if (sameMeal(readMeals(tx, later.id).get(placeKey(at)), before)) {
-      writeMeal(tx, later.id, at, meal);
+    if (sameChoice(readChoices(tx, later.id).get(placeKey(at)), before)) {
+      writeChoice(tx, later.id, at, choice);
     }
   }
 }
@@ -384,7 +416,7 @@ export function setRepeating(db: SyncDb, week: string, on: boolean) {
       return;
     }
     const current = planFor(tx, week);
-    if (current) copyMeals(tx, current.id, newPlan(tx, week, true));
+    if (current) copyChoices(tx, current.id, newPlan(tx, week, true));
   });
 }
 
@@ -393,7 +425,7 @@ export function setKept(db: SyncDb, week: string, keep: boolean) {
   db.transaction((tx) => {
     const plan = planStarting(tx, week, !keep);
     if (!plan) return;
-    copyMeals(tx, plan.id, newPlan(tx, week, keep));
+    copyChoices(tx, plan.id, newPlan(tx, week, keep));
     tx.delete(weekPlans).where(eq(weekPlans.id, plan.id)).run();
   });
 }

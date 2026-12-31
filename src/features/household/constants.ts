@@ -33,5 +33,3 @@ export const groupLabels: Record<ContactGroup, string> = {
   people: 'Friends and others',
   places: 'Places',
 };
-/** For police, fire and ambulance anywhere in India. */
-export const EMERGENCY = '112';

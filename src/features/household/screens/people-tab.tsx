@@ -3,18 +3,17 @@ import { Fragment, useState } from 'react';
 
 import { FamilyRow } from '@/features/family/components/family-row';
 import { useQuery } from '@/shared/db/use-query';
-import { dial } from '@/shared/lib/open';
 import { rooms } from '@/shared/theme/colors';
 import { RoomContext } from '@/shared/theme/room';
 import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
 import { Field } from '@/shared/ui/form';
 import { Text } from '@/shared/ui/text';
-import { GroupTitle, Lines, LinkRow, Tile } from '@/shared/ui/tile';
+import { GroupTitle, LinkRow } from '@/shared/ui/tile';
 
 import { ContactRow } from '../components/contact-row';
 import { DateTile } from '../components/date-tile';
-import { CONTACT_GROUPS, EMERGENCY, groupLabels } from '../constants';
+import { CONTACT_GROUPS, groupLabels } from '../constants';
 import { getContacts } from '../contacts';
 import { getUpcoming } from '../dates';
 
@@ -35,16 +34,6 @@ export function PeopleTab({ today }: { today: string }) {
 
   return (
     <RoomContext value={rooms.people}>
-      <Tile color={rooms.people.accent}>
-        <Lines title="Emergency" lines={[`${EMERGENCY}, for police, fire or ambulance`]} />
-        <Button
-          label="Call"
-          accessibilityLabel={`Call ${EMERGENCY}`}
-          size="small"
-          main
-          onPress={() => dial(EMERGENCY)}
-        />
-      </Tile>
       <FamilyRow />
       <GroupTitle label="Days to remember" />
       {days.slice(0, FEW_DAYS).map((date) => (

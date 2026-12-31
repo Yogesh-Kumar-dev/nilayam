@@ -225,3 +225,87 @@ export function usualLinks(kin: Kin, relation: Relation, of: number) {
     }
   }
 }
+
+type Tied = { parents: number[]; children: number[]; partners: number[]; siblings: number[] };
+export type TieKind = 'parents' | 'children' | 'partners';
+type Whose = {
+  kin: Kin;
+  floors: ReadonlyMap<number, number>;
+  /** Who it is about, and the floor they are on. */
+  id: number;
+  floor: number;
+  /** As chosen so far. */
+  ties: Tied;
+};
+
+const FLOOR_OF: Record<Relation, number> = {
+  son: -1,
+  daughter: -1,
+  wife: 0,
+  husband: 0,
+  brother: 0,
+  sister: 0,
+  father: 1,
+  mother: 1,
+};
+/** The floor for someone who is `relation` of `of`. */
+export const floorFor = (floors: ReadonlyMap<number, number>, relation: Relation, of: number) =>
+  (floors.get(of) ?? 0) + FLOOR_OF[relation];
+
+/**
+ * How well someone fits as a parent, a child or a partner. `likely` is offered first and
+ * `maybe` when asked for more, such as a second marriage. `no` can't be, such as a father
+ * who is also a child. Uncles, nieces and cousins do marry in some families, so they are
+ * a `maybe` or better.
+ */
+export function fitAs(kind: TieKind, other: number, { kin, floors, id, floor, ties }: Whose) {
+  if (ties[kind].includes(other)) return 'likely';
+  const { parents, children, partners } = ties;
+  const taken = { parents, children, partners };
+  if (Object.values(taken).some((ids) => ids.includes(other))) return 'no';
+
+  const above = new Set(parents.flatMap((p) => [p, ...kin.ancestors(p).keys()]));
+  const below = new Set(children.flatMap((c) => [c, ...kin.descendants(c).keys()]));
+  const beside = [...ties.siblings, ...parents.flatMap(kin.children)].includes(other);
+  if (kind !== 'parents' && above.has(other)) return 'no';
+  if (kind !== 'children' && below.has(other)) return 'no';
+  if (beside) return 'no';
+  if (kind !== 'partners' && kin.couple(id).includes(other)) return 'no';
+
+  // Whoever is already settled needs nobody else.
+  const most = { parents: 2, children: Infinity, partners: 1 };
+  if (ties[kind].length >= most[kind]) return 'maybe';
+  // Nobody has said where they belong yet.
+  const linked = [kin.parents, kin.children, kin.partners, kin.siblings];
+  if (linked.every((of) => of(other).length === 0)) return 'likely';
+
+  const step = { parents: 1, children: -1, partners: 0 };
+  if (floors.get(other) !== floor + step[kind]) return 'maybe';
+  const free = {
+    // The other parent is whoever the first one is with.
+    parents: () => parents.every((p) => kin.couple(p).includes(other)),
+    // Not a son- or daughter-in-law.
+    children: () =>
+      !kin.partners(other).some((p) => children.includes(p)) &&
+      kin
+        .parents(other)
+        .every((p) => p === id || partners.includes(p) || kin.couple(id).includes(p)),
+    partners: () => kin.couple(other).every((p) => p === id),
+  };
+  return free[kind]() ? 'likely' : 'maybe';
+}
+
+/** Whether they could still have one. Used to leave out what is already known. */
+export function hasRoomFor(
+  kin: Kin,
+  relation: Relation,
+  of: number,
+  genderOf: (id: number) => Gender,
+) {
+  if (relation === 'wife' || relation === 'husband') return kin.partners(of).length === 0;
+  if (relation === 'father' || relation === 'mother') {
+    const parents = kin.parents(of);
+    return parents.length < 2 && !parents.some((p) => genderOf(p) === genderFor(relation));
+  }
+  return true;
+}

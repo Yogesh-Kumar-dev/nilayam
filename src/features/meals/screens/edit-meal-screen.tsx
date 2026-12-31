@@ -18,11 +18,12 @@ import { Text } from '@/shared/ui/text';
 import { AtTheTable } from '../components/at-the-table';
 import { CardPlate } from '../components/meal-row';
 import { MealPlate } from '../components/meal-plate';
-import { CHAARU } from '../constants';
-import { mealLabels, warningText } from '../labels';
+import { OffPlate } from '../components/off-plate';
+import { CHAARU, OFFS, type Off } from '../constants';
+import { describeOff, mealLabels, offLabels, warningText } from '../labels';
 import { describeMeal, getNames } from '../plan/describe';
 import { mealFromCard, mealKey, toggleBase, type Meal, type PlanCard } from '../plan/fill';
-import { getWeek, isRepeating, saveMeal, type Scope } from '../plan/plans';
+import { getWeek, isRepeating, saveChoice, type Scope } from '../plan/plans';
 import { getBaseExtras, getMealCards, type CardOption, type MealCard } from '../queries';
 import { getSuitability } from '../suitability';
 import { getNotes, getTable, joinNames } from '../table';
@@ -64,8 +65,9 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
     };
   });
   const [meal, setMeal] = useState<Meal | null>(place?.meal ?? null);
+  const [off, setOff] = useState<Off | null>(place?.off ?? null);
   const [scope, setScope] = useState<Scope>('week');
-  if (!place) return <Redirect href="/" />;
+  if (!place) return <Redirect href="/meals" />;
 
   const { mealType, slot } = place;
   // Already eaten, so this only puts down what it was.
@@ -91,7 +93,19 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
     : meal.mainId
       ? baseExtras.filter((e) => e.baseIds.some((id) => meal.dishIds.includes(id)))
       : (card?.options ?? []);
+  const instead = off && describeOff(off, past);
   const text = meal && describeMeal(meal, names);
+  const choose = (choice: PlanCard) => {
+    setMeal(mealFromCard(choice));
+    setOff(null);
+  };
+  const takeOff = (next: Off | null) => {
+    setMeal(null);
+    setOff(next);
+  };
+  // Leaving it open is only a change when something was there.
+  const empty = !meal && !off;
+  const wasEmpty = !place.meal && !place.off;
   const warning = meal && warningText(suitability.warnings(meal));
 
   const notes = meal && getNotes(table, meal, mealType);
@@ -118,8 +132,8 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
         },
     );
   const save = () => {
-    if (!meal) return;
-    saveMeal(db, { week, weekday, slotId, meal, scope });
+    const choice = meal ? { meal } : off ? { off } : null;
+    saveChoice(db, { week, weekday, slotId, scope }, choice);
     goBack();
   };
 
@@ -131,24 +145,35 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
         <View className="flex-row items-center gap-4 px-5 pb-[18px] pt-1">
           {meal ? (
             <MealPlate meal={meal} size={116} />
+          ) : off ? (
+            <OffPlate size={116} onWall />
           ) : (
             <View className="h-[116px] w-[116px] rounded-full border-2 border-dashed border-foreground" />
           )}
           <View className="flex-1">
             <Text accessibilityRole="header" className="font-display text-name text-foreground">
-              {text?.title ?? 'Nothing planned'}
+              {text?.title ?? instead?.title ?? 'Nothing planned'}
             </Text>
             {text?.other ? (
               <Text className="font-semibold text-title text-foreground">{text.other}</Text>
             ) : null}
             <Text className="text-body text-foreground">
-              {text?.detail ?? (past ? 'What did you have?' : 'Choose from your picks')}
+              {text?.detail ??
+                (instead
+                  ? instead.detail
+                  : past
+                    ? 'What did you have?'
+                    : choices.length > 0
+                      ? 'Choose from your picks'
+                      : 'Pick some dishes, or say below')}
             </Text>
             {warning && <Text className="text-sub text-foreground">{warning}</Text>}
           </View>
         </View>
       }
-      footer={<Button label={`Save ${slotName}`} main disabled={!meal} onPress={save} />}
+      footer={
+        <Button label={`Save ${slotName}`} main disabled={empty && wasEmpty} onPress={save} />
+      }
     >
       {meal?.mainId && (
         <Section label="Have it with">
@@ -203,32 +228,82 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
       )}
 
       <Section
-        label={past ? 'What did you have?' : 'Swap for'}
+        label={past ? 'What did you have?' : meal ? 'Swap for' : 'Choose a dish'}
+        hint={
+          choices.length > 0
+            ? undefined
+            : `No ${mealLabels[mealType].toLowerCase()} dishes picked yet.`
+        }
         action={
           <Button
-            label="Pick more"
-            accessibilityLabel={`Pick more ${mealLabels[mealType].toLowerCase()} dishes`}
+            label={choices.length > 0 ? 'Pick more' : 'Pick dishes'}
+            accessibilityLabel={`${choices.length > 0 ? 'Pick more' : 'Pick'} ${mealLabels[mealType].toLowerCase()} dishes`}
             size="small"
             onPress={() => router.push({ pathname: '/deck/[meal]', params: { meal: mealType } })}
           />
         }
       >
-        <SwapRow
-          label={past ? 'What did you have?' : 'Swap for'}
-          choices={choices}
-          chosen={key}
-          onChoose={(choice) => setMeal(mealFromCard(choice))}
-        />
+        {choices.length > 0 && (
+          <SwapRow
+            label={past ? 'What did you have?' : 'Swap for'}
+            choices={choices}
+            chosen={key}
+            onChoose={choose}
+          />
+        )}
       </Section>
 
       {tiffins.length > 0 && (
         <Section label="Or a tiffin">
-          <SwapRow
-            label="Or a tiffin"
-            choices={tiffins}
-            chosen={key}
-            onChoose={(choice) => setMeal(mealFromCard(choice))}
-          />
+          <SwapRow label="Or a tiffin" choices={tiffins} chosen={key} onChoose={choose} />
+        </Section>
+      )}
+
+      <Section
+        label={past ? 'Or' : 'Or no dish'}
+        hint={
+          past
+            ? undefined
+            : off
+              ? 'It stays that way when you fill the week.'
+              : empty
+                ? 'It stays open, and can be filled for you.'
+                : undefined
+        }
+      >
+        <View accessibilityRole="radiogroup">
+          <Wrap>
+            <Chip
+              label={describeOff('off', past).title}
+              on={off !== null}
+              role="radio"
+              onPress={() => takeOff(off ?? 'off')}
+            />
+            {!past && (
+              <Chip label="Decide later" on={empty} role="radio" onPress={() => takeOff(null)} />
+            )}
+          </Wrap>
+        </View>
+      </Section>
+      {off && (
+        <Section
+          label={past ? 'What did you do instead?' : 'What instead?'}
+          hint="Only if you want to say."
+        >
+          <Wrap>
+            {OFFS.map(
+              (why) =>
+                why !== 'off' && (
+                  <Chip
+                    key={why}
+                    label={offLabels[why]}
+                    on={off === why}
+                    role="checkbox"
+                    onPress={() => setOff(off === why ? 'off' : why)}
+                  />
+                ),
+            )}
+          </Wrap>
         </Section>
       )}
 

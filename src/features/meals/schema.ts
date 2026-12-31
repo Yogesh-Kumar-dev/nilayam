@@ -17,6 +17,7 @@ import {
   CARD_KINDS,
   DIETS,
   MEAL_TYPES,
+  OFFS,
   NEVER_REASONS,
   PAIRING_ROLES,
   PREFERENCE_STATUSES,
@@ -323,6 +324,8 @@ export const planEntries = sqliteTable(
     slotId: text('slot_id')
       .notNull()
       .references(() => mealSlots.id, { onDelete: 'cascade' }),
+    /** Set when nobody is cooking, and then it has no dishes. Without a row it isn't decided. */
+    off: text('off', { enum: OFFS }),
   },
   (t) => [
     uniqueIndex('plan_entries_plan_day_slot_uq').on(t.planId, t.weekday, t.slotId),

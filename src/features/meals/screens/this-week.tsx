@@ -16,6 +16,7 @@ import { ToggleRow } from '@/shared/ui/toggle';
 import { MealNotes } from '../components/meal-notes';
 import { BetterTile } from '../components/better-tile';
 import { MealPlate } from '../components/meal-plate';
+import { OffPlate } from '../components/off-plate';
 import { StartWeek } from '../components/start-week';
 import { WeekTitle } from '../components/week-title';
 import { canFill, countPicks } from '../plan/counts';
@@ -32,7 +33,7 @@ import {
   setRepeating,
   type PlannedPlace,
 } from '../plan/plans';
-import { warningText } from '../labels';
+import { describeOff, warningText } from '../labels';
 import { getSuitability } from '../suitability';
 import { getNotes, getTable, getVisitors, joinNames, setHome, type Notes } from '../table';
 
@@ -112,6 +113,7 @@ export function ThisWeek({ today, onNext, onDishes }: Props) {
           key={place.slotId}
           place={place}
           week={week}
+          past={day < from}
           names={names}
           notes={place.meal && day >= from ? getNotes(table, place.meal, place.mealType) : null}
           warning={place.meal && warningText(suitability.warnings(place.meal))}
@@ -190,16 +192,26 @@ function DayPicker({ week, today, value, onChange }: DayPickerProps) {
 type MealTileProps = {
   place: PlannedPlace;
   week: string;
+  past: boolean;
   names: Names;
   notes: Notes | null;
   warning: string | null;
   hasPicks: boolean;
 };
 
-function MealTile({ place, week, names, notes, warning, hasPicks }: MealTileProps) {
-  const { meal, slot, weekday, mealType } = place;
-  const text = meal ? describeMeal(meal, names) : null;
-  const pickFirst = !meal && !hasPicks;
+function MealTile({ place, week, past, names, notes, warning, hasPicks }: MealTileProps) {
+  const { meal, off, slot, weekday } = place;
+  const instead = off ? describeOff(off, past) : null;
+  const text = instead
+    ? {
+        title: instead.title,
+        other: '',
+        detail: [slot.name, instead.detail?.toLowerCase()].filter(Boolean).join(', '),
+      }
+    : meal
+      ? describeMeal(meal, names)
+      : null;
+  const unpicked = !text && !hasPicks;
   const time = formatTime(slot.minuteOfDay);
   const said = [
     warning,
@@ -208,31 +220,32 @@ function MealTile({ place, week, names, notes, warning, hasPicks }: MealTileProp
     ...(notes?.allergies ?? []),
   ].filter(Boolean);
   const open = () =>
-    pickFirst
-      ? router.push({ pathname: '/deck/[meal]', params: { meal: mealType } })
-      : router.push({
-          pathname: '/edit-meal',
-          params: { week, day: String(weekday), slot: slot.id },
-        });
+    router.push({
+      pathname: '/edit-meal',
+      params: { week, day: String(weekday), slot: slot.id },
+    });
 
   return (
     <Tile
       accessibilityLabel={`${slot.name}, ${time}, ${text ? `${[text.title, text.other, text.detail].filter(Boolean).join(', ')}` : 'nothing planned'}${said.map((s) => `. ${s}`).join('')}`}
-      accessibilityHint={pickFirst ? 'Opens dishes to pick from' : 'Changes this meal'}
+      accessibilityHint="Changes this meal"
       onPress={open}
       className="gap-1.5 py-2 pl-2.5 pr-3.5"
     >
       <View className="flex-row items-center gap-3">
         {meal ? (
           <MealPlate meal={meal} size={54} />
+        ) : off ? (
+          <OffPlate size={54} />
         ) : (
           <View className="h-[54px] w-[54px] rounded-full border-2 border-dashed border-faint" />
         )}
         <Lines
           title={text?.title ?? slot.name}
+          quiet={Boolean(off)}
           lines={[
             text?.other,
-            text?.detail ?? (pickFirst ? 'Pick some dishes first' : 'Tap to choose'),
+            text?.detail ?? (unpicked ? 'No dishes picked yet' : 'Tap to choose'),
             warning,
           ]}
         />

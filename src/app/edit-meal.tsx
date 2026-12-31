@@ -9,6 +9,6 @@ export default function EditMealRoute() {
   return valid ? (
     <EditMealScreen week={week} weekday={Number(day)} slotId={slot} />
   ) : (
-    <Redirect href="/" />
+    <Redirect href="/meals" />
   );
 }
