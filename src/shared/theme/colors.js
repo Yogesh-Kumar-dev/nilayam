@@ -42,9 +42,11 @@ const rooms = {
   household: {
     accent: '#F5A6A0',
     tint: '#FDE6E3',
-    walls: ['#F5A6A0', '#F4C0CE', '#F9C5A0', '#E3B4D6'],
-    shades: ['#E38C86', '#DD9CAF', '#E8AC82', '#C896BA'],
+    walls: ['#F5A6A0', '#F4C0CE', '#F8C98B', '#E3B4D6'],
+    shades: ['#E38C86', '#DD9CAF', '#E0A35C', '#C896BA'],
   },
+  /** A room inside Household, with lamplight of its own. */
+  devotion: { accent: '#F8C98B', tint: '#FEF1DF', walls: ['#F8C98B'], shades: ['#E0A35C'] },
   digital: {
     accent: '#BCAEF0',
     tint: '#EDE8FC',

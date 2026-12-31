@@ -6,7 +6,7 @@ It has five modules:
 
 - **Meals**: swipe on the dishes you like, choose what goes with them, and get a plan for the week.
 - **Health**: keep track of health issues and medicines, tick off each dose, and keep foods you avoid out of your meals.
-- **Household**: the things you own, chores, special dates and useful contacts, with their papers, and someone at the door when it's time.
+- **Household**: the things you own, chores, people and their special days, and a quiet corner for prayers, with someone at the door when it's time.
 - **Digital**: see your screen time, set daily limits for any app, and keep your passwords and personal papers behind your fingerprint.
 - **Money**: plan a month, and watch it go down with each expense and everything you pay for again and again.
 
@@ -40,6 +40,8 @@ Early development. So far:
 - A budget for the month that starts on any day you like, with what is still to come already kept aside
 - Regular payments that count themselves, such as milk or wifi: skip a day, skip a trip, or be asked how much a bill was
 - Spending on a thing is counted once, in its history and in the budget
+- Readings and prayers in any language, typed in, photographed from a book or known by heart. A lamp lights when one is read, and beads count the ones said many times
+- Festivals and poojas on the dates you set
 
 Next: more neighbours to choose from, and covering an app when its limit is reached.
 

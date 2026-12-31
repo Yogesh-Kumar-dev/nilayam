@@ -8,11 +8,11 @@ import { MOST_PAGES, type Picked } from './types';
 export const canPickPdf = true;
 export const clearPapers = () => {};
 
-export async function pickPhotos(): Promise<Picked> {
+export async function pickPhotos(most = MOST_PAGES): Promise<Picked> {
   const result = await launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsMultipleSelection: true,
-    selectionLimit: MOST_PAGES,
+    selectionLimit: most,
   });
   if (result.canceled) return { pages: [] };
   return {

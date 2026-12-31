@@ -48,7 +48,7 @@ export function applyAnswer(db: SyncDb, { id, action, at }: Answer) {
     return;
   }
 
-  if (id.startsWith('due:')) {
+  if (id.startsWith('due:') || id.startsWith('reading:')) {
     if (later) snooze(db, id, later);
     else acknowledge(db, id);
     return;

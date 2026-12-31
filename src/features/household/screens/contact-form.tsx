@@ -50,7 +50,7 @@ export function ContactForm({ id, thing }: { id?: number; thing?: number }) {
   const [issueIds, setIssues] = useState<number[]>(links?.issues.map((i) => i.id) ?? []);
   const [failed, setFailed] = useState(false);
   if (id !== undefined && !saved) {
-    return <Redirect href={{ pathname: '/household', params: { tab: 'contacts' } }} />;
+    return <Redirect href={{ pathname: '/household', params: { tab: 'people' } }} />;
   }
 
   const twin = phones.map((p) => findByNumber(others, p.number)).find((c) => c !== undefined);
@@ -239,7 +239,7 @@ export function ContactForm({ id, thing }: { id?: number; thing?: number }) {
             label="Delete this contact"
             onDelete={() => {
               deleteContact(db, id);
-              router.dismissTo({ pathname: '/household', params: { tab: 'contacts' } });
+              router.dismissTo({ pathname: '/household', params: { tab: 'people' } });
             }}
           />
         </View>

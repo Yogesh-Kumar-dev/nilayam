@@ -20,7 +20,7 @@
 - Answers to an alarm wait on the phone until `applyAnswer` writes them down, at the time they were given. The same one can come twice, so it must change nothing the second time.
 - Everything an alarm needs must be in the plan already. JavaScript doesn't run until someone answers.
 - The alarm screen can show over a locked phone, and nothing else may. Leave it through `closeIfLocked`, and never put a name on it that `showNames` hides.
-- `household` has things, chores and dates, `health` has water, and `reminders` only plans and delivers. Keep it that way round.
+- `household` has things, chores, contacts and dates, `health` has water, and `reminders` only plans and delivers. Keep it that way round.
 - Never assume what someone owns. Nothing is filled in, and everything about a thing but its name is optional.
 - A thing's picture comes from `catalogue.ts`, by its key or else by the words in its name. Without one it gets a box with its first letter. To cover a new thing, draw it in `pictures.ts` on the same grid and add it to the catalogue: things already saved pick it up by name.
 - Drizzle leaves out `ON DELETE` when it adds a column with a reference. Add it to the migration by hand.
@@ -39,6 +39,11 @@
 - Money is counted in paise. A regular's days are worked out from its start, prices and exceptions, never written down one by one, so a change of price keeps the past.
 - What a thing costs lives in its history. `getSpent` reads it from there, so never save it as an expense too.
 - `useQuery` runs again when the data changes, not when its inputs do. Give the component a `key` for those.
+- Devotion is a room in Household with its own feature folder and colours. It suits any faith: nothing is filled in, no text ships with it, and its door can be taken away without losing anything.
+- A lamp is only for today, and older ones are cleared. Never add streaks, scores or a history of what someone prays, and never put a reading's name in a notification.
+- Festivals have no built-in dates, because many move each year. The person sets each one.
+- A reading's pages are loaded one at a time with `getReadingPage`. Lists and the form use the small ones.
+- In `RoomsScreen`, give each tab its `wall` when a door can be missing, so the others keep their colours.
 - Screen time is read from the phone each time and never saved. Only the limits are.
 - Notification text can be read on a locked phone. Never put health details in it unless the person turned names on.
 - Never describe a dish as safe for an allergy. Tags are a guide.

@@ -30,7 +30,7 @@ export type ContactGroup = (typeof CONTACT_GROUPS)[number];
 export const groupLabels: Record<ContactGroup, string> = {
   help: 'Help',
   health: 'Health',
-  people: 'People',
+  people: 'Family and friends',
   places: 'Places',
 };
 /** For police, fire and ambulance anywhere in India. */

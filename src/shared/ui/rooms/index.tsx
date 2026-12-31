@@ -22,7 +22,13 @@ type Props<T extends string> = {
   room: RoomName;
   title: string;
   /** `object` hangs on that room's back wall. Draw it around x 195, y 90 to 165. */
-  tabs: readonly { key: T; label: string; object: ReactNode }[];
+  tabs: readonly {
+    key: T;
+    label: string;
+    object: ReactNode;
+    /** Which of the room's walls is its own, when some doors can be missing. */
+    wall?: number;
+  }[];
   value: T;
   onChange: (tab: T) => void;
   /** Sheets and the like, which stay whichever room is open. */
@@ -49,6 +55,12 @@ export function RoomsScreen<T extends string>({ room, title, tabs, value, onChan
   // Once this much has scrolled, the slim doors sit exactly above the content.
   const past = height - SLIM_HEIGHT - top;
   const names = tabs.map((t) => t.label);
+  const { walls, shades, ...rest } = rooms[room];
+  const colors = {
+    ...rest,
+    walls: tabs.map((t, i) => walls[t.wall ?? i]),
+    shades: tabs.map((t, i) => shades[t.wall ?? i]),
+  };
   const index = tabs.findIndex((t) => t.key === value);
 
   const walk = (to: number, side: Side) => {
@@ -72,7 +84,7 @@ export function RoomsScreen<T extends string>({ room, title, tabs, value, onChan
 
   const scene = { module: title, names, width, scale, top, time, onEnter: walk };
   return (
-    <RoomContext value={rooms[room]}>
+    <RoomContext value={colors}>
       <View className="flex-1 bg-background">
         <ScrollView
           ref={scroller}

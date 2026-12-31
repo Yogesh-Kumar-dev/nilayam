@@ -25,18 +25,19 @@ const kindLabels: Record<DateKind, string> = {
 const kinds = DATE_KINDS.map((value) => ({ value, label: kindLabels[value] }));
 const FIRST_YEAR = 1900;
 
-export function DateForm({ id }: { id?: number }) {
+export function DateForm({ id, contact }: { id?: number; contact?: number }) {
   const db = useDb();
   const today = useToday();
   const [saved] = useState(() => getSpecialDates(db).find((d) => d.id === id));
-  const [name, setName] = useState(saved?.name ?? '');
+  const [people] = useState(() => getContacts(db).filter((c) => c.group === 'people'));
+  const whose = people.find((p) => p.id === contact);
+  const [name, setName] = useState(saved?.name ?? whose?.name ?? '');
   const [kind, setKind] = useState<DateKind>(saved?.kind ?? 'birthday');
   const [on, setOn] = useState<string | null>(saved ? nextOn(saved, today) : null);
   const [year, setYear] = useState(saved?.year ? String(saved.year) : '');
   const [notices, setNotices] = useState(saved?.notices ?? 1);
   const [minuteOfDay, setMinute] = useState(saved?.minuteOfDay ?? 540);
-  const [people] = useState(() => getContacts(db).filter((c) => c.group === 'people'));
-  const [contactId, setContact] = useState(saved?.contactId ?? null);
+  const [contactId, setContact] = useState(saved?.contactId ?? whose?.id ?? null);
   const [sheet, setSheet] = useState<'date' | 'time' | null>(null);
   // A new key each time one opens, so the sheet starts from the current value.
   const [opened, setOpened] = useState(0);
@@ -104,7 +105,7 @@ export function DateForm({ id }: { id?: number }) {
         placeholder={kind === 'other' ? 'Such as moving day' : 'A name'}
       />
       {kind !== 'other' && people.length > 0 && (
-        <Section label="Are they in your contacts?" hint="Then you can call them on the day.">
+        <Section label="Are they one of your people?" hint="Then you can call them on the day.">
           <Wrap>
             {people.map((p) => (
               <Chip

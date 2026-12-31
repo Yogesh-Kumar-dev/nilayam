@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 
+import { changeDevotionSettings, getDevotionSettings } from '@/features/devotion/settings';
 import { DIETS } from '@/features/meals/constants';
 import { dietLabels } from '@/features/meals/labels';
 import { getLastBackup } from '@/shared/backup/last';
@@ -12,12 +13,14 @@ import { Choices, Section } from '@/shared/ui/form';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 import { Row } from '@/shared/ui/tile';
+import { ToggleRow } from '@/shared/ui/toggle';
 
 const options = DIETS.map((value) => ({ value, label: dietLabels[value] }));
 
 export function SettingsScreen() {
   const db = useDb();
   const diet = useQuery(getDiet);
+  const devotion = useQuery(getDevotionSettings).room;
   const { at: backupAt } = useQuery(getLastBackup);
 
   return (
@@ -29,6 +32,12 @@ export function SettingsScreen() {
         title="Reminders"
         lines={['Medicines, chores, water and dates']}
         onPress={() => router.push('/reminder-settings')}
+      />
+      <ToggleRow
+        label="Devotion room"
+        detail={devotion ? 'In Household' : 'Its door is hidden, and nothing in it is lost'}
+        value={devotion}
+        onChange={(room) => changeDevotionSettings(db, { room })}
       />
       <Section
         label="Your data"

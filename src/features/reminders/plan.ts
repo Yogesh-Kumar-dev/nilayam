@@ -1,5 +1,9 @@
 import { gte } from 'drizzle-orm';
 
+import { usualMinutes } from '@/features/devotion/constants';
+import { getOccasions } from '@/features/devotion/occasions';
+import { getReadings, isOn } from '@/features/devotion/readings';
+import { getDevotionSettings } from '@/features/devotion/settings';
 import { doseLogs, waterGlasses } from '@/features/health/schema';
 import { foodLabels } from '@/features/health/labels';
 import { dosesOn, getMedicines, isFinished, type Dose } from '@/features/health/medicines';
@@ -30,6 +34,7 @@ const MAX_DUE_REMINDERS = 60;
 const DUE_MINUTE = 9 * 60;
 const BILL_DAYS = 60;
 const MAX_BILL_REMINDERS = 30;
+const READING_DAYS = 14;
 const CHORE_DAYS = 60;
 const MAX_CHORE_REMINDERS = 100;
 /** A chore nobody finished comes back at its time on this many more days. */
@@ -252,6 +257,54 @@ function planBills(db: SyncDb, now: number): Reminder[] {
     .slice(0, MAX_BILL_REMINDERS);
 }
 
+/** Readings at the same time share one. What someone prays is private, so no names. */
+function planReadings(db: SyncDb, now: number): Reminder[] {
+  if (!getDevotionSettings(db).room) return [];
+  const settings = getReminderSettings(db);
+  const snoozed = getSnoozes(db);
+  const today = dayKey(new Date(now));
+  // Today's come with their lamps. No other day has any lit yet.
+  const all = getReadings(db, today).filter((r) => r.remind !== 'no');
+  return Array.from({ length: all.length > 0 ? READING_DAYS : 0 }, (_, i) => addDays(today, i))
+    .flatMap((day) => {
+      const waiting = all.filter((r) => isOn(r, day) && !(day === today && r.litAt !== null));
+      return [...new Set(waiting.map((r) => r.minuteOfDay))].map((minute): Reminder => {
+        const id = `reading:${day}:${minute}`;
+        const these = waiting.filter((r) => r.minuteOfDay === minute);
+        const knocks = these.some((r) => r.remind === 'knock');
+        return {
+          id,
+          at: (knocks && snoozed.get(id)) || timeOn(day, minute),
+          title: these.length === 1 ? 'Time for your reading' : 'Time for your readings',
+          body: 'Your lamp is waiting',
+          category: 'plain',
+          urgent: false,
+          ...(knocks && { alarm: alarmFor('due', 'alarm', settings) }),
+        };
+      });
+    })
+    .filter((r) => r.at > now - (r.alarm ? STILL_RINGING_MS : 0));
+}
+
+/** Festivals and poojas, on the date the person set. */
+function planOccasions(db: SyncDb, now: number): Reminder[] {
+  if (!getReminderSettings(db).dates || !getDevotionSettings(db).room) return [];
+  return getOccasions(db)
+    .flatMap((o) =>
+      NOTICES.filter(({ bit }) => o.notices & bit).map(({ days }): Reminder => ({
+        id: `occasion:${o.id}:${o.day}:${days}`,
+        at: timeOn(addDays(o.day, -days), usualMinutes.any),
+        title: `${o.name} is ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in a week'}`,
+        body: o.minuteOfDay === null ? '' : `At ${formatTime(o.minuteOfDay)}`,
+        category: 'plain',
+        urgent: false,
+      })),
+    )
+    .filter((r) => r.at > now)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, MAX_DATE_REMINDERS);
+}
+
 function planWater(db: SyncDb, now: number, canRing: boolean): Reminder[] {
   const settings = getWaterSettings(db);
   if (!settings.remind) return [];
@@ -362,6 +415,8 @@ function planAll(db: SyncDb, now: number, canRing: boolean): Reminder[] {
     ...planDues(db, now),
     ...planPapers(db, now),
     ...planBills(db, now),
+    ...planReadings(db, now),
+    ...planOccasions(db, now),
     ...planWater(db, now, canRing),
     ...planChores(db, now),
   ];

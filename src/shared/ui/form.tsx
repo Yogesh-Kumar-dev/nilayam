@@ -69,6 +69,8 @@ type FieldProps = {
   onChange: (value: string) => void;
   placeholder: string;
   multiline?: boolean;
+  /** With room for many lines from the start. */
+  tall?: boolean;
   number?: boolean;
   phone?: boolean;
   /** Kept exactly as typed: no capitals, corrections or suggestions. */
@@ -87,6 +89,7 @@ export function Field({
   onChange,
   placeholder,
   multiline,
+  tall,
   number,
   phone,
   exact,
@@ -116,7 +119,8 @@ export function Field({
         secureTextEntry={hidden}
         multiline={multiline}
         keyboardType={number ? 'number-pad' : phone ? 'phone-pad' : 'default'}
-        className={`min-h-9 pb-2 pt-0.5 text-title text-foreground outline-none ${
+        textAlignVertical={tall ? 'top' : 'auto'}
+        className={`${tall ? 'min-h-[132px]' : 'min-h-9'} pb-2 pt-0.5 text-title text-foreground outline-none ${
           value ? 'font-semibold' : 'font-regular'
         }`}
       />

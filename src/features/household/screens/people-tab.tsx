@@ -8,18 +8,24 @@ import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
 import { Field } from '@/shared/ui/form';
 import { Text } from '@/shared/ui/text';
-import { GroupTitle, Lines, Tile } from '@/shared/ui/tile';
+import { GroupTitle, Lines, LinkRow, Tile } from '@/shared/ui/tile';
 
 import { ContactRow } from '../components/contact-row';
+import { DateTile } from '../components/date-tile';
 import { CONTACT_GROUPS, EMERGENCY, groupLabels } from '../constants';
 import { getContacts } from '../contacts';
+import { getUpcoming } from '../dates';
 
 /** From here on, finding one by eye takes too long. */
 const MANY = 8;
+const FEW_DAYS = 3;
 const add = () => router.push('/edit-contact');
 
-export function ContactsTab() {
-  const contacts = useQuery(getContacts);
+export function PeopleTab({ today }: { today: string }) {
+  const { contacts, days } = useQuery((d) => ({
+    contacts: getContacts(d),
+    days: getUpcoming(d, today),
+  }));
   const [search, setSearch] = useState('');
   const wanted = search.trim().toLowerCase();
   const found = contacts.filter((c) => `${c.name}\n${c.role}`.toLowerCase().includes(wanted));
@@ -36,11 +42,31 @@ export function ContactsTab() {
           onPress={() => dial(EMERGENCY)}
         />
       </Tile>
+      <GroupTitle label="Days to remember" />
+      {days.slice(0, FEW_DAYS).map((date) => (
+        <DateTile
+          key={date.id}
+          date={date}
+          number={contacts.find((c) => c.id === date.contactId)?.phones[0]?.number}
+        />
+      ))}
+      {days.length > 0 ? (
+        <LinkRow
+          label="All the days"
+          detail={days.length > FEW_DAYS ? `${days.length - FEW_DAYS} more` : undefined}
+          onPress={() => router.push('/days')}
+        />
+      ) : (
+        <LinkRow
+          label="Add a birthday or an anniversary"
+          onPress={() => router.push('/special-date')}
+        />
+      )}
       {contacts.length === 0 ? (
         <Empty
           title="Only the ones you need"
           text="Keep the few people and places your home depends on, such as a doctor or a plumber."
-          action={{ label: 'Add a contact', onPress: add }}
+          action={{ label: 'Add someone', onPress: add }}
         />
       ) : (
         <>
@@ -67,7 +93,7 @@ export function ContactsTab() {
               </Fragment>
             );
           })}
-          <Button label="Add a contact" main onPress={add} />
+          <Button label="Add someone" main onPress={add} />
         </>
       )}
     </>

@@ -3,21 +3,30 @@ import { Pressable, View } from 'react-native';
 
 import { useQuery } from '@/shared/db/use-query';
 import { dial, openMap, send } from '@/shared/lib/open';
+import { useToday } from '@/shared/lib/use-today';
 import { colors } from '@/shared/theme/colors';
 import { useRoom } from '@/shared/theme/room';
+import { Button } from '@/shared/ui/button';
 import { CopyTile } from '@/shared/ui/copy-tile';
 import { Icon, type IconName } from '@/shared/ui/icon';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 import { GroupTitle, Row, Tile } from '@/shared/ui/tile';
 
+import { DateTile } from '../components/date-tile';
 import { Face } from '../components/face';
 import { groupLabels } from '../constants';
 import { getContact, getLinks, toMessage } from '../contacts';
+import { getUpcoming } from '../dates';
 
 export function ContactScreen({ id = 0 }: { id?: number }) {
-  const { contact, links } = useQuery((d) => ({ contact: getContact(d, id), links: getLinks(d, id) }));
-  if (!contact) return <Redirect href={{ pathname: '/household', params: { tab: 'contacts' } }} />;
+  const today = useToday();
+  const { contact, links, days } = useQuery((d) => ({
+    contact: getContact(d, id),
+    links: getLinks(d, id),
+    days: getUpcoming(d, today).filter((date) => date.contactId === id),
+  }));
+  if (!contact) return <Redirect href={{ pathname: '/household', params: { tab: 'people' } }} />;
 
   const { name, role, group, phones, address, mapLink, note } = contact;
   const place = group === 'places';
@@ -56,6 +65,16 @@ export function ContactScreen({ id = 0 }: { id?: number }) {
           />
         )}
       </View>
+      {(days.length > 0 || group === 'people') && <GroupTitle label="Days to remember" />}
+      {days.map((date) => (
+        <DateTile key={date.id} date={date} own />
+      ))}
+      {group === 'people' && (
+        <Button
+          label="Add a day"
+          onPress={() => router.push({ pathname: '/special-date', params: { contact: String(id) } })}
+        />
+      )}
       {phones.length > 1 && (
         <Text className="px-1 text-sub text-muted">Call uses the first number.</Text>
       )}

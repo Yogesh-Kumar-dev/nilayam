@@ -1,6 +1,6 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Image, Keyboard, Pressable, ScrollView, View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 
 import { Locked } from '@/features/digital/components/locked';
 import { useVault, withoutLocking } from '@/features/digital/vault';
@@ -9,20 +9,11 @@ import { useDb } from '@/shared/db/provider';
 import { formatDayFrom } from '@/shared/lib/dates';
 import { useToday } from '@/shared/lib/use-today';
 import { askToNotify } from '@/shared/notifications/device';
-import { canPickPdf, pickPdf, pickPhotos, takePhoto } from '@/shared/papers/device';
-import {
-  MOST_PAGES,
-  toImage,
-  type Page,
-  type Picked,
-  type PickProblem,
-} from '@/shared/papers/types';
-import { colors } from '@/shared/theme/colors';
-import { useRoom } from '@/shared/theme/room';
+import { PagePicker } from '@/shared/papers/page-picker';
+import { MOST_PAGES, type Page } from '@/shared/papers/types';
 import { Chip } from '@/shared/ui/chip';
 import { DateSheet } from '@/shared/ui/date-sheet';
 import { DeleteButton, Field, FormScreen, Section, ValueRow, Wrap } from '@/shared/ui/form';
-import { Icon, type IconName } from '@/shared/ui/icon';
 import { goBack } from '@/shared/ui/screen-header';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
@@ -30,12 +21,6 @@ import { Text } from '@/shared/ui/text';
 import { deletePaper, getPages, getPaper, isOwn, savePaper, usualNames } from '../papers';
 
 type Props = { id?: number; thing?: number; issue?: number };
-
-const problems: Record<PickProblem, string> = {
-  camera: 'Nilayam can’t use the camera. Allow it in your phone’s settings, or pick a photo.',
-  password: 'That PDF has its own password. Save a copy without one, or photograph it.',
-  failed: 'That couldn’t be read. Try another file.',
-};
 
 export function PaperForm({ id, thing: thingParam, issue: issueParam }: Props) {
   const db = useDb();
@@ -52,7 +37,6 @@ export function PaperForm({ id, thing: thingParam, issue: issueParam }: Props) {
   const [dueId, setDue] = useState(saved?.dueId ?? null);
   const [endsOn, setEndsOn] = useState(saved?.endsOn ?? null);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<PickProblem | null>(null);
   const [dating, setDating] = useState(false);
   if (id !== undefined && !saved) return <Redirect href="/" />;
   if (own && !open) {
@@ -64,19 +48,6 @@ export function PaperForm({ id, thing: thingParam, issue: issueParam }: Props) {
     );
   }
 
-  const add = async (pick: () => Promise<Picked>) => {
-    Keyboard.dismiss();
-    setProblem(null);
-    setBusy(true);
-    try {
-      const picked = await withoutLocking(pick);
-      setPages((now) => [...now, ...picked.pages].slice(0, MOST_PAGES));
-      setProblem(picked.problem ?? null);
-    } catch {
-      setProblem('failed');
-    }
-    setBusy(false);
-  };
   const choose = (next: string) => {
     setName(next);
     // The insurance paper most likely ends with the insurance.
@@ -95,7 +66,6 @@ export function PaperForm({ id, thing: thingParam, issue: issueParam }: Props) {
     else goBack();
   };
 
-  const full = pages.length >= MOST_PAGES;
   return (
     <FormScreen
       room={thingId !== null ? 'household' : issueId !== null ? 'health' : 'digital'}
@@ -112,49 +82,14 @@ export function PaperForm({ id, thing: thingParam, issue: issueParam }: Props) {
       }
       onSave={save}
     >
-      {!full && (
-        <View className="flex-row gap-2">
-          <Way icon="camera" label="Take a photo" disabled={busy} onPress={() => add(takePhoto)} />
-          <Way icon="picture" label="Pick photos" disabled={busy} onPress={() => add(pickPhotos)} />
-          {canPickPdf && (
-            <Way icon="document" label="Pick a PDF" disabled={busy} onPress={() => add(pickPdf)} />
-          )}
-        </View>
-      )}
-      {problem && (
-        <Text
-          accessibilityLiveRegion="assertive"
-          className="px-1 text-sub font-semibold text-alert"
-        >
-          {problems[problem]}
-        </Text>
-      )}
-      {(pages.length > 0 || busy) && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-3"
-        >
-          {pages.map((page, i) => (
-            <PageTile
-              key={`${i}:${page.thumb.length}`}
-              page={page}
-              number={i + 1}
-              onRemove={() => setPages(pages.filter((_, j) => j !== i))}
-            />
-          ))}
-          {busy && (
-            <View className="h-[140px] w-[104px] items-center justify-center">
-              <ActivityIndicator accessibilityLabel="Reading it" color={colors.foreground} />
-            </View>
-          )}
-        </ScrollView>
-      )}
-      {full && (
-        <Text className="px-1 text-sub text-muted">
-          A paper can have {MOST_PAGES} pages. Add another paper for the rest.
-        </Text>
-      )}
+      <PagePicker
+        pages={pages}
+        onChange={setPages}
+        onBusy={setBusy}
+        most={MOST_PAGES}
+        full={`A paper can have ${MOST_PAGES} pages. Add another paper for the rest.`}
+        around={withoutLocking}
+      />
 
       <Section label="What is it?">
         <Wrap>
@@ -231,64 +166,5 @@ export function PaperForm({ id, thing: thingParam, issue: issueParam }: Props) {
         }}
       />
     </FormScreen>
-  );
-}
-
-type WayProps = {
-  icon: IconName;
-  label: string;
-  disabled: boolean;
-  onPress: () => void;
-};
-
-function Way({ icon, label, disabled, onPress }: WayProps) {
-  const { tint } = useRoom();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={{ backgroundColor: tint }}
-      className={`min-h-[84px] flex-1 items-center justify-center gap-1.5 rounded-[18px] px-1 active:opacity-70 ${disabled ? 'opacity-50' : ''}`}
-    >
-      <Icon name={icon} size={27} />
-      <Text className="text-center font-semibold text-sub text-foreground">{label}</Text>
-    </Pressable>
-  );
-}
-
-function PageTile({
-  page,
-  number,
-  onRemove,
-}: {
-  page: Page;
-  number: number;
-  onRemove: () => void;
-}) {
-  const { tint } = useRoom();
-  return (
-    <View className="items-center gap-1">
-      <Image
-        accessibilityLabel={`Page ${number}`}
-        source={toImage(page.thumb)}
-        resizeMode="contain"
-        style={{
-          width: 104,
-          height: 140,
-          borderRadius: 12,
-          backgroundColor: tint,
-        }}
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Remove page ${number}`}
-        onPress={onRemove}
-        className="min-h-11 justify-center px-3 active:opacity-60"
-      >
-        <Text className="font-semibold text-sub text-foreground">Remove</Text>
-      </Pressable>
-    </View>
   );
 }

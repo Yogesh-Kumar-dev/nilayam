@@ -32,6 +32,11 @@ const looks: Record<AlarmKind, { wall: string; shade: string; item?: Item }> = {
   due: { wall: rooms.household.walls[0], shade: rooms.household.shades[0] },
 };
 
+const readingLook: { wall: string; shade: string; item?: Item } = {
+  wall: rooms.devotion.walls[0],
+  shade: rooms.devotion.shades[0],
+};
+
 /** Everything but the picture and the buttons, in points. */
 const REST = 470;
 
@@ -81,7 +86,8 @@ function Ringing({ alarm }: { alarm: Alarm }) {
   const [phase, setPhase] = useState<Phase>({ name: 'ringing' });
   const [names, setNames] = useState<string | null>(null);
   const { id, kind } = alarm;
-  const { wall, shade, item } = looks[kind];
+  const reading = id.startsWith('reading:');
+  const { wall, shade, item } = reading ? readingLook : looks[kind];
   const today = dayKey(new Date(now));
 
   const onBack = useEffectEvent(() => {
@@ -112,7 +118,12 @@ function Ringing({ alarm }: { alarm: Alarm }) {
 
   const give = async (action: AlarmAction) => {
     const at = await giveAnswer(db, id, action);
-    if (kind === 'due' && action === 'done') {
+    if (reading && action === 'done') {
+      // What someone prays is private too.
+      if (await alarms.unlock()) {
+        router.replace({ pathname: '/household', params: { tab: 'devotion', from: id } });
+      } else leave();
+    } else if (kind === 'due' && action === 'done') {
       const due = getAllDues(db).find((d) => d.id === Number(id.split(':')[1]));
       // The page is private, so a locked phone has to be unlocked first.
       if (due && (await alarms.unlock())) {

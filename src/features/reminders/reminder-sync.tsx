@@ -28,8 +28,10 @@ export function ReminderSync() {
     const stop = onResponse((response) => {
       if (response.action !== 'open') {
         void handleResponse(db, response).catch(() => {});
-      } else if (/^(date|due):/.test(response.id)) {
-        const tab = response.id.startsWith('due') ? 'things' : 'dates';
+      } else if (response.id.startsWith('date:')) {
+        router.navigate('/days');
+      } else if (/^(due|reading|occasion):/.test(response.id)) {
+        const tab = response.id.startsWith('due') ? 'things' : 'devotion';
         router.navigate({ pathname: '/household', params: { tab, from: response.id } });
       } else if (response.id.startsWith('paper:')) {
         router.navigate({ pathname: '/digital', params: { tab: 'passwords', from: response.id } });

@@ -7,15 +7,13 @@ import { pictureOf } from '../catalogue';
 import { box } from '../pictures';
 import { getThings } from '../things';
 
-/** A calendar page with a heart. */
-export const DatesObject = () => (
-  <G>
-    <Rect x={163} y={96} width={64} height={66} rx={8} fill={colors.background} />
-    <Path d="M163 114v-10a8 8 0 0 1 8-8h48a8 8 0 0 1 8 8v10Z" fill={colors.foreground} />
-    <Path
-      d="M195 152 183.5 140.5a7 7 0 0 1 11.5-8 7 7 0 0 1 11.5 8Z"
-      fill="#E0685F"
-    />
+/** A brass lamp in a niche. It belongs to no one faith. */
+export const DevotionObject = () => (
+  <G stroke={colors.foreground} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round">
+    <Path d="M160 166v-42a35 35 0 0 1 70 0v42Z" fill="#FFF6E3" />
+    <Path d="M195 103c5 6 7.5 10 7.5 14a7.5 7.5 0 0 1-15 0c0-4 2.5-8 7.5-14Z" fill={colors.lit} />
+    <Path d="M173 129h44c-2 9-10 14-22 14s-20-5-22-14Z" fill="#E8B52E" />
+    <Path d="M195 143v13M180 160c0-4 6-5 15-5s15 1 15 5Z" fill="#E8B52E" />
   </G>
 );
 

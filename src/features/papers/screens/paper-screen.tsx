@@ -10,6 +10,7 @@ import { useQuery } from '@/shared/db/use-query';
 import { formatDayFrom } from '@/shared/lib/dates';
 import { useToday } from '@/shared/lib/use-today';
 import { sendPages } from '@/shared/papers/device';
+import { Zoomable } from '@/shared/papers/zoomable';
 import { colors, rooms } from '@/shared/theme/colors';
 import { RoomContext } from '@/shared/theme/room';
 import { Button } from '@/shared/ui/button';
@@ -19,7 +20,6 @@ import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 import { Lines, Tile } from '@/shared/ui/tile';
 
-import { Zoomable } from '../components/zoomable';
 import { getPages, getPaper, isOwn } from '../papers';
 
 export function PaperScreen({ id = 0 }: { id?: number }) {

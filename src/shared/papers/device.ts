@@ -62,18 +62,18 @@ export async function takePhoto(): Promise<Picked> {
   return read(await launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 }));
 }
 
-export const pickPhotos = async (): Promise<Picked> =>
+export const pickPhotos = async (most = MOST_PAGES): Promise<Picked> =>
   read(
     await launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsMultipleSelection: true,
-      selectionLimit: MOST_PAGES,
+      selectionLimit: most,
       orderedSelection: true,
       quality: 1,
     }),
   );
 
-export async function pickPdf(): Promise<Picked> {
+export async function pickPdf(most = MOST_PAGES): Promise<Picked> {
   const picked = await File.pickFileAsync({ mimeTypes: ['application/pdf'] });
   if (picked.canceled || !pdf) return { pages: [] };
   try {
@@ -82,7 +82,7 @@ export async function pickPdf(): Promise<Picked> {
       picked.result.uri,
       decodeURIComponent(into.uri.replace('file://', '')),
       PDF_LONGEST,
-      MOST_PAGES,
+      most,
     );
     const uris = Array.from({ length: count }, (_, i) => new File(into, `page-${i}.jpg`).uri);
     return { pages: await toPages(uris) };
