@@ -25,7 +25,7 @@ import {
   PICKS_FOR_A_WEEK,
   type CardRef,
 } from './preferences';
-import { readCards, type CardReader, type MealCard } from './queries';
+import { getNotCooked, readCards, type CardReader, type MealCard } from './queries';
 import { eaterAllergens, eaterAnswers, eaters, eaterSides } from './schema';
 import { getSuitability, suiting } from './suitability';
 import { getTiffinAtNight, getTiffins } from './tiffin';
@@ -177,6 +177,8 @@ export type Table = {
   fits: ReturnType<typeof suiting>;
   /** Whether you swiped it away and nobody else eats it. */
   isNever: (key: string) => boolean;
+  /** Your own likes. */
+  picks: Record<MealType, MealCard[]>;
   /** What someone at home eats at a meal, with who it isn't for. */
   cards: Record<MealType, Required<PlanCard>[]>;
   viewOf: (eater: Eater, card: CardRef, meal: MealType) => View;
@@ -193,7 +195,9 @@ export function getTable(db: SyncDb, diet: Diet): Table {
   const rows = db.select().from(eaters).all();
   const allergens = db.select().from(eaterAllergens).all();
   const sides = new Map<string, Set<string>>();
+  const off = getNotCooked(db);
   for (const x of db.select().from(eaterSides).all()) {
+    if (off.has(x.sideId)) continue;
     const key = `${x.contactId}:${x.kind}:${x.itemId}`;
     const known = sides.get(key);
     if (known) known.add(x.sideId);
@@ -314,6 +318,7 @@ export function getTable(db: SyncDb, diet: Diet): Table {
   const breakfast = cardsFor('breakfast');
   return {
     everyCard: cards,
+    picks,
     eaters: all,
     allTiffin,
     tiffins: breakfast.filter((c) => tiffinKeys.has(keyOf(c))),

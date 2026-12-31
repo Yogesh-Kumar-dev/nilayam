@@ -108,6 +108,15 @@ export const dishPairings = sqliteTable(
   ],
 );
 
+/**
+ * Dishes, curries and sides that nobody here makes. They leave every deck, list and week,
+ * and come back with everything said about them once they are taken off.
+ */
+export const notCooked = sqliteTable('not_cooked', {
+  /** A dish or a pairing. No id is used for both. */
+  itemId: text('item_id').primaryKey(),
+});
+
 // -------------------------------------------------------------- Preferences
 // "Not now" is not stored: it only skips the card for this session.
 

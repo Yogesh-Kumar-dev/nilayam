@@ -3,7 +3,6 @@ import { gte } from 'drizzle-orm';
 import { usualMinutes } from '@/features/devotion/constants';
 import { getOccasions } from '@/features/devotion/occasions';
 import { getReadings, isOn } from '@/features/devotion/readings';
-import { getDevotionSettings } from '@/features/devotion/settings';
 import { getBirthdayGifts } from '@/features/family/notes';
 import { doseLogs, waterGlasses } from '@/features/health/schema';
 import { foodLabels } from '@/features/health/labels';
@@ -286,7 +285,6 @@ function planBills(db: SyncDb, now: number): Reminder[] {
 
 /** Readings at the same time share one. What someone prays is private, so no names. */
 function planReadings(db: SyncDb, now: number): Reminder[] {
-  if (!getDevotionSettings(db).room) return [];
   const settings = getReminderSettings(db);
   const snoozed = getSnoozes(db);
   const today = dayKey(new Date(now));
@@ -315,7 +313,7 @@ function planReadings(db: SyncDb, now: number): Reminder[] {
 
 /** Festivals and poojas, on the date the person set. */
 function planOccasions(db: SyncDb, now: number): Reminder[] {
-  if (!getReminderSettings(db).dates || !getDevotionSettings(db).room) return [];
+  if (!getReminderSettings(db).dates) return [];
   return getOccasions(db)
     .flatMap((o) =>
       NOTICES.filter(({ bit }) => o.notices & bit).map(({ days }): Reminder => ({

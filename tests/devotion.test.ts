@@ -19,7 +19,6 @@ import {
   type ReadingInput,
 } from '@/features/devotion/readings';
 import { readingLogs } from '@/features/devotion/schema';
-import { changeDevotionSettings } from '@/features/devotion/settings';
 import { planReminders } from '@/features/reminders/plan';
 import { applyAnswer } from '@/features/reminders/sync';
 import { timeOn } from '@/shared/lib/dates';
@@ -164,7 +163,5 @@ describe('devotion reminders', () => {
       ['Pooja at home is tomorrow', 'At 10:00 am'],
       ['Pooja at home is today', 'At 10:00 am'],
     ]);
-    changeDevotionSettings(db, { room: false });
-    expect(plan()).toEqual([]);
   });
 });

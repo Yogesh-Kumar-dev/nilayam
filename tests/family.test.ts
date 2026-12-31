@@ -8,6 +8,7 @@ import {
   setHelpers,
   toHealthMessage,
 } from '@/features/family/details';
+import { callFamily, getFamilyName, setFamilyName } from '@/features/family/family-name';
 import { usualLinks } from '@/features/family/kin';
 import {
   ago,
@@ -103,6 +104,18 @@ describe('the family', () => {
     const grandfather = add('father', father);
     expect(getPerson(db, uncle)?.relation).toBe('uncle');
     expect(getFamily(db).kin.children(grandfather).sort()).toEqual([father, uncle].sort());
+  });
+  it('has one name for the house', () => {
+    expect(callFamily(getFamilyName(db))).toBe('The family house');
+    setFamilyName(db, '  Rao ');
+    expect(callFamily(getFamilyName(db))).toBe('Rao family');
+    expect(['Rao Family', 'Sri Nilayam', 'రావు'].map(callFamily)).toEqual([
+      'Rao Family',
+      'Sri Nilayam',
+      'రావు family',
+    ]);
+    setFamilyName(db, '');
+    expect(getFamilyName(db)).toBe('');
   });
   it('never lets someone be their own grandparent', () => {
     const father = add('father', you);

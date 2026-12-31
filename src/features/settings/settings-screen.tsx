@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { createdAt as madeAt, runtimeVersion as build } from 'expo-updates';
 import { View } from 'react-native';
 
-import { changeDevotionSettings, getDevotionSettings } from '@/features/devotion/settings';
+import { getFamilyName } from '@/features/family/family-name';
 import { ensureYou, getFamily } from '@/features/family/people';
 import { Face } from '@/features/household/components/face';
 import { DIETS } from '@/features/meals/constants';
@@ -19,7 +19,6 @@ import { Icon } from '@/shared/ui/icon';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 import { Lines, Row, Tile } from '@/shared/ui/tile';
-import { ToggleRow } from '@/shared/ui/toggle';
 
 const options = DIETS.map((value) => ({ value, label: dietLabels[value] }));
 
@@ -31,9 +30,9 @@ const nameOptions: { value: NamesFirst; label: string }[] = [
 export function SettingsScreen() {
   const db = useDb();
   const you = useQuery(getFamily).you;
+  const familyName = useQuery(getFamilyName);
   const diet = useQuery(getDiet);
   const namesFirst = useQuery(getNamesFirst);
-  const devotion = useQuery(getDevotionSettings).room;
   const { at: backupAt } = useQuery(getLastBackup);
 
   return (
@@ -52,6 +51,11 @@ export function SettingsScreen() {
         />
         <Icon name="forward" size={18} />
       </Tile>
+      <Row
+        title="Family name"
+        lines={[familyName || 'One name for the whole house']}
+        onPress={() => router.push('/family-name')}
+      />
       <Section label="I eat" hint="Meals only shows dishes that fit.">
         <Choices label="I eat" options={options} value={diet} onChange={(d) => setDiet(db, d)} />
       </Section>
@@ -70,12 +74,6 @@ export function SettingsScreen() {
         title="Reminders"
         lines={['Medicines, chores, water and dates']}
         onPress={() => router.push('/reminder-settings')}
-      />
-      <ToggleRow
-        label="Devotion room"
-        detail={devotion ? 'In Household' : 'Its door is hidden, and nothing in it is lost'}
-        value={devotion}
-        onChange={(room) => changeDevotionSettings(db, { room })}
       />
       <Section
         label="Your data"

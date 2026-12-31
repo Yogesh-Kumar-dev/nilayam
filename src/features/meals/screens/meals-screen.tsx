@@ -27,7 +27,7 @@ export function MealsScreen() {
       onChange={setTab}
     >
       {/* A new day starts again from today. */}
-      {tab === 'week' && <WeekTab key={today} today={today} />}
+      {tab === 'week' && <WeekTab key={today} today={today} onDishes={() => setTab('dishes')} />}
       {tab === 'dishes' && <DishesTab />}
       {tab === 'times' && <TimesTab />}
     </RoomsScreen>

@@ -3,7 +3,6 @@ import { Fragment } from 'react';
 import { View } from 'react-native';
 
 import { BlockedNotice } from '@/features/reminders/components/blocked-notice';
-import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import {
   countDays,
@@ -35,7 +34,6 @@ import {
   partOf,
   type Reading,
 } from '../readings';
-import { changeDevotionSettings } from '../settings';
 
 const add = () => router.push('/edit-reading');
 const addOccasion = () => router.push('/occasion');
@@ -45,10 +43,7 @@ const open = ({ id }: Reading) => router.push({ pathname: '/reading', params: { 
 const onDays = (mask: number) =>
   countDays(mask) === 1 ? `${WEEKDAYS.find((_, i) => hasDay(mask, i))}s` : formatDays(mask);
 
-type Props = { today: string; onHide: () => void };
-
-export function DevotionTab({ today, onHide }: Props) {
-  const db = useDb();
+export function DevotionTab({ today }: { today: string }) {
   const { status, refresh } = useNotificationStatus();
   const { readings, occasions } = useQuery((d) => ({
     readings: getReadings(d, today),
@@ -67,17 +62,6 @@ export function DevotionTab({ today, onHide }: Props) {
             Keep what you read or pray each day, in any language and any faith.
           </Text>
           <Button label="Add a reading" main onPress={add} className="self-stretch" />
-          <Button
-            label="I don’t need this room"
-            onPress={() => {
-              changeDevotionSettings(db, { room: false });
-              onHide();
-            }}
-            className="self-stretch"
-          />
-          <Text className="pt-1 text-center text-sub text-muted">
-            Its door goes away. You can bring it back in settings.
-          </Text>
         </View>
       </RoomContext>
     );

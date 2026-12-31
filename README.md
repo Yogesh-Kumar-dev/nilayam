@@ -25,6 +25,9 @@ Early development. So far:
 - Everyone who lives with you says what they eat, on your phone or through you. The week starts from what all of you like, then takes turns
 - Breakfast items at night for whoever has them, planned for everyone if you all do
 - Swap only the meals that don’t suit someone, once the others have answered
+- See at a glance what everyone at home likes
+- One family name on the front of the family house
+- A master list to turn off the dishes and sides your cook doesn’t make
 - Notes on each meal: who eats it, who doesn’t and who is allergic
 - Swap a meal for this week or for every week, and change or mix up next week
 - Meal times, with up to five snack times and a choice of days

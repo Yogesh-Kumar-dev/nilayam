@@ -2,8 +2,6 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { DevotionTab } from '@/features/devotion/screens/devotion-tab';
-import { getDevotionSettings } from '@/features/devotion/settings';
-import { useQuery } from '@/shared/db/use-query';
 import { useToday } from '@/shared/lib/use-today';
 import { RoomsScreen } from '@/shared/ui/rooms';
 
@@ -19,10 +17,7 @@ const toTab = (tab?: string): Tab =>
 export function HouseholdScreen() {
   const today = useToday();
   const params = useLocalSearchParams<{ tab?: Tab; from?: string }>();
-  const devotion = useQuery(getDevotionSettings).room;
-  const [chosen, setTab] = useState<Tab>(toTab(params.tab));
-  // Its door may have been taken away.
-  const tab = chosen === 'devotion' && !devotion ? 'things' : chosen;
+  const [tab, setTab] = useState<Tab>(toTab(params.tab));
 
   // Tapping a notification opens the tab it is about.
   const [handled, setHandled] = useState(params.from);
@@ -38,15 +33,13 @@ export function HouseholdScreen() {
       tabs={[
         { key: 'things', label: 'Things', object: <ThingsObject />, wall: 0 },
         { key: 'chores', label: 'Chores', object: <ChoresObject />, wall: 1 },
-        ...(devotion
-          ? [{ key: 'devotion', label: 'Devotion', object: <DevotionObject />, wall: 2 } as const]
-          : []),
+        { key: 'devotion', label: 'Devotion', object: <DevotionObject />, wall: 2 },
         { key: 'people', label: 'People', object: <ContactsObject />, wall: 3 },
       ]}
       value={tab}
       onChange={setTab}
     >
-      {tab === 'devotion' && <DevotionTab key={today} today={today} onHide={() => setTab('things')} />}
+      {tab === 'devotion' && <DevotionTab key={today} today={today} />}
       {tab === 'chores' && <ChoresTab today={today} />}
       {tab === 'people' && <PeopleTab key={today} today={today} />}
       {tab === 'things' && <ThingsTab today={today} />}
