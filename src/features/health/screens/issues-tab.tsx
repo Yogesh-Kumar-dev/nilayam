@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import { Fragment } from 'react';
 
-import { avoidableLabels } from '@/features/meals/labels';
 import { useQuery } from '@/shared/db/use-query';
 import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
@@ -24,7 +23,7 @@ export function IssuesTab({ today }: { today: string }) {
     return (
       <Empty
         title="No health issues yet"
-        text="Add conditions and allergies you live with, or something short like a fever. Your meals can leave out foods to avoid."
+        text="Add conditions and allergies you live with, or something short like a fever. Meals reminds whoever cooks of foods to avoid."
         action={{ label: 'Add a health issue', onPress: add }}
       />
     );
@@ -61,12 +60,14 @@ export function IssuesTab({ today }: { today: string }) {
                 quiet={past}
                 lines={[
                   describeIssue(issue, today),
-                  !past && issue.avoids.length > 0
-                    ? `Avoid ${issue.avoids.map((f) => avoidableLabels[f].toLowerCase()).join(', ')}`
+                  !past && issue.foods.length > 0
+                    ? `Avoid ${issue.foods.join(', ').toLowerCase()}`
                     : null,
                 ]}
                 side={countFor(issue.id)}
-                onPress={() => router.push({ pathname: '/issue', params: { id: String(issue.id) } })}
+                onPress={() =>
+                  router.push({ pathname: '/issue', params: { id: String(issue.id) } })
+                }
               />
             ))}
           </Fragment>

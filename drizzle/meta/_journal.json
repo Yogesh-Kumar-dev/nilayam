@@ -162,6 +162,20 @@
       "when": 1798728860921,
       "tag": "0022_meals_off",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1798733299633,
+      "tag": "0023_foods_as_typed",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798733300332,
+      "tag": "0024_nothing_guessed",
+      "breakpoints": true
     }
   ]
 }

@@ -17,7 +17,7 @@ import { NeverSheet } from '../components/never-sheet';
 import { SwipeCard, type SwipeCardHandle, type SwipeDirection } from '../components/swipe-card';
 import type { MealType } from '../constants';
 import { useChoosing } from '../components/use-choosing';
-import { mealLabels, warningText } from '../labels';
+import { mealLabels } from '../labels';
 import {
   clearPreference,
   getDeck,
@@ -29,7 +29,6 @@ import {
   setNeverReason,
 } from '../preferences';
 import type { MealCard } from '../queries';
-import { getSuitability } from '../suitability';
 import { getTable, goalFor } from '../table';
 import { keptUnder } from '../tiffin';
 
@@ -41,7 +40,6 @@ export function DeckScreen({ meal }: { meal: MealType }) {
   // The deck is read once. Skipped cards come back the next time it opens.
   const [deck] = useState(() => getDeck(db, meal, getDiet(db)));
   const [kept] = useState(() => keptUnder(db, meal));
-  const [suitability] = useState(() => getSuitability(db, getDiet(db)));
   const [goal] = useState(() => goalFor(getTable(db, getDiet(db)).eaters.length, meal));
   const [history, setHistory] = useState<Action[]>([]);
   const [liked, setLiked] = useState(() => getPicks(db, getDiet(db))[meal].length);
@@ -141,10 +139,7 @@ export function DeckScreen({ meal }: { meal: MealType }) {
                 enterFrom={undone?.index === index && i === 0 ? undone.from : undefined}
                 onSwiped={(direction) => onSwiped(c, direction)}
               >
-                <DeckCard
-                  card={c}
-                  choosing={choosingFor(c, warningText(suitability.warnings(mealOf(c))))}
-                />
+                <DeckCard card={c} choosing={choosingFor(c)} />
               </SwipeCard>
             ))
             .reverse()}

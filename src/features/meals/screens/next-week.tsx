@@ -11,6 +11,7 @@ import { Text } from '@/shared/ui/text';
 import { ToggleRow } from '@/shared/ui/toggle';
 
 import { BetterTile } from '../components/better-tile';
+import { KeepInMind } from '../components/keep-in-mind';
 import { MealPlate } from '../components/meal-plate';
 import { OffPlate } from '../components/off-plate';
 import { StartWeek } from '../components/start-week';
@@ -159,6 +160,7 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
         ))}
       </View>
 
+      <KeepInMind table={table} />
       {allergies.map((note) => (
         <Text key={note} className="px-1 font-semibold text-sub text-alert">
           {note}

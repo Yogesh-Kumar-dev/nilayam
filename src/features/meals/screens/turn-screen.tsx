@@ -191,7 +191,7 @@ function Cards({ eater, person, turn, meal, own }: CardsProps) {
                 labels={{ left: no, right: yes }}
                 onSwiped={(direction) => answer(c, direction)}
               >
-                <DeckCard card={c} choosing={choosingFor(c, null)} />
+                <DeckCard card={c} choosing={choosingFor(c)} />
               </SwipeCard>
             ))
             .reverse()}

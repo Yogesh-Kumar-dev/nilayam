@@ -14,7 +14,7 @@ import { useRoom } from '@/shared/theme/room';
 import { Text } from '../text';
 import { GRID, SLIM_HEIGHT } from './geometry';
 import { Handle } from './handle';
-import { HallButton } from './hall-button';
+import { HallDoor } from './hall-door';
 
 type Props = {
   module: string;
@@ -65,7 +65,7 @@ export function SlimDoors({ module, names, index, width, top, shown, onEnter }: 
           />
         ))}
       </View>
-      <HallButton top={top + 22} reachable={shown} />
+      <HallDoor top={top + SLIM_HEIGHT - HALL} height={HALL} reachable={shown} />
     </Animated.View>
   );
 }
@@ -81,6 +81,8 @@ type DoorProps = {
 };
 
 const HEIGHT = 70;
+/** Smaller, so it stands apart from the module's own. */
+const HALL = 60;
 const FRAME = 4;
 /** How far the light falls onto the page. */
 const LIGHT = 20;
@@ -93,7 +95,7 @@ function SlimDoor({ name, color, panel, width, open, reachable, onPress }: DoorP
   }, [open, swing]);
   const two = name.includes(' ') && width < 120;
   // Four doors or a long name leave less room, so the open one stands further back.
-  const tight = width < 80 || (name.length > 8 && !two && width < 120);
+  const tight = width < 80 || (name.length > 6 && !two && width < 120);
   const angle = tight ? 82 : 74;
   const leaf = useAnimatedStyle(() => ({
     transform: [{ perspective: 260 }, { rotateY: `${swing.get() * angle}deg` }],

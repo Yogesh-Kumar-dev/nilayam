@@ -1,9 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-import { AVOIDABLES } from '@/features/meals/constants';
-
-import { AVOID_ACTIONS, DOSE_OUTCOMES, FOOD_TIMINGS, ISSUE_KINDS } from './constants';
+import { DOSE_OUTCOMES, FOOD_TIMINGS, ISSUE_KINDS } from './constants';
 
 const now = sql`(unixepoch())`;
 
@@ -18,7 +16,6 @@ export const healthIssues = sqliteTable(
     startedOn: text('started_on'),
     endedOn: text('ended_on'),
     note: text('note').notNull().default(''),
-    avoidAction: text('avoid_action', { enum: AVOID_ACTIONS }).notNull().default('hide'),
     createdAt: integer('created_at').notNull().default(now),
   },
   (t) => [
@@ -30,15 +27,16 @@ export const healthIssues = sqliteTable(
   ],
 );
 
-export const issueAvoids = sqliteTable(
-  'issue_avoids',
+/** Foods to avoid, as someone typed them. */
+export const issueFoods = sqliteTable(
+  'issue_foods',
   {
     issueId: integer('issue_id')
       .notNull()
       .references(() => healthIssues.id, { onDelete: 'cascade' }),
-    food: text('food', { enum: AVOIDABLES }).notNull(),
+    name: text('name').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.issueId, t.food] })],
+  (t) => [primaryKey({ columns: [t.issueId, t.name] })],
 );
 
 export const medicines = sqliteTable(

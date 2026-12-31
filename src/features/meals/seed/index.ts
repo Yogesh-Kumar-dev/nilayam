@@ -4,16 +4,13 @@ import { appMeta } from '@/shared/db/schema';
 import type { SyncDb } from '@/shared/db/types';
 
 import {
-  dishAllergens,
   dishes as dishesTable,
   dishMealTypes,
   dishPairings,
   mealSlots,
-  pairingAllergens,
   pairings as pairingsTable,
 } from '../schema';
 import { dishes } from './dishes';
-import { DEEP_FRIED } from './deep-fried';
 import { curries, sides } from './pairings';
 import { telugu } from './telugu';
 
@@ -22,7 +19,7 @@ const BASES = ['rice', 'roti'] as const;
 
 /** Changes by itself whenever a dish, side or curry does, so an update always reaches the phone. */
 function catalogueMark(): string {
-  const text = JSON.stringify([dishes, sides, curries, [...DEEP_FRIED], telugu]);
+  const text = JSON.stringify([dishes, sides, curries, telugu]);
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
   return `${text.length}-${(hash >>> 0).toString(36)}`;
@@ -58,7 +55,6 @@ export function seedMeals(db: SyncDb): boolean {
           about,
           diet,
           isBase,
-          isDeepFried: DEEP_FRIED.has(id),
         })),
       )
       .onConflictDoUpdate({
@@ -68,7 +64,6 @@ export function seedMeals(db: SyncDb): boolean {
           nameTe: sql`excluded.name_te`,
           about: sql`excluded.about`,
           diet: sql`excluded.diet`,
-          isDeepFried: sql`excluded.is_deep_fried`,
           isBase: sql`excluded.is_base`,
         },
       })
@@ -82,7 +77,6 @@ export function seedMeals(db: SyncDb): boolean {
           nameTe: telugu[id] ?? '',
           about,
           diet,
-          isDeepFried: DEEP_FRIED.has(id),
         })),
       )
       .onConflictDoUpdate({
@@ -92,27 +86,16 @@ export function seedMeals(db: SyncDb): boolean {
           nameTe: sql`excluded.name_te`,
           about: sql`excluded.about`,
           diet: sql`excluded.diet`,
-          isDeepFried: sql`excluded.is_deep_fried`,
         },
       })
       .run();
 
     // Nothing the user owns points at these rows, so they can be replaced.
     tx.delete(dishMealTypes).run();
-    tx.delete(dishAllergens).run();
-    tx.delete(pairingAllergens).run();
     tx.delete(dishPairings).run();
 
     tx.insert(dishMealTypes)
       .values(dishes.flatMap((d) => d.meals.map((mealType) => ({ dishId: d.id, mealType }))))
-      .run();
-    tx.insert(dishAllergens)
-      .values(dishes.flatMap((d) => d.allergens.map((allergen) => ({ dishId: d.id, allergen }))))
-      .run();
-    tx.insert(pairingAllergens)
-      .values(
-        pairings.flatMap((p) => p.allergens.map((allergen) => ({ pairingId: p.id, allergen }))),
-      )
       .run();
     tx.insert(dishPairings)
       .values([

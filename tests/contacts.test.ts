@@ -59,7 +59,7 @@ describe('contacts', () => {
   it('are linked to things and health issues, and outlive them', () => {
     const thingId = saveThing(db, { kind: 'appliance', picture: 'purifier', name: 'RO', insideId: null }, [], []);
     const issueId = saveIssue(db, {
-      name: 'Fever', kind: 'short', startedOn: null, endedOn: null, note: '', avoidAction: 'hide', avoids: [],
+      name: 'Fever', kind: 'short', startedOn: null, endedOn: null, note: '', foods: [],
     });
     const id = saveContact(db, contact({ thingIds: [thingId], issueIds: [issueId] }));
     expect(getContactsFor(db, thingId).map((c) => c.id)).toEqual([id]);

@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { MONTHS } from '@/shared/lib/dates';
 import { useToday } from '@/shared/lib/use-today';
 import { RoomsScreen } from '@/shared/ui/rooms';
 
@@ -31,7 +32,8 @@ export function MoneyScreen() {
       room="money"
       title="Money"
       tabs={[
-        { key: 'month', label: 'This month', object: <MonthObject /> },
+        // The month on the calendar, even when the budget starts on another day.
+        { key: 'month', label: MONTHS[Number(today.slice(5, 7)) - 1], object: <MonthObject /> },
         { key: 'expenses', label: 'Expenses', object: <ExpensesObject /> },
         { key: 'regulars', label: 'Regulars', object: <RegularsObject /> },
       ]}

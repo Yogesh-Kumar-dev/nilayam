@@ -6,28 +6,6 @@ export const isMealType = (value: string): value is MealType =>
 export const DIETS = ['veg', 'egg', 'nonveg'] as const;
 export type Diet = (typeof DIETS)[number];
 
-/**
- * What a dish usually contains when cooked the common way. A guide only: home
- * recipes vary, and compounded hing often contains wheat, which is not tagged.
- * The app must never present an untagged dish as safe.
- */
-export const ALLERGENS = [
-  'peanut',
-  'tree_nut',
-  'dairy',
-  'gluten',
-  'sesame',
-  'soy',
-  'egg',
-  'fish',
-  'shellfish',
-] as const;
-export type Allergen = (typeof ALLERGENS)[number];
-
-/** What a health issue can ask you to avoid. */
-export const AVOIDABLES = [...ALLERGENS, 'deep_fried'] as const;
-export type Avoidable = (typeof AVOIDABLES)[number];
-
 /** What a card is about: a dish, or a curry eaten with rice or roti. */
 export const CARD_KINDS = ['dish', 'curry'] as const;
 export type CardKind = (typeof CARD_KINDS)[number];

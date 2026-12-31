@@ -223,7 +223,7 @@ function EaterRow({ eater, turn, meal, goal }: RowProps) {
             ? `Likes ${likes}, ${left.length} left to see`
             : `Likes ${likes} of ${all.length}`,
         meal === 'dinner' && eater.tiffinAtNight ? 'Has tiffin at night' : null,
-        hidden > 0 ? `Not asked about ${hidden} ${eater.name} can’t have` : null,
+        hidden > 0 ? `Not asked about ${hidden} outside what ${eater.name} eats` : null,
       ];
   const open = () =>
     you

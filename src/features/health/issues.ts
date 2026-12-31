@@ -1,31 +1,31 @@
-import { desc, eq, inArray, isNull } from 'drizzle-orm';
+import { desc, eq, isNull } from 'drizzle-orm';
 
-import { AVOIDABLES, type Avoidable } from '@/features/meals/constants';
 import type { SyncDb } from '@/shared/db/types';
+import { uniqueWords } from '@/shared/lib/words';
 
-import { healthIssues, issueAvoids } from './schema';
+import { healthIssues, issueFoods } from './schema';
 
-export type Issue = typeof healthIssues.$inferSelect & { avoids: Avoidable[] };
-export type IssueInput = Pick<
-  Issue,
-  'name' | 'kind' | 'startedOn' | 'endedOn' | 'note' | 'avoidAction' | 'avoids'
->;
+export type Issue = typeof healthIssues.$inferSelect & {
+  /** Foods to avoid, as they were typed. */
+  foods: string[];
+};
+export type IssueInput = Pick<Issue, 'name' | 'kind' | 'startedOn' | 'endedOn' | 'note' | 'foods'>;
 
 export function getIssues(db: SyncDb): Issue[] {
-  const avoids = db.select().from(issueAvoids).all();
+  const foods = db.select().from(issueFoods).all();
   return db
     .select()
     .from(healthIssues)
     .orderBy(desc(healthIssues.startedOn), desc(healthIssues.id))
     .all()
-    .map((issue) => {
-      const foods = new Set(avoids.filter((a) => a.issueId === issue.id).map((a) => a.food));
-      return { ...issue, avoids: AVOIDABLES.filter((food) => foods.has(food)) };
-    });
+    .map((issue) => ({
+      ...issue,
+      foods: foods.filter((f) => f.issueId === issue.id).map((f) => f.name),
+    }));
 }
 
 /** Adds an issue, or changes the one with this id. */
-export function saveIssue(db: SyncDb, { avoids, ...input }: IssueInput, id?: number): number {
+export function saveIssue(db: SyncDb, { foods, ...input }: IssueInput, id?: number): number {
   const values = { ...input, name: input.name.trim(), note: input.note.trim() };
   return db.transaction((tx) => {
     let issueId = id;
@@ -33,11 +33,14 @@ export function saveIssue(db: SyncDb, { avoids, ...input }: IssueInput, id?: num
       issueId = tx.insert(healthIssues).values(values).returning({ id: healthIssues.id }).get().id;
     } else {
       tx.update(healthIssues).set(values).where(eq(healthIssues.id, issueId)).run();
-      tx.delete(issueAvoids).where(eq(issueAvoids.issueId, issueId)).run();
+      tx.delete(issueFoods).where(eq(issueFoods.issueId, issueId)).run();
     }
     const savedId = issueId;
-    if (avoids.length > 0) {
-      tx.insert(issueAvoids).values(avoids.map((food) => ({ issueId: savedId, food }))).run();
+    const typed = uniqueWords(foods);
+    if (typed.length > 0) {
+      tx.insert(issueFoods)
+        .values(typed.map((name) => ({ issueId: savedId, name })))
+        .run();
     }
     return savedId;
   });
@@ -48,21 +51,14 @@ export function deleteIssue(db: SyncDb, id: number) {
   db.delete(healthIssues).where(eq(healthIssues.id, id)).run();
 }
 
-/** Foods to avoid for issues you still have. Leaving out wins over a warning. */
-export function getAvoidedFoods(db: SyncDb): { hide: Set<Avoidable>; warn: Set<Avoidable> } {
-  const current = db.select().from(healthIssues).where(isNull(healthIssues.endedOn)).all();
-  const hide = new Set<Avoidable>();
-  const warn = new Set<Avoidable>();
-  if (current.length === 0) return { hide, warn };
-
-  const actions = new Map(current.map((issue) => [issue.id, issue.avoidAction]));
-  for (const { issueId, food } of db
-    .select()
-    .from(issueAvoids)
-    .where(inArray(issueAvoids.issueId, [...actions.keys()]))
-    .all()) {
-    (actions.get(issueId) === 'hide' ? hide : warn).add(food);
-  }
-  hide.forEach((food) => warn.delete(food));
-  return { hide, warn };
-}
+/** Foods to avoid for the issues you still have. Meals says them, and leaves the rest to the cook. */
+export const getAvoidedFoods = (db: SyncDb): string[] =>
+  uniqueWords(
+    db
+      .select({ name: issueFoods.name })
+      .from(issueFoods)
+      .innerJoin(healthIssues, eq(healthIssues.id, issueFoods.issueId))
+      .where(isNull(healthIssues.endedOn))
+      .all()
+      .map((f) => f.name),
+  );

@@ -1,7 +1,7 @@
 # Nilayam
 
 - Each module lives in `src/features/<name>` with its own tables, queries, seed and screens. `src/app` holds routes only.
-- Nilayam means home, and each module is a room. The bottom bar holds modules only. The app opens in the hall (`features/hall`, the `/` route), which has no tab: the button in every room's corner leads back to it, and Settings is in there. A module's parts are the rooms inside its `RoomsScreen`: side doors at the top, a slim row of doors once scrolled. Focused tasks and forms are routes of their own on a `TaskScreen`, without either.
+- Nilayam means home, and each module is a room. The bottom bar holds modules only. The app opens in the hall (`features/hall`, the `/` route), which has no tab: the small lavender door in every room's corner (`HallDoor`) leads back to it and is never shown open, and Settings is in there. A module's parts are the rooms inside its `RoomsScreen`: side doors at the top, a slim row of doors once scrolled. Focused tasks and forms are routes of their own on a `TaskScreen`, without either.
 - The hall shows only what needs someone now or this week, read from the modules by `getHall`. It has no tables, no charts, no totals and no shortcuts to modules. Medicines, papers and readings are never named there.
 - `RoomsScreen` does the scrolling, so a tab returns its parts without a `ScrollView`.
 - Colours come from `src/shared/theme/colors.js`. Never hard-code one in a screen. Food and wall drawings are the exception. Take a room's own colours from `useRoom`.
@@ -15,7 +15,7 @@
 - Every dish, side and curry also has a Telugu name in `seed/telugu.ts`, and a test fails without one. Read names through `getNamer`, which puts the chosen language first, and show `other` too wherever there is room. This is the dish's own data. If the app's words are ever translated, that is separate.
 - `Text` changes to the Telugu font and taller lines by itself. A new text size needs adding to its list.
 - `getMealCards` leaves out what the cook doesn't make (`not_cooked`). The same goes for its sides. Only the master list, `DishesScreen`, reads `getEveryCard` and `getEverySide`.
-- Show dishes through `getSuitability`, or `getTable` once others eat here too, so diets and foods to avoid always apply.
+- Show dishes through `getSuitability`, or `getTable` once others eat here too, so diets always apply.
 - Never guess a dose, a time or how long to take a medicine, and never hide a dose already taken.
 - Notifications are planned in `reminders/plan.ts` from the database alone, then `sync.ts` makes the phone match. Never schedule one from a screen. A new kind of reminder goes in the plan.
 - A notification's id says what it is about. Handling the same tap twice must change nothing.
@@ -66,7 +66,7 @@
 - Birthdays and yearly days are typed with `DayField`. `DateSheet` is for days near today, and its month opens the years.
 - Screen time is read from the phone each time and never saved. Only the limits are.
 - Notification text can be read on a locked phone. Never put health details in it unless the person turned names on.
-- Never describe a dish as safe for an allergy. Tags are a guide.
+- Never say or guess what goes into a dish. It depends on who cooks it and nobody has told the app, so nothing is hidden, warned about or called safe because of an ingredient. Foods to avoid and allergies are what someone typed. `KeepInMind` says them on every meal alike, and the cook checks. Whether a dish is veg, egg or non-veg is what kind of dish it is, and that is fine to use.
 - Test builds are for 64-bit phones only (`buildArchs` in `app.json`) and drop unused code. Before a store release, add `armeabi-v7a`. A native library that works in development but fails in a build may need a Proguard rule.
 - Run `npm run typecheck`, `npm run lint` and `npm test` before committing.
 - Never commit straight to `main`. Gather fixes on one branch as a single commit, amended as more are added, and open one pull request for the batch, not one for each bug. Only one is open at a time. Merging reaches the test app. It uses one of the 15 monthly Expo builds only if native code changed, so say in the pull request whether it does.

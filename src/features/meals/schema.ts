@@ -13,7 +13,6 @@ import {
 import { contacts } from '@/features/household/schema';
 
 import {
-  ALLERGENS,
   CARD_KINDS,
   DIETS,
   MEAL_TYPES,
@@ -36,7 +35,6 @@ export const dishes = sqliteTable('dishes', {
   diet: text('diet', { enum: DIETS }).notNull(),
   /** Rice and roti. Never swiped on: at lunch and dinner you swipe on curries. */
   isBase: integer('is_base', { mode: 'boolean' }).notNull().default(false),
-  isDeepFried: integer('is_deep_fried', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const dishMealTypes = sqliteTable(
@@ -53,36 +51,13 @@ export const dishMealTypes = sqliteTable(
   ],
 );
 
-export const dishAllergens = sqliteTable(
-  'dish_allergens',
-  {
-    dishId: text('dish_id')
-      .notNull()
-      .references(() => dishes.id, { onDelete: 'cascade' }),
-    allergen: text('allergen', { enum: ALLERGENS }).notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.dishId, t.allergen] })],
-);
-
 export const pairings = sqliteTable('pairings', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   nameTe: text('name_te').notNull().default(''),
   about: text('about').notNull(),
   diet: text('diet', { enum: DIETS }).notNull(),
-  isDeepFried: integer('is_deep_fried', { mode: 'boolean' }).notNull().default(false),
 });
-
-export const pairingAllergens = sqliteTable(
-  'pairing_allergens',
-  {
-    pairingId: text('pairing_id')
-      .notNull()
-      .references(() => pairings.id, { onDelete: 'cascade' }),
-    allergen: text('allergen', { enum: ALLERGENS }).notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.pairingId, t.allergen] })],
-);
 
 /** What goes with what. Stops the app suggesting samosa with rasam. */
 export const dishPairings = sqliteTable(
@@ -226,7 +201,8 @@ export const eaterAllergens = sqliteTable(
     contactId: integer('contact_id')
       .notNull()
       .references(() => contacts.id, { onDelete: 'cascade' }),
-    allergen: text('allergen', { enum: ALLERGENS }).notNull(),
+    /** As someone typed it. */
+    allergen: text('allergen').notNull(),
   },
   (t) => [primaryKey({ columns: [t.contactId, t.allergen] })],
 );

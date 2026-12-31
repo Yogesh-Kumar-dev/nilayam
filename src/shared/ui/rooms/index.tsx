@@ -15,7 +15,7 @@ import { RoomContext } from '@/shared/theme/room';
 
 import { GRID, SLIM_HEIGHT, WALK, type Side } from './geometry';
 import { Scene } from './scene';
-import { HallButton } from './hall-button';
+import { HallDoor } from './hall-door';
 import { SlimDoors } from './slim-doors';
 
 type Props<T extends string> = {
@@ -117,7 +117,7 @@ export function RoomsScreen<T extends string>({ room, title, tabs, value, onChan
                 leaving={leaving.side}
               />
             )}
-            <HallButton top={top + 8} />
+            <HallDoor top={top + 8} height={50} />
           </View>
           {/* Tall enough that a short room can still sit under the slim doors. */}
           <Arrive key={value} minHeight={viewport - SLIM_HEIGHT - top}>

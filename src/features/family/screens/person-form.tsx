@@ -5,8 +5,8 @@ import { Keyboard, View } from 'react-native';
 import { Face } from '@/features/household/components/face';
 import { findByNumber, getContact, getContacts, type Phone } from '@/features/household/contacts';
 import { getSpecialDates } from '@/features/household/dates';
-import { ALLERGENS, DIETS, type Allergen, type Diet } from '@/features/meals/constants';
-import { avoidableLabels, dietLabels } from '@/features/meals/labels';
+import { DIETS, type Diet } from '@/features/meals/constants';
+import { dietLabels } from '@/features/meals/labels';
 import { getEater, saveEater } from '@/features/meals/table';
 import { getTiffinAtNight, setTiffinAtNight } from '@/features/meals/tiffin';
 import { canPick, pickNumber } from '@/shared/contacts/device';
@@ -22,6 +22,7 @@ import { goBack } from '@/shared/ui/screen-header';
 import { Text } from '@/shared/ui/text';
 import { LinkRow } from '@/shared/ui/tile';
 import { ToggleRow } from '@/shared/ui/toggle';
+import { TypedList, useTypedList } from '@/shared/ui/typed-list';
 
 import { FacePhotoField } from '../components/face-photo-field';
 import { RELATIONS, type Relation } from '../constants';
@@ -88,7 +89,7 @@ export function PersonForm({ id, contact }: Props) {
     me ? getTiffinAtNight(db) : (eater?.tiffinAtNight ?? false),
   );
   const [diet, setDiet] = useState<Diet | null>(eater?.diet ?? null);
-  const [allergens, setAllergens] = useState<Allergen[]>(eater?.allergens ?? []);
+  const allergens = useTypedList(eater?.allergens ?? []);
   const [passed, setPassed] = useState(saved?.passed ?? false);
   const [died, setDied] = useState(saved?.passedYear ? String(saved.passedYear) : '');
   const memory = dates.find((d) => d.kind === 'remembrance');
@@ -168,7 +169,7 @@ export function PersonForm({ id, contact }: Props) {
         away: atHome && visits && away,
         tiffinAtNight: tiffin,
         diet,
-        allergens,
+        allergens: allergens.all,
       });
     }
     if (me) setTiffinAtNight(db, tiffin);
@@ -414,21 +415,11 @@ export function PersonForm({ id, contact }: Props) {
             label="Allergic to anything?"
             hint="Shown on meals, so whoever cooks can see it. What to do about it stays behind the lock on their page."
           >
-            <Wrap>
-              {ALLERGENS.map((a) => (
-                <Chip
-                  key={a}
-                  label={avoidableLabels[a]}
-                  on={allergens.includes(a)}
-                  role="checkbox"
-                  onPress={() =>
-                    setAllergens(
-                      allergens.includes(a) ? allergens.filter((x) => x !== a) : [...allergens, a],
-                    )
-                  }
-                />
-              ))}
-            </Wrap>
+            <TypedList
+              list={allergens}
+              label="Add what it is"
+              placeholder="Such as peanuts or వేరుశనగ"
+            />
           </Section>
           <ToggleRow
             label="Stays in a hostel or PG"
