@@ -19,7 +19,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
 
-/** Knocks until it is answered or its time is up. Android needs a service for that. */
+/** Rings until it is answered or its time is up. Android needs a service for that. */
 class RingService : Service() {
   private val handler = Handler(Looper.getMainLooper())
   private var player: MediaPlayer? = null
@@ -54,32 +54,32 @@ class RingService : Service() {
       .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nilayam:alarm")
       .apply { acquire(length + 5_000) }
     try {
-      knock()
+      playBell()
     } catch (error: Exception) {
       // Without sound there is still the screen and the vibration.
-      Log.w("NilayamAlarms", "Could not play the knock", error)
+      Log.w("NilayamAlarms", "Could not play the bell", error)
     }
     if (next.optBoolean("vibrate", true)) vibrate()
     handler.postDelayed({ finish(leaveNotice = true) }, length)
     return START_NOT_STICKY
   }
 
-  private fun knock() {
-    val sound = resources.openRawResourceFd(R.raw.knock)
-    val knocks = MediaPlayer()
-    knocks.setAudioAttributes(
+  private fun playBell() {
+    val sound = resources.openRawResourceFd(R.raw.bell)
+    val bell = MediaPlayer()
+    bell.setAudioAttributes(
       AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
     )
-    knocks.setDataSource(sound.fileDescriptor, sound.startOffset, sound.length)
+    bell.setDataSource(sound.fileDescriptor, sound.startOffset, sound.length)
     sound.close()
-    knocks.isLooping = true
-    knocks.setVolume(volumeAt(0), volumeAt(0))
-    knocks.prepare()
-    knocks.start()
-    player = knocks
+    bell.isLooping = true
+    bell.setVolume(volumeAt(0), volumeAt(0))
+    bell.prepare()
+    bell.start()
+    player = bell
     val began = SystemClock.elapsedRealtime()
     handler.post(object : Runnable {
       override fun run() {
@@ -92,8 +92,8 @@ class RingService : Service() {
 
   @Suppress("DEPRECATION")
   private fun vibrate() {
-    // Three taps and a rest, in time with the sound.
-    val pattern = longArrayOf(336, 110, 170, 110, 170, 140, 1_764)
+    // Once for each ring of the bell.
+    val pattern = longArrayOf(50, 260, 1_140, 260, 1_090)
     val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     val asAlarm = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
