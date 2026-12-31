@@ -39,7 +39,7 @@ Early development. So far:
 - Medicine reminders you can answer from the notification, with a second one if a dose is still waiting. Names stay hidden unless you show them
 - Birthdays, anniversaries and other yearly dates, and a daily water goal
 - Chores, once or every few days, weeks or months. Start one, and it checks back after the time you said it takes
-- Alarms for chores, medicines and water: Ganesha comes, on the lock screen too, until you answer, and gives a blessing when a medicine is taken (Android only)
+- Alarms for chores, medicines and water: Ganesha rings the temple bell, on the lock screen too, until you answer, and gives a blessing when a medicine is taken (Android only)
 - Quiet hours that silence chores and water, but never medicines
 - Screen time for the last seven days, by app, read from the phone and never saved
 - Daily limits for any app, with a notification when the time is up, even while Nilayam is closed (Android only)

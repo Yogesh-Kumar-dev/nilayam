@@ -100,10 +100,8 @@ object AlarmNotice {
   }
 
   private fun face(name: String) = when (name) {
-    "elephant" -> R.drawable.face_elephant
-    "squirrel" -> R.drawable.face_squirrel
-    "friend" -> R.drawable.face_friend
-    "fluffy" -> R.drawable.face_fluffy
-    else -> R.drawable.face_neighbour
+    "krishna" -> R.drawable.face_krishna
+    "hanuman" -> R.drawable.face_hanuman
+    else -> R.drawable.face_ganesha
   }
 }

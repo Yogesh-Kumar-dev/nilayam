@@ -32,7 +32,7 @@
 - Calling opens the dialler, it never rings by itself. What is sent to others leaves private notes out.
 - A module can have four rooms at most. The fourth is behind the door in the back wall.
 - Chores are counted from their first day. Only the latest one waits, so missed ones never pile up.
-- The ones who remind are drawn in parts in `src/shared/ui/characters`. A new one fills `Deity`, joins `cast.ts`, and needs a small picture in `AlarmNotice.kt`, which is native code. Their pictures, the temple bell and taking out the old knock and neighbour wait on `next-build/temple-bell`: add them the next time a build is needed anyway.
+- The ones who remind are drawn in parts in `src/shared/ui/characters`. A new one fills `Deity`, joins `cast.ts`, and needs a small picture in `AlarmNotice.kt`, which is native code. An alarm rings the temple bell in `RingService.kt`.
 - Gods bless, and are calm when something is skipped or put off. Never show one sad, angry or as a punishment, never on the cover that blocks an app, and never make one the reason to do something.
 - A setting that only one module uses belongs in that module. Settings is for the person, reminders and backups.
 - `USE_EXACT_ALARM` and full-screen alarms need a declaration before a Play Store release. Google only allows them for alarm and calendar apps.
