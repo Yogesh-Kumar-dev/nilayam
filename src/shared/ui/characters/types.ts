@@ -17,6 +17,9 @@ export type CharacterParts = Record<
   string
 >;
 
+/** Points on the grid that a part turns around. */
+export type Pivots = Record<'sway' | 'eyes' | 'arm', readonly [number, number]>;
+
 export type Pose = 'knock' | 'wait' | 'cheer';
 export type Item = 'tray' | 'glass';
 export const CHARACTER_GRID = { width: 240, height: 260 };

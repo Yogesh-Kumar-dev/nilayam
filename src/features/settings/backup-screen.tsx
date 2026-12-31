@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { pickBackup, restoreBackup, saveBackup } from '@/shared/backup/backup';
+import { pickBackup, restoreBackup, saveBackup, sendBackup } from '@/shared/backup/backup';
 import { getLastBackup, setLastBackup } from '@/shared/backup/last';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
@@ -12,7 +12,7 @@ import { Field } from '@/shared/ui/form';
 import { Doorway, IconButton } from '@/shared/ui/icon-button';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
-import { Lines, Tile } from '@/shared/ui/tile';
+import { Lines, LinkRow, Tile } from '@/shared/ui/tile';
 import { authenticate, hasPhoneLock } from '@/shared/vault/device';
 
 const SHORTEST = 10;
@@ -25,11 +25,7 @@ const problems = {
 
 export function BackupScreen() {
   const [file, setFile] = useState<{ name: string; uri: string } | null>(null);
-  return file ? (
-    <Restore file={file} onStop={() => setFile(null)} />
-  ) : (
-    <Save onRestore={setFile} />
-  );
+  return file ? <Restore file={file} onStop={() => setFile(null)} /> : <Save onRestore={setFile} />;
 }
 
 /** A file made without this would let anyone holding the phone read the passwords. */
@@ -41,7 +37,7 @@ function Save({ onRestore }: { onRestore: (file: { name: string; uri: string }) 
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [hidden, setHidden] = useState(true);
-  const [state, setState] = useState<'idle' | 'busy' | 'saved' | 'failed'>('idle');
+  const [state, setState] = useState<'idle' | 'busy' | 'saved' | 'sent' | 'failed'>('idle');
 
   const missing =
     password.length < SHORTEST
@@ -63,6 +59,22 @@ function Save({ onRestore }: { onRestore: (file: { name: string; uri: string }) 
       setState('failed');
     }
   };
+  const sendIt = async () => {
+    try {
+      if (!(await isOwner('Send a backup'))) return;
+      setState('busy');
+      await sendBackup(db, password);
+      setState('sent');
+    } catch {
+      setState('failed');
+    }
+  };
+  const arrived = () => {
+    setLastBackup(db, Date.now());
+    setPassword('');
+    setAgain('');
+    setState('saved');
+  };
   const restore = async () => {
     const file = await pickBackup().catch(() => null);
     if (file) onRestore(file);
@@ -76,26 +88,47 @@ function Save({ onRestore }: { onRestore: (file: { name: string; uri: string }) 
         <>
           <Text accessibilityLiveRegion="polite" className="text-center text-sub text-muted">
             {state === 'busy'
-              ? 'Saving…'
+              ? 'Getting it ready…'
               : state === 'saved'
-                ? 'Saved. Now copy it somewhere off this phone.'
-                : state === 'failed'
-                  ? 'It couldn’t be saved there. Try another folder.'
-                  : (missing ?? 'Next, choose a folder for it.')}
+                ? 'Saved. Keep the password somewhere too.'
+                : state === 'sent'
+                  ? 'Look there now. Did the file arrive?'
+                  : state === 'failed'
+                    ? 'That didn’t work. Try another place.'
+                    : (missing ?? 'Next, choose where it goes.')}
           </Text>
-          <Button
-            label="Save a backup file"
-            main
-            disabled={missing !== null || state === 'busy'}
-            onPress={save}
-          />
-          <Button label="Restore from a file" disabled={state === 'busy'} onPress={restore} />
+          {state === 'sent' ? (
+            <View className="flex-row gap-2">
+              <Button label="Yes, it’s there" main onPress={arrived} className="flex-1" />
+              <Button label="No" onPress={() => setState('idle')} className="flex-1" />
+            </View>
+          ) : (
+            <View className="flex-row gap-2">
+              <Button
+                label="Send it"
+                accessibilityLabel="Send the backup to Drive, WhatsApp or another app"
+                main
+                disabled={missing !== null || state === 'busy'}
+                onPress={sendIt}
+                className="flex-1"
+              />
+              <Button
+                label="Save to a folder"
+                disabled={missing !== null || state === 'busy'}
+                onPress={save}
+                className="flex-1"
+              />
+            </View>
+          )}
         </>
       }
     >
       <View className="items-center pb-1 pt-2">
         <Doorway icon="save" color={rooms.hall.accent} />
-        <Text accessibilityRole="header" className="mt-4 text-center font-display text-heading text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="mt-4 text-center font-display text-heading text-foreground"
+        >
           Keep a copy somewhere safe
         </Text>
         <Text className="mt-1 text-center text-body text-muted">
@@ -121,16 +154,28 @@ function Save({ onRestore }: { onRestore: (file: { name: string; uri: string }) 
           />
         }
       />
-      <Field label="Type it again" value={again} onChange={setAgain} placeholder="The same password" maxLength={200} exact hidden={hidden} />
+      <Field
+        label="Type it again"
+        value={again}
+        onChange={setAgain}
+        placeholder="The same password"
+        maxLength={200}
+        exact
+        hidden={hidden}
+      />
       <Text className="px-0.5 text-sub text-muted">
         You’ll need this to open the file. Nobody can reset it, so write it down on paper.
       </Text>
       <Tile>
         <Lines
           title="Last backup"
-          lines={[at ? formatDay(dayKey(new Date(at))) : 'Never', 'Android won’t allow the Downloads folder. Documents works.']}
+          lines={[
+            at ? formatDay(dayKey(new Date(at))) : 'Never',
+            'Drive or email keeps it safe even if the phone is lost.',
+          ]}
         />
       </Tile>
+      <LinkRow label="Restore from a file" detail="On a new phone" onPress={restore} />
     </TaskScreen>
   );
 }

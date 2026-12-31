@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -8,7 +9,10 @@ import { formatTime } from '@/shared/lib/dates';
 import { askForExactTimes, askToNotify } from '@/shared/notifications/device';
 import { useNotificationStatus } from '@/shared/notifications/use-status';
 import { Button } from '@/shared/ui/button';
+import { faceLabels } from '@/shared/ui/characters/cast';
+import { StillCharacter } from '@/shared/ui/characters/character';
 import { Choices, Section, ValueRow } from '@/shared/ui/form';
+import { Icon } from '@/shared/ui/icon';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { GroupTitle, Lines, Tile } from '@/shared/ui/tile';
 import { TimeSheet } from '@/shared/ui/time-sheet';
@@ -104,6 +108,15 @@ export function ReminderSettingsScreen() {
       />
 
       <GroupTitle label="When an alarm rings" />
+      <Tile
+        accessibilityLabel={`Who knocks? ${faceLabels[settings.who.face]}`}
+        onPress={() => router.push('/who-knocks')}
+        className="flex-row items-center gap-3 overflow-hidden py-2 pl-3 pr-3.5"
+      >
+        <StillCharacter who={settings.who} width={58} />
+        <Lines title="Who knocks?" lines={[faceLabels[settings.who.face]]} />
+        <Icon name="forward" size={18} />
+      </Tile>
       <Tile>
         <Lines
           title="If you don’t answer"

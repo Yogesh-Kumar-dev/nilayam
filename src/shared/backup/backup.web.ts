@@ -12,3 +12,4 @@ export const restoreBackup = async (
   _uri: string,
   password: string,
 ): Promise<RestoreProblem | null> => (password.startsWith('wrong') ? 'wrong' : null);
+export const sendBackup = async (_db: Db, _password: string) => {};

@@ -16,10 +16,20 @@ import { SvgXml } from 'react-native-svg';
 
 import { colors } from '@/shared/theme/colors';
 
-import { GREEN_AND_GOLD, neighbour } from './neighbour';
-import { CHARACTER_GRID, type CharacterParts, type Item, type Pose } from './types';
+import { castOf, type Who } from './cast';
+import { CHARACTER_GRID, type Item, type Pose } from './types';
 
-const parts: CharacterParts = neighbour(GREEN_AND_GOLD);
+/** For the smallest pictures, which only have to be recognised. */
+export function StillCharacter({ who, width }: { who: Who; width: number }) {
+  const { parts } = castOf(who);
+  return (
+    <View aria-hidden style={{ width, height: (width * CHARACTER_GRID.height) / CHARACTER_GRID.width }}>
+      <Picture
+        xml={parts.braid + parts.back + parts.left + parts.body + parts.right + parts.head + parts.smile + parts.eyes}
+      />
+    </View>
+  );
+}
 
 // Keyframes from the design, as shares of one round of knocking.
 const ARM = {
@@ -31,7 +41,7 @@ const MARKS = {
   show: [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0],
 };
 
-const at = (x: number, y: number) =>
+const at = ([x, y]: readonly [number, number]) =>
   `${(x / CHARACTER_GRID.width) * 100}% ${(y / CHARACTER_GRID.height) * 100}%`;
 
 /** A pendulum between -1 and 1. */
@@ -63,6 +73,7 @@ const Layer = ({ children, style }: LayerProps) => (
 );
 
 type Props = {
+  who: Who;
   /** Height follows from it. */
   width: number;
   pose: Pose;
@@ -72,7 +83,8 @@ type Props = {
 };
 
 /** The one who knocks. Decorative: the words beside it say the same. */
-export function Character({ width, pose, item, beat }: Props) {
+export function Character({ who, width, pose, item, beat }: Props) {
+  const { parts, pivots } = castOf(who);
   const breath = useSway(2600);
   const braid = useSway(3200);
   const blink = useSharedValue(1);
@@ -125,9 +137,9 @@ export function Character({ width, pose, item, beat }: Props) {
       style={{ width, height: (width * CHARACTER_GRID.height) / CHARACTER_GRID.width }}
     >
       <View style={[styles.shadow, { height: 14 * unit, borderRadius: 60 * unit }]} />
-      <Layer style={[{ transformOrigin: at(104, 248) }, bodyStyle]}>
-        <Layer style={[{ transformOrigin: at(76, 104) }, braidStyle]}>
-          <Picture xml={parts.braid} />
+      <Layer style={[{ transformOrigin: at([104, 248]) }, bodyStyle]}>
+        <Layer style={[{ transformOrigin: at(pivots.sway) }, braidStyle]}>
+          {parts.braid !== '' && <Picture xml={parts.braid} />}
         </Layer>
         <Layer>
           <Picture
@@ -142,11 +154,11 @@ export function Character({ width, pose, item, beat }: Props) {
             }
           />
         </Layer>
-        <Layer style={[{ transformOrigin: at(105, 90) }, blinkStyle]}>
+        <Layer style={[{ transformOrigin: at(pivots.eyes) }, blinkStyle]}>
           <Picture xml={parts.eyes} />
         </Layer>
         {pose === 'knock' && (
-          <Layer style={[{ transformOrigin: at(130, 144) }, armStyle]}>
+          <Layer style={[{ transformOrigin: at(pivots.arm) }, armStyle]}>
             <Picture xml={parts.knock} />
           </Layer>
         )}

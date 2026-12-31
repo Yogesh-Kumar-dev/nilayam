@@ -1,4 +1,5 @@
-import { Directory, File } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
+import { shareAsync } from 'expo-sharing';
 import { reloadAsync } from 'expo-updates';
 
 import { databaseKey, type Db } from '@/shared/db/client';
@@ -31,11 +32,12 @@ async function unlessCancelled<T>(pick: Promise<T>): Promise<T | null> {
   }
 }
 
-/** Saves everything in one encrypted file, in a folder the person picks. False if they didn't. */
-export async function saveBackup(db: Db, password: string): Promise<boolean> {
-  const folder = await unlessCancelled(Directory.pickDirectoryAsync());
-  if (!folder) return false;
-
+/** Writes everything to one encrypted file, hands it over, and takes it away again. */
+async function withBackup<T>(
+  db: Db,
+  password: string,
+  use: (file: File) => Promise<T>,
+): Promise<T> {
   const client = db.$client;
   remove(OUTGOING);
   try {
@@ -45,20 +47,42 @@ export async function saveBackup(db: Db, password: string): Promise<boolean> {
     } finally {
       await client.execAsync('DETACH DATABASE outgoing');
     }
-    const bytes = await databaseFile(OUTGOING).bytes();
-    const file = folder.createFile(
-      `Nilayam backup ${dayKey(new Date())}.nilayam`,
-      'application/octet-stream',
-    );
+    return await give(databaseFile(OUTGOING));
+  } finally {
+    remove(OUTGOING);
+  }
+}
+const nameToday = () => `Nilayam backup ${dayKey(new Date())}.nilayam`;
+const TYPE = 'application/octet-stream';
+
+/** Saves it in a folder the person picks. False if they didn't. */
+export async function saveBackup(db: Db, password: string): Promise<boolean> {
+  const folder = await unlessCancelled(Directory.pickDirectoryAsync());
+  if (!folder) return false;
+  return withBackup(db, password, async (backup) => {
+    const bytes = await backup.bytes();
+    const file = folder.createFile(nameToday(), TYPE);
     file.write(bytes);
     // A backup that was cut short is worse than none.
     if ((await file.bytes()).length !== bytes.length) {
       throw new Error('The file could not be written in full.');
     }
     return true;
-  } finally {
-    remove(OUTGOING);
-  }
+  });
+}
+
+/**
+ * Opens the phone's share menu, for Drive, WhatsApp or email. The menu never says whether
+ * it was sent, and the other app may still be reading the copy, so it stays until the next
+ * time. It is encrypted with their password.
+ */
+export async function sendBackup(db: Db, password: string): Promise<void> {
+  const folder = new Directory(Paths.cache, 'backups');
+  if (folder.exists) folder.delete();
+  folder.create({ intermediates: true });
+  const copy = new File(folder, nameToday());
+  await withBackup(db, password, (backup) => backup.copy(copy));
+  await shareAsync(copy.uri, { mimeType: TYPE, dialogTitle: 'Send your backup' });
 }
 
 export async function pickBackup(): Promise<{ name: string; uri: string } | null> {
@@ -81,7 +105,11 @@ export async function restoreBackup(
 
   try {
     try {
-      await client.runAsync('ATTACH DATABASE ? AS incoming KEY ?', databasePath(INCOMING), password);
+      await client.runAsync(
+        'ATTACH DATABASE ? AS incoming KEY ?',
+        databasePath(INCOMING),
+        password,
+      );
     } catch {
       return 'wrong';
     }

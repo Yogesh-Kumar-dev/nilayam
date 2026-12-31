@@ -11,6 +11,7 @@ import Animated, {
 
 import { colors } from '@/shared/theme/colors';
 import { Character } from '@/shared/ui/characters/character';
+import type { Who } from '@/shared/ui/characters/cast';
 import type { Item, Pose } from '@/shared/ui/characters/types';
 import { useBeat } from '@/shared/ui/characters/use-beat';
 
@@ -24,6 +25,7 @@ const THUD = {
 };
 
 type Props = {
+  who: Who;
   scale: number;
   pose: Pose;
   item?: Item;
@@ -35,7 +37,7 @@ type Props = {
 };
 
 /** Someone at the door. It gives a little with each knock, and swings open. */
-export function KnockScene({ scale, pose, item, wall, shade, open, children }: Props) {
+export function KnockScene({ who, scale, pose, item, wall, shade, open, children }: Props) {
   const beat = useBeat(pose === 'knock');
   const still = useReducedMotion();
   const swing = useSharedValue(open ? 1 : 0);
@@ -124,7 +126,7 @@ export function KnockScene({ scale, pose, item, wall, shade, open, children }: P
         </Animated.View>
       </View>
       <View className="absolute bottom-0" style={{ left: s(item === 'tray' ? -9 : -20) }}>
-        <Character width={s(item === 'tray' ? 222 : 236)} pose={pose} item={item} beat={beat} />
+        <Character who={who} width={s(item === 'tray' ? 222 : 236)} pose={pose} item={item} beat={beat} />
       </View>
     </View>
   );

@@ -208,6 +208,7 @@ function Ringing({ alarm }: { alarm: Alarm }) {
       )}
       <View className="flex-1 items-center justify-center">
         <KnockScene
+          who={getReminderSettings(db).who}
           scale={scale}
           pose={phase.name === 'ringing' ? 'knock' : phase.name === 'doing' ? 'wait' : 'cheer'}
           item={phase.name === 'ringing' ? item : undefined}

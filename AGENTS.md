@@ -28,7 +28,7 @@
 - Calling opens the dialler, it never rings by itself. What is sent to others leaves private notes out.
 - A module can have four rooms at most. The fourth is behind the door in the back wall.
 - Chores are counted from their first day. Only the latest one waits, so missed ones never pile up.
-- The one who knocks is drawn in parts in `src/shared/ui/characters`. A new character fills the same `CharacterParts`.
+- The one who knocks is drawn in parts in `src/shared/ui/characters`. A new character fills the same `CharacterParts`, joins `cast.ts`, and needs a small picture in `AlarmNotice.kt`, which is native code.
 - `USE_EXACT_ALARM` and full-screen alarms need a declaration before a Play Store release. Google only allows them for alarm and calendar apps.
 - Passwords show only while `useVault` is open. `VaultLock` closes it on leaving the room or the app. The list query never reads a password, and nothing secret goes in a route, a log or a notification.
 - A backup is the whole database, exported by SQLCipher with the person's own password. `finishRestore` swaps a restored one in before the database opens. Ask for the phone's lock before saving or restoring.
@@ -44,6 +44,12 @@
 - Festivals have no built-in dates, because many move each year. The person sets each one.
 - A reading's pages are loaded one at a time with `getReadingPage`. Lists and the form use the small ones.
 - In `RoomsScreen`, give each tab its `wall` when a door can be missing, so the others keep their colours.
+- Family members are contacts with `family` set, so numbers, days and socials work the same for everyone. `features/family` has the rest.
+- Only parents, partners and (without parents) siblings are stored. `relationOf` works out every other word, and `drawHouse` places everyone. Both are plain functions with their own tests. Never store a relation.
+- Never ask for someone's gender. It comes from the word chosen for them, and everything has a neutral word without it.
+- Someone who has passed away has no age, sizes or gift ideas, and their days are worded quietly.
+- `getHealth` is only for screens behind the lock. The page never selects those columns.
+- Socials are what someone typed. Nilayam opens the page and never signs in or fetches it. Use our own plain icons, not the companies' logos.
 - Screen time is read from the phone each time and never saved. Only the limits are.
 - Notification text can be read on a locked phone. Never put health details in it unless the person turned names on.
 - Never describe a dish as safe for an allergy. Tags are a guide.

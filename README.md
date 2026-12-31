@@ -6,7 +6,7 @@ It has five modules:
 
 - **Meals**: swipe on the dishes you like, choose what goes with them, and get a plan for the week.
 - **Health**: keep track of health issues and medicines, tick off each dose, and keep foods you avoid out of your meals.
-- **Household**: the things you own, chores, people and their special days, and a quiet corner for prayers, with someone at the door when it's time.
+- **Household**: the things you own, chores, your family and other people, and a quiet corner for prayers, with someone at the door when it's time.
 - **Digital**: see your screen time, set daily limits for any app, and keep your passwords and personal papers behind your fingerprint.
 - **Money**: plan a month, and watch it go down with each expense and everything you pay for again and again.
 
@@ -42,8 +42,13 @@ Early development. So far:
 - Spending on a thing is counted once, in its history and in the budget
 - Readings and prayers in any language, typed in, photographed from a book or known by heart. A lamp lights when one is read, and beads count the ones said many times
 - Festivals and poojas on the dates you set
+- A family house: a floor for each generation, a window for each person, and every relation worked out from parents and partners
+- A page for each person with what they are into, sizes, gift ideas, favourites, school and moments, and allergies behind the lock
+- WhatsApp, Instagram, Facebook and others for anyone you keep, one tap away
+- Five characters who can knock at the door, and four half sarees for the neighbour
+- A backup sent to Drive, WhatsApp or email
 
-Next: more neighbours to choose from, and covering an app when its limit is reached.
+Next: covering an app when its limit is reached.
 
 ## Run it
 
