@@ -44,7 +44,7 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
     const diet = getDiet(d);
     const atHome = getTable(d, diet);
     const { fits } = atHome;
-    const found = getWeek(d, week, diet).places.find(
+    const found = getWeek(d, week, diet, atHome).places.find(
       (p) => p.weekday === weekday && p.slotId === slotId,
     );
     return {

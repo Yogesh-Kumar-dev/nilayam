@@ -4,7 +4,7 @@ import { appMeta } from '@/shared/db/schema';
 import type { SyncDb } from '@/shared/db/types';
 
 import type { MealType } from './constants';
-import { getMealCards, type MealCard } from './queries';
+import { readCards, type CardReader, type MealCard } from './queries';
 
 /**
  * Some people have breakfast dishes at night. Their dinners are then the tiffins, and
@@ -25,9 +25,9 @@ export function setTiffinAtNight(db: SyncDb, on: boolean) {
 }
 
 /** Breakfast dishes that aren't dinners anyway, as lemon rice is. */
-export function getTiffins(db: SyncDb): MealCard[] {
-  const dinners = new Set(getMealCards(db, 'dinner').map((c) => `${c.kind}:${c.id}`));
-  return getMealCards(db, 'breakfast').filter((c) => !dinners.has(`${c.kind}:${c.id}`));
+export function getTiffins(db: SyncDb, cards: CardReader = readCards(db)): MealCard[] {
+  const dinners = new Set(cards('dinner').map((c) => `${c.kind}:${c.id}`));
+  return cards('breakfast').filter((c) => !dinners.has(`${c.kind}:${c.id}`));
 }
 
 /** Where your own likes for a meal are kept. */

@@ -36,15 +36,17 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
   const { accent, tint } = useRoom();
   const { diet, table, better, names, slots, plan, places, changes } = useQuery((d) => {
     const current = getDiet(d);
-    const found = getBetterMeals(d, week, current);
+    // Read once and shared, as it looks at every dish and answer.
+    const atHome = getTable(d, current);
+    const found = getBetterMeals(d, week, current, 0, atHome);
     return {
       diet: current,
-      table: getTable(d, current),
+      table: atHome,
       better: isLeft(d, week, found) ? [] : found,
       names: getNames(d),
       slots: getSlots(d).filter((s) => s.enabled),
-      ...getWeek(d, week, current),
-      changes: getChanges(d, week, current),
+      ...getWeek(d, week, current, atHome),
+      changes: getChanges(d, week, current, atHome),
     };
   });
   const picks = table.cards;

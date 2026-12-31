@@ -7,7 +7,7 @@ import { addDays, hasDay } from '@/shared/lib/dates';
 import { ALONG, type Diet } from '../constants';
 import { planEntries, planEntryDishes, planEntryPairings, weekPlans } from '../schema';
 import type { CardRef } from '../preferences';
-import { forPlan, getTable } from '../table';
+import { forPlan, getTable, type Table } from '../table';
 import { fillPlaces, mealKey, sameMeal, type Meal, type Place } from './fill';
 import { getSlots, type Slot } from './slots';
 
@@ -92,9 +92,8 @@ function readMeals(db: SyncDb, planId: number): Map<string, Meal> {
  * that suit nobody are dropped from the plate. The rows stay, so changing any of
  * those brings the meal back.
  */
-function readWeek(db: SyncDb, plan: Plan | null, diet: Diet): Week {
+function readWeek(db: SyncDb, plan: Plan | null, table: Table): Week {
   const meals = plan ? readMeals(db, plan.id) : new Map<string, Meal>();
-  const table = getTable(db, diet);
   const slots = getSlots(db).filter((s) => s.enabled);
   const places = [0, 1, 2, 3, 4, 5, 6].flatMap((weekday) =>
     slots
@@ -114,19 +113,31 @@ function readWeek(db: SyncDb, plan: Plan | null, diet: Diet): Week {
   return { plan, places };
 }
 
-export const getWeek = (db: SyncDb, week: string, diet: Diet): Week =>
-  readWeek(db, planFor(db, week), diet);
+export const getWeek = (
+  db: SyncDb,
+  week: string,
+  diet: Diet,
+  table: Table = getTable(db, diet),
+): Week => readWeek(db, planFor(db, week), table);
+
+/** Whether anything is planned, without reading what. */
+export const hasPlan = (db: SyncDb, week: string) => planFor(db, week) !== null;
 
 /** Whether a plan carries on after this week. */
 export const isRepeating = (db: SyncDb, week: string) => usualPlan(db, nextMonday(week)) !== null;
 
 /** The meals in `week` that differ from what was usual the week before. */
-export function getChanges(db: SyncDb, week: string, diet: Diet): Set<string> {
+export function getChanges(
+  db: SyncDb,
+  week: string,
+  diet: Diet,
+  table: Table = getTable(db, diet),
+): Set<string> {
   const before = addDays(week, -7);
-  const usual = readWeek(db, usualPlan(db, before) ?? planFor(db, before), diet).places;
+  const usual = readWeek(db, usualPlan(db, before) ?? planFor(db, before), table).places;
   const usualMeals = new Map(usual.map((p) => [placeKey(p), p.meal]));
   return new Set(
-    getWeek(db, week, diet)
+    getWeek(db, week, diet, table)
       .places.filter((p) => !sameMeal(p.meal, usualMeals.get(placeKey(p))))
       .map(placeKey),
   );
@@ -191,8 +202,9 @@ function copyMeals(db: SyncDb, fromId: number, toId: number) {
 }
 
 function fillPlan(db: SyncDb, plan: Plan, diet: Diet, random?: () => number) {
-  const { places } = readWeek(db, plan, diet);
-  for (const place of fillPlaces(places, forPlan(getTable(db, diet)), random)) {
+  const table = getTable(db, diet);
+  const { places } = readWeek(db, plan, table);
+  for (const place of fillPlaces(places, forPlan(table), random)) {
     writeMeal(db, plan.id, place, place.meal);
   }
 }
@@ -216,8 +228,9 @@ export function planWeek(db: SyncDb, week: string, diet: Diet, random?: () => nu
 /** Fills only the empty meals of a week, from a day on. Weeks before it stay as they were. */
 export function fillGaps(db: SyncDb, week: string, diet: Diet, from = 0, random?: () => number) {
   db.transaction((tx) => {
-    const places = getWeek(tx, week, diet).places;
-    for (const p of fillPlaces(places, forPlan(getTable(tx, diet)), random)) {
+    const table = getTable(tx, diet);
+    const { places } = getWeek(tx, week, diet, table);
+    for (const p of fillPlaces(places, forPlan(table), random)) {
       if (p.weekday < from) continue;
       changeMeal(tx, { week, weekday: p.weekday, slotId: p.slotId, meal: p.meal, scope: 'every' });
     }
@@ -242,11 +255,10 @@ export function getBetterMeals(
   week: string,
   diet: Diet,
   from = 0,
-  random: () => number = () => 0.5,
+  table: Table = getTable(db, diet),
 ): Better[] {
-  const table = getTable(db, diet);
   if (table.eaters.length < 2) return [];
-  const { places } = getWeek(db, week, diet);
+  const { places } = getWeek(db, week, diet, table);
   const leftOut = ({ meal, mealType }: Place) => {
     if (!meal || mealType === 'snack') return [];
     const card = cardOf(meal);
@@ -260,7 +272,7 @@ export function getBetterMeals(
     p.weekday >= from && before.get(placeKey(p))?.length ? { ...p, meal: null } : p,
   );
   // Meals that were empty all along are for `fillGaps`.
-  return fillPlaces(open, forPlan(table), random).flatMap((p) => {
+  return fillPlaces(open, forPlan(table), () => 0.5).flatMap((p) => {
     const now = before.get(placeKey(p)) ?? [];
     if (leftOut(p).length >= now.length) return [];
     const scope = now.every((e) => e.visits) ? 'week' : 'every';

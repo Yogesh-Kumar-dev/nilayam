@@ -3,7 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { SyncDb } from '@/shared/db/types';
 
 import { CHAARU, LATER_DAYS, LIKE_CHAARU, MEAL_TYPES, type Diet, type MealType, type NeverReason } from './constants';
-import { getMealCards, type MealCard } from './queries';
+import { getMealCards, readCards, type CardReader, type MealCard } from './queries';
 import {
   dishPreferencePairings,
   dishPreferences,
@@ -241,7 +241,11 @@ const neverKeys = (preferences: Saved[]) =>
 export const getNeverKeys = (db: SyncDb) => neverKeys(readPreferences(db));
 
 /** Liked cards for each meal. Each card's options are marked as chosen. */
-export function getPicks(db: SyncDb, diet: Diet): Record<MealType, MealCard[]> {
+export function getPicks(
+  db: SyncDb,
+  diet: Diet,
+  cards: CardReader = readCards(db),
+): Record<MealType, MealCard[]> {
   const preferences = readPreferences(db);
   const never = neverKeys(preferences);
   const suitability = getSuitability(db, diet);
@@ -253,7 +257,7 @@ export function getPicks(db: SyncDb, diet: Diet): Record<MealType, MealCard[]> {
         .map((p) => [p.key, p]),
     );
     if (liked.size === 0) return [];
-    const chosen = getMealCards(db, meal)
+    const chosen = cards(meal)
       .filter((c) => liked.has(keyOf(c)))
       .map((c) => ({
         ...c,
@@ -270,7 +274,7 @@ export function getPicks(db: SyncDb, diet: Diet): Record<MealType, MealCard[]> {
   };
 
   const breakfast = picksFor('breakfast');
-  const tiffins = getTiffinAtNight(db) && new Set(getTiffins(db).map(keyOf));
+  const tiffins = getTiffinAtNight(db) && new Set(getTiffins(db, cards).map(keyOf));
   return {
     breakfast,
     lunch: picksFor('lunch'),
