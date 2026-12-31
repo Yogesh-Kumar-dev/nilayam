@@ -25,7 +25,7 @@ export function addSnackSlot(db: SyncDb) {
   let number = 1;
   while (slots.some((s) => s.id === `snack-${number}`)) number++;
   db.insert(mealSlots)
-    .values({ id: `snack-${number}`, mealType: 'snack', name: 'Snack', minuteOfDay: 16 * 60 })
+    .values({ id: `snack-${number}`, mealType: 'snack', name: 'Snacks', minuteOfDay: 11 * 60 })
     .run();
 }
 

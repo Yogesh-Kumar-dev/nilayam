@@ -32,7 +32,7 @@ export function DishesTab() {
         <MealTile key={meal} meal={meal} count={picks[meal].length} />
       ))}
       <LinkRow
-        label="Dishes you never want"
+        label="Dishes you swiped away"
         detail={String(neverCount)}
         onPress={() => router.push('/never')}
       />

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
-import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+import Svg, { G, Path, Rect } from 'react-native-svg';
 
 import { colors } from '@/shared/theme/colors';
 import { useRoom } from '@/shared/theme/room';
@@ -9,10 +9,12 @@ import { useRoom } from '@/shared/theme/room';
 import { Text } from '../text';
 import {
   BACK_DOOR,
+  BACK_DOOR_HANDLE,
   BACK_DOOR_PANEL,
   BACK_DOOR_SHAPE,
   DOOR,
   DOOR_FLOOR,
+  DOOR_HANDLE,
   DOOR_PANELS,
   DOOR_SHAPE,
   GRID,
@@ -229,16 +231,20 @@ function Door({ side, name, color, panel, across, down, top, time, opening, onPr
           <G transform={side === 'right' ? MIRROR : undefined}>
             <Path d={DOOR_SHAPE} fill={color} />
             <Path d={DOOR_PANELS} fill={panel} />
-            <Circle cx={84} cy={163} r={4.5} fill={colors.foreground} />
+            <G stroke={colors.foreground} strokeLinecap="round">
+              <Path d={DOOR_HANDLE.plate} strokeWidth={6} />
+              <Path d={DOOR_HANDLE.lever} strokeWidth={4.5} />
+            </G>
           </G>
         </Svg>
-        {/* Two words go on two lines, clear of the door's edge. */}
+        {/* On the upper panel, clear of the handle. Two words go on two lines. */}
         <View
-          className={`absolute inset-0 items-center justify-center pb-2 ${name.includes(' ') ? 'px-3' : ''}`}
+          className={`absolute items-center justify-center ${name.includes(' ') ? 'px-2' : ''}`}
+          style={{ top: 28 * down, height: 34 * down, [side]: 0, width: 72 * across }}
         >
           <Text
             maxFontSizeMultiplier={1.1}
-            className={`text-center font-bold text-foreground ${name.length > 8 ? 'text-meta' : 'text-sub'}`}
+            className={`text-center font-bold text-foreground ${name.length > 8 && !name.includes(' ') ? 'text-fine' : 'text-sub'}`}
           >
             {name}
           </Text>
@@ -271,7 +277,10 @@ function BackDoor({ name, color, panel, across, down, top, time, opening, onPres
         >
           <Path d={BACK_DOOR_SHAPE} fill={color} />
           <Path d={BACK_DOOR_PANEL} fill={panel} />
-          <Circle cx={271} cy={158} r={3.5} fill={colors.foreground} />
+          <G stroke={colors.foreground} strokeLinecap="round">
+            <Path d={BACK_DOOR_HANDLE.plate} strokeWidth={4} />
+            <Path d={BACK_DOOR_HANDLE.lever} strokeWidth={3} />
+          </G>
         </Svg>
         <View className="absolute inset-x-0 items-center" style={{ top: '39%' }}>
           <Text

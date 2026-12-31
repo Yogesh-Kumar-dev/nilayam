@@ -9,11 +9,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { colors } from '@/shared/theme/colors';
 import { Character } from '@/shared/ui/characters/character';
 import type { Who } from '@/shared/ui/characters/cast';
 import type { Item, Pose } from '@/shared/ui/characters/types';
 import { useBeat } from '@/shared/ui/characters/use-beat';
+import { Handle } from '@/shared/ui/rooms/handle';
 
 /** Drawn at this size, then scaled to the room there is. */
 export const SCENE = { width: 350, height: 292 };
@@ -111,17 +111,9 @@ export function KnockScene({ who, scale, pose, item, wall, shade, open, children
                 backgroundColor: wall,
               }}
             />
-            <View
-              style={{
-                position: 'absolute',
-                left: s(6),
-                top: s(206),
-                width: s(15),
-                height: s(15),
-                borderRadius: s(8),
-                backgroundColor: colors.foreground,
-              }}
-            />
+            <View className="absolute" style={{ left: s(4), top: s(133) }}>
+              <Handle width={s(30)} flip />
+            </View>
           </View>
         </Animated.View>
       </View>

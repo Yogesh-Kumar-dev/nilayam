@@ -1,13 +1,14 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 
 import type { SyncDb } from '@/shared/db/types';
 
-import { MEAL_TYPES, type Diet, type MealType, type NeverReason } from './constants';
+import { CHAARU, LATER_DAYS, LIKE_CHAARU, MEAL_TYPES, type Diet, type MealType, type NeverReason } from './constants';
 import { getMealCards, type MealCard } from './queries';
 import {
   dishPreferencePairings,
   dishPreferences,
   pairingPreferenceBases,
+  pairingPreferenceExtras,
   pairingPreferences,
 } from './schema';
 import { getSuitability } from './suitability';
@@ -16,14 +17,29 @@ import { getSuitability } from './suitability';
 export const PICKS_FOR_A_WEEK = 7;
 
 export type CardRef = Pick<MealCard, 'kind' | 'id'>;
-export type NeverCard = { card: MealCard; meals: MealType[]; reason: NeverReason | null };
+export type NeverCard = {
+  card: MealCard;
+  meals: MealType[];
+  reason: NeverReason | null;
+  /** For one kept for later: when it returns to the deck, in milliseconds. */
+  backAt: number | null;
+};
 
 const keyOf = (ref: CardRef) => `${ref.kind}:${ref.id}`;
 
 // ------------------------------------------------------------------- Writing
 
-/** Saves a like with what goes with it: sides for a dish, bases for a curry. */
-export function saveLike(db: SyncDb, meal: MealType, ref: CardRef, optionIds: readonly string[]) {
+/**
+ * Saves a like with what goes with it: sides for a dish, bases for a curry. A curry
+ * can also have something along with it.
+ */
+export function saveLike(
+  db: SyncDb,
+  meal: MealType,
+  ref: CardRef,
+  optionIds: readonly string[],
+  alongIds: readonly string[] = [],
+) {
   db.transaction((tx) => {
     clearPreference(tx, meal, ref);
     if (ref.kind === 'dish') {
@@ -47,10 +63,14 @@ export function saveLike(db: SyncDb, meal: MealType, ref: CardRef, optionIds: re
     tx.insert(pairingPreferenceBases)
       .values(optionIds.map((dishId) => ({ preferenceId: id, dishId })))
       .run();
+    if (alongIds.length === 0) return;
+    tx.insert(pairingPreferenceExtras)
+      .values(alongIds.map((pairingId) => ({ preferenceId: id, pairingId })))
+      .run();
   });
 }
 
-/** Hides a card at every meal, whichever deck it was swiped in. */
+/** Hides a card at every meal, whichever deck it was swiped in. For good, unless the reason is `later`. */
 export function saveNever(db: SyncDb, meal: MealType, ref: CardRef) {
   db.transaction((tx) => {
     clearPreference(tx, meal, ref);
@@ -69,7 +89,7 @@ export function saveNever(db: SyncDb, meal: MealType, ref: CardRef) {
 export function setNeverReason(db: SyncDb, meal: MealType, ref: CardRef, reason: NeverReason) {
   if (ref.kind === 'dish') {
     db.update(dishPreferences)
-      .set({ reason })
+      .set({ reason, updatedAt: Math.floor(Date.now() / 1000) })
       .where(
         and(
           eq(dishPreferences.dishId, ref.id),
@@ -80,7 +100,7 @@ export function setNeverReason(db: SyncDb, meal: MealType, ref: CardRef, reason:
       .run();
   } else {
     db.update(pairingPreferences)
-      .set({ reason })
+      .set({ reason, updatedAt: Math.floor(Date.now() / 1000) })
       .where(
         and(
           eq(pairingPreferences.pairingId, ref.id),
@@ -125,22 +145,28 @@ type Saved = {
   mealType: MealType;
   status: 'liked' | 'never';
   reason: NeverReason | null;
+  backAt: number | null;
   options: Set<string>;
+  along: Set<string>;
 };
 
+const backAtOf = (p: { reason: NeverReason | null; updatedAt: number }) =>
+  p.reason === 'later' ? p.updatedAt * 1000 + LATER_DAYS * 86_400_000 : null;
+
+/** What was decided. A dish kept for later counts as undecided again once its time is up. */
 function readPreferences(db: SyncDb): Saved[] {
   const saved = new Map<string, Saved>();
 
   const add = (
     ref: CardRef,
-    row: Pick<Saved, 'mealType' | 'status' | 'reason'>,
+    row: Pick<Saved, 'mealType' | 'status' | 'reason' | 'backAt'>,
     option: string | null,
   ) => {
     const key = keyOf(ref);
     const mapKey = `${key}@${row.mealType}`;
     let entry = saved.get(mapKey);
     if (!entry) {
-      entry = { key, ...row, options: new Set() };
+      entry = { key, ...row, options: new Set(), along: new Set() };
       saved.set(mapKey, entry);
     }
     if (option) entry.options.add(option);
@@ -152,7 +178,7 @@ function readPreferences(db: SyncDb): Saved[] {
     .leftJoin(dishPreferencePairings, eq(dishPreferencePairings.preferenceId, dishPreferences.id))
     .all()) {
     const { mealType, status, reason } = p;
-    add({ kind: 'dish', id: p.dishId }, { mealType, status, reason }, option);
+    add({ kind: 'dish', id: p.dishId }, { mealType, status, reason, backAt: backAtOf(p) }, option);
   }
 
   for (const { p, option } of db
@@ -164,10 +190,22 @@ function readPreferences(db: SyncDb): Saved[] {
     )
     .all()) {
     const { mealType, status, reason } = p;
-    add({ kind: 'curry', id: p.pairingId }, { mealType, status, reason }, option);
+    add({ kind: 'curry', id: p.pairingId }, { mealType, status, reason, backAt: backAtOf(p) }, option);
   }
 
-  return [...saved.values()];
+  for (const { p, extra } of db
+    .select({ p: pairingPreferences, extra: pairingPreferenceExtras.pairingId })
+    .from(pairingPreferences)
+    .innerJoin(
+      pairingPreferenceExtras,
+      eq(pairingPreferenceExtras.preferenceId, pairingPreferences.id),
+    )
+    .all()) {
+    saved.get(`${keyOf({ kind: 'curry', id: p.pairingId })}@${p.mealType}`)?.along.add(extra);
+  }
+
+  const now = Date.now();
+  return [...saved.values()].filter((p) => p.backAt === null || p.backAt > now);
 }
 
 /** A steady but mixed order, so a deck isn't alphabetical or all one kind. */
@@ -208,7 +246,7 @@ export function getPicks(db: SyncDb, diet: Diet): Record<MealType, MealCard[]> {
     const liked = new Map(
       preferences
         .filter((p) => p.status === 'liked' && p.mealType === meal && !never.has(p.key))
-        .map((p) => [p.key, p.options]),
+        .map((p) => [p.key, p]),
     );
     if (liked.size === 0) return [];
     const chosen = getMealCards(db, meal)
@@ -217,7 +255,11 @@ export function getPicks(db: SyncDb, diet: Diet): Record<MealType, MealCard[]> {
         ...c,
         options: c.options.map((o) => ({
           ...o,
-          isDefault: liked.get(keyOf(c))?.has(o.id) ?? false,
+          isDefault: liked.get(keyOf(c))?.options.has(o.id) ?? false,
+        })),
+        along: c.along.map((o) => ({
+          ...o,
+          isDefault: liked.get(keyOf(c))?.along.has(o.id) ?? false,
         })),
       }));
     return suitability.cards(chosen);
@@ -229,6 +271,30 @@ export function getPicks(db: SyncDb, diet: Diet): Record<MealType, MealCard[]> {
     snack: picksFor('snack'),
     dinner: picksFor('dinner'),
   };
+}
+
+/**
+ * What the last curry liked for this meal had along with it, so the next card starts the
+ * same. Whether to have chaaru comes from the last one that isn't runny itself.
+ */
+export function getLastAlong(db: SyncDb, meal: MealType): string[] {
+  const liked = db
+    .select()
+    .from(pairingPreferences)
+    .where(and(eq(pairingPreferences.mealType, meal), eq(pairingPreferences.status, 'liked')))
+    .orderBy(desc(pairingPreferences.id))
+    .all();
+  const alongOf = (preference: (typeof liked)[number] | undefined) =>
+    preference
+      ? db
+          .select({ id: pairingPreferenceExtras.pairingId })
+          .from(pairingPreferenceExtras)
+          .where(eq(pairingPreferenceExtras.preferenceId, preference.id))
+          .all()
+          .map((r) => r.id)
+      : [];
+  const chaaru = alongOf(liked.find((p) => !LIKE_CHAARU.has(p.pairingId))).includes(CHAARU);
+  return [...(chaaru ? [CHAARU] : []), ...alongOf(liked[0]).filter((id) => id !== CHAARU)];
 }
 
 export function getNevers(db: SyncDb): NeverCard[] {
@@ -244,8 +310,9 @@ export function getNevers(db: SyncDb): NeverCard[] {
         if (existing) {
           existing.meals.push(meal);
           existing.reason ??= p.reason;
+          existing.backAt ??= p.backAt;
         } else {
-          found.set(p.key, { card, meals: [meal], reason: p.reason });
+          found.set(p.key, { card, meals: [meal], reason: p.reason, backAt: p.backAt });
         }
       }
     }

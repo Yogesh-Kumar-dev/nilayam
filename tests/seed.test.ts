@@ -1,4 +1,5 @@
-import { eq } from 'drizzle-orm';
+/// <reference types="vite/client" />
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { getMealCards } from '@/features/meals/queries';
@@ -7,6 +8,8 @@ import { seedMeals } from '@/features/meals/seed';
 import { dishes as dishData } from '@/features/meals/seed/dishes';
 import { curries, sides } from '@/features/meals/seed/pairings';
 import { appMeta } from '@/shared/db/schema';
+
+import oneSnackTime from '../drizzle/0014_one_snack_time.sql?raw';
 
 import { createTestDb } from './db';
 
@@ -24,16 +27,48 @@ describe('seedMeals', () => {
     seedMeals(db);
     db.insert(dishPreferences).values({ dishId: 'idli', mealType: 'breakfast', status: 'liked' }).run();
     db.update(mealSlots).set({ minuteOfDay: 450 }).where(eq(mealSlots.id, 'breakfast')).run();
-    db.delete(mealSlots).where(eq(mealSlots.id, 'mid-morning')).run();
+    db.delete(mealSlots).where(eq(mealSlots.id, 'evening')).run();
     db.update(dishes).set({ name: 'Old name' }).where(eq(dishes.id, 'idli')).run();
     db.update(appMeta).set({ value: '0' }).run();
 
     expect(seedMeals(db)).toBe(true);
 
-    expect(db.select().from(dishes).where(eq(dishes.id, 'idli')).get()?.name).toBe('Idli');
+    expect(db.select().from(dishes).where(eq(dishes.id, 'idli')).get()?.name).toBe('Idly');
     expect(db.select().from(dishPreferences).all()).toHaveLength(1);
     expect(db.select().from(mealSlots).where(eq(mealSlots.id, 'breakfast')).get()?.minuteOfDay).toBe(450);
-    expect(db.select().from(mealSlots).where(eq(mealSlots.id, 'mid-morning')).get()).toBeUndefined();
+    expect(db.select().from(mealSlots).where(eq(mealSlots.id, 'evening')).get()).toBeUndefined();
+  });
+});
+
+describe('one snack time', () => {
+  const old = { id: 'mid-morning', mealType: 'snack', name: 'Mid-morning', minuteOfDay: 660, daysMask: 31 } as const;
+  const carryOver = (db: ReturnType<typeof createTestDb>) => {
+    for (const part of oneSnackTime.split('--> statement-breakpoint')) db.run(sql.raw(part));
+    return db.select().from(mealSlots).where(eq(mealSlots.id, 'mid-morning')).get();
+  };
+  const start = (change = {}) => {
+    const db = createTestDb();
+    seedMeals(db);
+    db.insert(mealSlots).values({ ...old, ...change }).run();
+    return db;
+  };
+
+  it('takes the second one away if it was never used', () => {
+    const db = start();
+    expect(carryOver(db)).toBeUndefined();
+    expect(db.select().from(mealSlots).where(eq(mealSlots.id, 'evening')).get()?.name).toBe('Snacks');
+  });
+
+  it('only turns it off if something was planned', () => {
+    const db = start();
+    const plan = db.insert(weekPlans).values({ startsOn: '2026-12-28', repeats: true }).returning().get();
+    db.insert(planEntries).values({ planId: plan.id, weekday: 0, slotId: 'mid-morning' }).run();
+    expect(carryOver(db)).toMatchObject({ enabled: false, name: 'Snacks' });
+    expect(db.select().from(planEntries).all()).toHaveLength(1);
+  });
+
+  it('keeps one that was changed', () => {
+    expect(carryOver(start({ minuteOfDay: 630 }))).toMatchObject({ enabled: true, minuteOfDay: 630 });
   });
 });
 

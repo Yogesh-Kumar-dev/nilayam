@@ -15,6 +15,9 @@ import m0010 from './0010_futuristic_sharon_carter.sql';
 import m0011 from './0011_white_nuke.sql';
 import m0012 from './0012_tired_catseye.sql';
 import m0013 from './0013_thick_morbius.sql';
+import m0014 from './0014_one_snack_time.sql';
+import m0015 from './0015_curry_along.sql';
+import m0016 from './0016_no_cooking_time.sql';
 
   export default {
     journal,
@@ -32,7 +35,10 @@ m0009,
 m0010,
 m0011,
 m0012,
-m0013
+m0013,
+m0014,
+m0015,
+m0016
     }
   }
   

@@ -3,6 +3,9 @@ export const DEEP_FRIED: ReadonlySet<string> = new Set([
   'garelu',
   'mysore-bonda',
   'puri',
+  'ulli-bajji',
+  'alasanda-vada',
+  'uggani',
   'samosa',
   'mirchi-bajji',
   'punugulu',
@@ -10,5 +13,6 @@ export const DEEP_FRIED: ReadonlySet<string> = new Set([
   'vada-pav',
   'murukku',
   'appadam',
+  'vadiyalu',
   'kadhi-pakora',
 ]);

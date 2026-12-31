@@ -14,6 +14,8 @@ const colors = {
   caution: '#FCEBC3',
   /** A window with its light on. */
   lit: '#F6BE4B',
+  /** Light from an open door. */
+  lamplight: '#FFEDBD',
   /** The outline of an unlit window on a coloured wall. */
   dim: 'rgba(31,26,43,0.4)',
   /** Under someone standing on the floor. */

@@ -33,6 +33,7 @@ export function TimesTab() {
 
   return (
     <>
+      <Text className="px-1 text-sub text-muted">Tap a time to change it, or a name for its days.</Text>
       {slots.map((slot) => (
         <SlotTile
           key={slot.id}
@@ -46,7 +47,7 @@ export function TimesTab() {
         />
       ))}
       {snacks < MAX_SNACK_SLOTS ? (
-        <Button label="Add a snack time" onPress={() => addSnackSlot(db)} />
+        <Button label="Add another snack time" onPress={() => addSnackSlot(db)} />
       ) : (
         <Text className="text-center text-body text-muted">
           {MAX_SNACK_SLOTS} snack times is the most you can have.
