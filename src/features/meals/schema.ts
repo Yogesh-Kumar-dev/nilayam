@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  foreignKey,
   index,
   integer,
   primaryKey,
@@ -199,9 +200,13 @@ export const eaters = sqliteTable('eaters', {
     .references(() => contacts.id, { onDelete: 'cascade' }),
   /** Off keeps what is known about them, for when they live here again. */
   atHome: integer('at_home', { mode: 'boolean' }).notNull().default(true),
-  /** Not eating here for now, such as on a trip. */
+  /** Stays elsewhere, such as in a hostel, and can be home on any day. */
+  visits: integer('visits', { mode: 'boolean' }).notNull().default(false),
+  /** Not eating here for now. */
   away: integer('away', { mode: 'boolean' }).notNull().default(false),
   diet: text('diet', { enum: DIETS }).notNull(),
+  /** Has breakfast dishes for dinner. */
+  tiffinAtNight: integer('tiffin_at_night', { mode: 'boolean' }).notNull().default(false),
 });
 
 /** Open to the family, unlike what is behind the lock on their page. */
@@ -227,8 +232,31 @@ export const eaterAnswers = sqliteTable(
     /** A dish, or a pairing for a curry. */
     itemId: text('item_id').notNull(),
     eats: integer('eats', { mode: 'boolean' }).notNull(),
+    /** Why not, if they said. */
+    reason: text('reason', { enum: NEVER_REASONS }),
+    /** When it was answered, in seconds. One kept for later is asked again after a while. */
+    updatedAt: integer('updated_at').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.contactId, t.kind, t.itemId] })],
+);
+
+/** What they have with it: rice or roti for a curry, and any sides. */
+export const eaterSides = sqliteTable(
+  'eater_sides',
+  {
+    contactId: integer('contact_id').notNull(),
+    kind: text('kind', { enum: CARD_KINDS }).notNull(),
+    itemId: text('item_id').notNull(),
+    /** A dish for a base, otherwise a pairing. No id is used for both. */
+    sideId: text('side_id').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.contactId, t.kind, t.itemId, t.sideId] }),
+    foreignKey({
+      columns: [t.contactId, t.kind, t.itemId],
+      foreignColumns: [eaterAnswers.contactId, eaterAnswers.kind, eaterAnswers.itemId],
+    }).onDelete('cascade'),
+  ],
 );
 
 // ---------------------------------------------------------------- Week plan

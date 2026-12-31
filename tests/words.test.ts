@@ -13,7 +13,7 @@ describe('words on screen', () => {
   });
 
   it('lists what goes beside a dish', () => {
-    expect(listBeside(['Rice', 'Rasam'])).toBe('Rice, rasam');
+    expect(listBeside([{ name: 'Rice', other: '' }, { name: 'Rasam', other: '' }])).toBe('Rice, rasam');
     expect(listBeside([])).toBe('On its own');
   });
 });

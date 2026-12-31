@@ -8,7 +8,6 @@ import { alongFor, toggleBase } from '../plan/fill';
 import type { MealCard } from '../queries';
 import { CardPlate } from './meal-row';
 
-const MAX_SIDES = 2;
 const MAX_PLATE = 236;
 
 type Choosing = {
@@ -62,11 +61,7 @@ const withChosen = (card: MealCard, { selected, along }: Choosing): MealCard => 
 
 function Sides({ card, selected, warning, onSelect, onAlong }: Choosing & { card: MealCard }) {
   const toggleSide = (id: string) =>
-    onSelect(
-      selected.includes(id)
-        ? selected.filter((s) => s !== id)
-        : [...selected, id].slice(-MAX_SIDES),
-    );
+    onSelect(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
   return (
     <>
       {warning && <Text className="text-sub text-muted">{warning}</Text>}
@@ -79,6 +74,7 @@ function Sides({ card, selected, warning, onSelect, onAlong }: Choosing & { card
               <Chip
                 key={o.id}
                 label={o.name}
+                under={o.other}
                 on={selected.includes(o.id)}
                 role="checkbox"
                 onPress={() => onSelect(toggleBase(selected, o.id))}
@@ -90,6 +86,7 @@ function Sides({ card, selected, warning, onSelect, onAlong }: Choosing & { card
                 <Chip
                   key={o.id}
                   label={o.name}
+                  under={o.other}
                   on={on}
                   role="checkbox"
                   onPress={() => toggleSide(o.id)}
@@ -107,6 +104,7 @@ function Sides({ card, selected, warning, onSelect, onAlong }: Choosing & { card
             <Chip
               key={o.id}
               label={o.name}
+              under={o.other}
               on={o.isDefault}
               role="checkbox"
               onPress={() => onAlong(o.id)}

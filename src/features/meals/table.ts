@@ -1,10 +1,20 @@
 import { and, eq, isNotNull } from 'drizzle-orm';
 
 import { getAvoidedFoods } from '@/features/health/issues';
+import type { Gender } from '@/features/family/kin';
 import { contacts } from '@/features/household/schema';
 import type { SyncDb } from '@/shared/db/types';
 
-import { MEAL_TYPES, type Allergen, type Avoidable, type Diet, type MealType } from './constants';
+import {
+  ALONG,
+  LATER_DAYS,
+  MEAL_TYPES,
+  type Allergen,
+  type Avoidable,
+  type Diet,
+  type MealType,
+  type NeverReason,
+} from './constants';
 import { avoidableLabels } from './labels';
 import { mealKey, type Meal, type PlanCard, type Picks } from './plan/fill';
 import {
@@ -16,8 +26,9 @@ import {
   type CardRef,
 } from './preferences';
 import { getMealCards, type MealCard } from './queries';
-import { eaterAllergens, eaterAnswers, eaters } from './schema';
+import { eaterAllergens, eaterAnswers, eaters, eaterSides } from './schema';
 import { getSuitability, suiting } from './suitability';
+import { getTiffinAtNight, getTiffins } from './tiffin';
 
 /** Asked of each person. Snacks stay yours to choose. */
 export const TABLE_MEALS = ['breakfast', 'lunch', 'dinner'] as const satisfies readonly MealType[];
@@ -29,7 +40,14 @@ const YOU = 'You';
 
 // ------------------------------------------------------------------ Who eats
 
-export type EaterInput = { atHome: boolean; away: boolean; diet: Diet; allergens: Allergen[] };
+export type EaterInput = {
+  atHome: boolean;
+  visits: boolean;
+  away: boolean;
+  tiffinAtNight: boolean;
+  diet: Diet;
+  allergens: Allergen[];
+};
 
 export function getEater(db: SyncDb, contactId: number): EaterInput | undefined {
   const row = db.select().from(eaters).where(eq(eaters.contactId, contactId)).get();
@@ -40,16 +58,12 @@ export function getEater(db: SyncDb, contactId: number): EaterInput | undefined 
     .where(eq(eaterAllergens.contactId, contactId))
     .all()
     .map((r) => r.allergen);
-  return { atHome: row.atHome, away: row.away, diet: row.diet, allergens };
+  const { atHome, visits, away, tiffinAtNight, diet } = row;
+  return { atHome, visits, away, tiffinAtNight, diet, allergens };
 }
 
-export function saveEater(
-  db: SyncDb,
-  contactId: number,
-  { atHome, away, diet, allergens }: EaterInput,
-) {
+export function saveEater(db: SyncDb, contactId: number, { allergens, ...values }: EaterInput) {
   db.transaction((tx) => {
-    const values = { atHome, away, diet };
     tx.insert(eaters)
       .values({ contactId, ...values })
       .onConflictDoUpdate({ target: eaters.contactId, set: values })
@@ -62,37 +76,75 @@ export function saveEater(
   });
 }
 
-/** Someone's own answer about a dish. Theirs to change at any time. */
+export type Visitor = { id: number; name: string; gender: Gender; home: boolean };
+
+/** Those who stay elsewhere and can be home on any day. */
+export const getVisitors = (db: SyncDb): Visitor[] =>
+  db
+    .select({
+      id: contacts.id,
+      name: contacts.name,
+      gender: contacts.gender,
+      away: eaters.away,
+    })
+    .from(eaters)
+    .innerJoin(contacts, eq(contacts.id, eaters.contactId))
+    .where(and(eq(eaters.atHome, true), eq(eaters.visits, true), eq(contacts.passed, false)))
+    .orderBy(contacts.name)
+    .all()
+    .map(({ away, ...who }) => ({ ...who, home: !away }));
+
+/** They came home, or left again. */
+export const setHome = (db: SyncDb, contactId: number, home: boolean) =>
+  db.update(eaters).set({ away: !home }).where(eq(eaters.contactId, contactId)).run();
+
+/** Someone's own answer about a dish, with what they have with it. Null forgets it. */
 export function saveAnswer(
   db: SyncDb,
   contactId: number,
-  { kind, id }: CardRef,
+  ref: CardRef,
   eats: boolean | null,
+  { sides = [], reason = null }: { sides?: readonly string[]; reason?: NeverReason | null } = {},
 ) {
-  if (eats === null) {
-    db.delete(eaterAnswers)
-      .where(
-        and(
-          eq(eaterAnswers.contactId, contactId),
-          eq(eaterAnswers.kind, kind),
-          eq(eaterAnswers.itemId, id),
-        ),
-      )
+  const { kind, id: itemId } = ref;
+  db.transaction((tx) => {
+    // Takes what they had with it along.
+    tx.delete(eaterAnswers).where(answerOf(contactId, ref)).run();
+    if (eats === null) return;
+    const updatedAt = Math.floor(Date.now() / 1000);
+    tx.insert(eaterAnswers)
+      .values({ contactId, kind, itemId, eats, reason: eats ? null : reason, updatedAt })
       .run();
-    return;
-  }
-  db.insert(eaterAnswers)
-    .values({ contactId, kind, itemId: id, eats })
-    .onConflictDoUpdate({
-      target: [eaterAnswers.contactId, eaterAnswers.kind, eaterAnswers.itemId],
-      set: { eats },
-    })
+    if (!eats || sides.length === 0) return;
+    tx.insert(eaterSides)
+      .values([...new Set(sides)].map((sideId) => ({ contactId, kind, itemId, sideId })))
+      .run();
+  });
+}
+
+const answerOf = (contactId: number, { kind, id }: CardRef) =>
+  and(
+    eq(eaterAnswers.contactId, contactId),
+    eq(eaterAnswers.kind, kind),
+    eq(eaterAnswers.itemId, id),
+  );
+
+export function setAnswerReason(db: SyncDb, contactId: number, ref: CardRef, reason: NeverReason) {
+  db.update(eaterAnswers)
+    .set({ reason })
+    .where(and(answerOf(contactId, ref), eq(eaterAnswers.eats, false)))
     .run();
 }
 
 // ----------------------------------------------------------------- The table
 
 type Person = typeof contacts.$inferSelect;
+export type Answer = {
+  eats: boolean;
+  reason: NeverReason | null;
+  sides: ReadonlySet<string>;
+  updatedAt: number;
+};
 
 export type Eater = {
   /** Null for you. */
@@ -100,14 +152,21 @@ export type Eater = {
   name: string;
   person: Person | undefined;
   diet: Diet;
+  /** Stays elsewhere, so what is changed for them is only for that week. */
+  visits: boolean;
+  /** Has breakfast dishes for dinner. */
+  tiffinAtNight: boolean;
   /** Never on a card they are asked about. */
   avoids: ReadonlySet<Avoidable>;
-  answers: ReadonlyMap<string, boolean>;
+  answers: ReadonlyMap<string, Answer>;
   fits: ReturnType<typeof getSuitability>;
 };
 
-/** `cant`: an allergy, or outside what they eat. `null`: they haven't said. */
-export type View = 'eats' | 'not' | 'cant' | null;
+/**
+ * `cant`: an allergy, or outside what they eat. `tiffin`: they have a tiffin instead.
+ * `null`: they haven't said.
+ */
+export type View = 'eats' | 'not' | 'cant' | 'tiffin' | null;
 
 export type Table = {
   /** You first, then whoever lives here and isn't away. */
@@ -119,6 +178,10 @@ export type Table = {
   /** What someone at home eats at a meal, with who it isn't for. */
   cards: Record<MealType, Required<PlanCard>[]>;
   viewOf: (eater: Eater, card: CardRef, meal: MealType) => View;
+  /** Breakfast dishes that could be a dinner, as someone at home eats them. */
+  tiffins: Required<PlanCard>[];
+  /** Everyone has those for dinner, so dinner is planned from them alone. */
+  allTiffin: boolean;
 };
 
 /** Everyone who eats at home, with what they have said about the dishes. */
@@ -126,7 +189,14 @@ export function getTable(db: SyncDb, diet: Diet): Table {
   const people = db.select().from(contacts).where(isNotNull(contacts.family)).all();
   const rows = db.select().from(eaters).all();
   const allergens = db.select().from(eaterAllergens).all();
-  const answers = db.select().from(eaterAnswers).all();
+  const sides = db.select().from(eaterSides).all();
+  const now = Date.now() / 1000;
+  // One kept for later is asked about again once its time is up.
+  const answers = db
+    .select()
+    .from(eaterAnswers)
+    .all()
+    .filter((a) => a.reason !== 'later' || a.updatedAt + LATER_DAYS * 86_400 > now);
 
   const others = people.flatMap((person): Eater[] => {
     const row = rows.find((r) => r.contactId === person.id);
@@ -140,11 +210,27 @@ export function getTable(db: SyncDb, diet: Diet): Table {
         name: person.name,
         person,
         diet: row.diet,
+        visits: row.visits,
+        tiffinAtNight: row.tiffinAtNight,
         avoids,
         answers: new Map(
           answers
             .filter((a) => a.contactId === person.id)
-            .map((a) => [keyOf({ kind: a.kind, id: a.itemId }), a.eats]),
+            .map(({ kind, itemId, eats, reason, updatedAt }) => [
+              keyOf({ kind, id: itemId }),
+              {
+                eats,
+                reason,
+                updatedAt,
+                sides: new Set(
+                  sides
+                    .filter(
+                      (x) => x.contactId === person.id && x.kind === kind && x.itemId === itemId,
+                    )
+                    .map((x) => x.sideId),
+                ),
+              },
+            ]),
         ),
         fits: getSuitability(db, row.diet, { hide: avoids, warn: new Set() }),
       },
@@ -156,6 +242,8 @@ export function getTable(db: SyncDb, diet: Diet): Table {
     name: YOU,
     person: people.find((p) => p.family === 'you'),
     diet,
+    visits: false,
+    tiffinAtNight: getTiffinAtNight(db),
     avoids: getAvoidedFoods(db).hide,
     answers: new Map(),
     fits: getSuitability(db, diet),
@@ -168,29 +256,48 @@ export function getTable(db: SyncDb, diet: Diet): Table {
   ) as Record<MealType, Set<string>>;
   const fits = suiting((kind, id) => all.some((e) => e.fits.allows(kind, id)));
 
+  const tiffinCards = getTiffins(db);
+  const tiffinKeys = new Set(tiffinCards.map(keyOf));
+  const allTiffin = all.every((e) => e.tiffinAtNight);
+
   const viewOf = (eater: Eater, card: CardRef, meal: MealType): View => {
+    if (meal === 'dinner' && eater.tiffinAtNight && !tiffinKeys.has(keyOf(card))) return 'tiffin';
     if (!eater.fits.allows(card.kind === 'curry' ? 'pairing' : 'dish', card.id)) return 'cant';
     const key = keyOf(card);
+    const tiffin = tiffinKeys.has(key);
     if (eater.id !== null) {
-      const eats = eater.answers.get(key);
-      return eats === undefined ? null : eats ? 'eats' : 'not';
+      const answer = eater.answers.get(key);
+      return answer ? (answer.eats ? 'eats' : 'not') : null;
     }
-    return never.has(key) ? 'not' : liked[meal].has(key) ? 'eats' : null;
+    // Upma for dinner is as welcome as it is for breakfast.
+    const likes = liked[meal === 'dinner' && tiffin ? 'breakfast' : meal];
+    return never.has(key) ? 'not' : likes.has(key) ? 'eats' : null;
   };
 
   const cardsFor = (meal: MealType): Required<PlanCard>[] => {
     const asIs = (c: MealCard) => ({ ...c, against: [], unsure: 0 });
     if (others.length === 0 || !isTableMeal(meal)) return picks[meal].map(asIs);
-    // You go first, so a meal stays empty until you have picked something for it.
-    if (picks[meal].length === 0) return [];
+    // One that isn't yours comes the way the first of them has it.
+    const asTheyHaveIt = (card: MealCard) => {
+      const chosen = others
+        .map((e) => e.answers.get(keyOf(card)))
+        .find((a) => a?.eats && a.sides.size > 0);
+      return chosen ? withSides(card, chosen.sides) : card;
+    };
+    // You go first, so a meal stays empty until you have picked something for it. Not
+    // when you have a tiffin and the others don't: then it is up to them.
+    const theirs = meal === 'dinner' && me.tiffinAtNight && !allTiffin;
+    if (picks[meal].length === 0 && !theirs) return [];
     // Yours keep the sides you chose for them.
     const mine = new Map(picks[meal].map((c) => [keyOf(c), c]));
     return fits
-      .cards(getMealCards(db, meal))
+      .cards(meal === 'dinner' && allTiffin ? tiffinCards : getMealCards(db, meal))
       .map((card) => {
-        const views = all.map((e) => ({ name: e.name, view: viewOf(e, card, meal) }));
+        const views = all
+          .map((e) => ({ name: e.name, view: viewOf(e, card, meal) }))
+          .filter((v) => v.view !== 'tiffin');
         return {
-          ...(mine.get(keyOf(card)) ?? card),
+          ...(mine.get(keyOf(card)) ?? asTheyHaveIt(card)),
           against: views.filter((v) => v.view === 'not' || v.view === 'cant').map((v) => v.name),
           unsure: views.filter((v) => v.view === null).length,
           eaten: views.some((v) => v.view === 'eats'),
@@ -201,12 +308,15 @@ export function getTable(db: SyncDb, diet: Diet): Table {
       .sort((a, b) => a.against.length - b.against.length || a.unsure - b.unsure);
   };
 
+  const breakfast = cardsFor('breakfast');
   return {
     eaters: all,
+    allTiffin,
+    tiffins: breakfast.filter((c) => tiffinKeys.has(keyOf(c))),
     fits,
-    isNever: (key) => never.has(key) && !others.some((e) => e.answers.get(key)),
+    isNever: (key) => never.has(key) && !others.some((e) => e.answers.get(key)?.eats),
     cards: {
-      breakfast: cardsFor('breakfast'),
+      breakfast,
       lunch: cardsFor('lunch'),
       snack: cardsFor('snack'),
       dinner: cardsFor('dinner'),
@@ -222,13 +332,14 @@ export function forPlan(table: Table): Picks {
   const { eaters: all, cards, viewOf } = table;
   const fair = (meal: MealType) => {
     const good = cards[meal].filter((card) => {
-      const views = all.map((e) => viewOf(e, card, meal));
+      const you = viewOf(all[0], card, meal);
+      const views = all.map((e) => viewOf(e, card, meal)).filter((v) => v !== 'tiffin');
       const eat = views.filter((v) => v === 'eats').length;
       const dislike = views.filter((v) => v === 'not').length;
       return (
         dislike <= 1 &&
-        card.against.length * 2 <= all.length &&
-        (views[0] === 'eats' || eat * 2 >= all.length)
+        card.against.length * 2 <= views.length &&
+        (you === 'eats' || eat * 2 >= views.length)
       );
     });
     return good.length > 0 ? good : cards[meal];
@@ -248,19 +359,39 @@ export const agreedOn = (cards: readonly Required<PlanCard>[]) =>
 export const goalFor = (people: number, meal: MealType) =>
   meal === 'snack' || people < 2 ? PICKS_FOR_A_WEEK : people === 2 ? 10 : people === 3 ? 12 : 15;
 
+/** The card with these sides and bases chosen. A curry keeps its own bases if none are. */
+export function withSides(card: MealCard, sides: ReadonlySet<string>): MealCard {
+  const choose = <T extends { id: string; isDefault: boolean }>(options: T[]) =>
+    options.map((o) => ({ ...o, isDefault: sides.has(o.id) }));
+  const known = card.kind === 'dish' || card.options.some((o) => sides.has(o.id));
+  return {
+    ...card,
+    options: known ? choose(card.options) : card.options,
+    along: choose(card.along),
+  };
+}
+
 export type Turn = { all: MealCard[]; left: MealCard[]; likes: number; hidden: number };
 
 /**
  * The dishes to ask someone about: all of them apart from what they can't have, with
- * those the family already eats first.
+ * those the family already eats first. Each starts with the sides they chose before, or
+ * else with yours.
  */
 export function getTurn(db: SyncDb, table: Table, eater: Eater, meal: TableMeal): Turn {
-  const everything = getMealCards(db, meal);
-  const eaten = new Map(table.cards[meal].map((c) => [keyOf(c), c]));
+  const everything =
+    meal === 'dinner' && eater.tiffinAtNight ? getTiffins(db) : getMealCards(db, meal);
+  const eaten = new Map([...table.tiffins, ...table.cards[meal]].map((c) => [keyOf(c), c]));
   const yours = (card: MealCard) => table.viewOf(table.eaters[0], card, meal) === 'eats';
   const order = (card: MealCard) => (yours(card) ? 0 : eaten.has(keyOf(card)) ? 1 : 2);
   const all = eater.fits
-    .cards(everything)
+    .cards(
+      everything.map((card) => {
+        const before = eater.answers.get(keyOf(card));
+        if (before?.eats && before.sides.size > 0) return withSides(card, before.sides);
+        return (yours(card) && eaten.get(keyOf(card))) || card;
+      }),
+    )
     .sort(
       (a, b) => order(a) - order(b) || mixedOrder(meal + keyOf(a)) - mixedOrder(meal + keyOf(b)),
     );
@@ -293,12 +424,23 @@ export function remindersOf({ id, name, avoids, diet }: Eater): string[] {
   ];
 }
 
+/** What they had along with the last curry they said yes to, so the next starts the same. */
+export function lastAlongOf(eater: Eater): string[] {
+  const last = [...eater.answers]
+    .filter(([key, a]) => key.startsWith('curry:') && a.eats && a.sides.size > 0)
+    .sort(([, a], [, b]) => b.updatedAt - a.updatedAt)
+    .at(0);
+  return last ? ALONG.filter((id) => last[1].sides.has(id)) : [];
+}
+
 /** What everyone thinks of a meal. It reminds, and never says what to cook for whom. */
 export type Notes = {
   /** "You, Anitha and Arjun". Null when you eat alone. */
   eats: string | null;
   /** "Diya is allergic to peanuts" */
   allergies: string[];
+  /** The ones above that someone said about the dish itself, not worked out from its tags. */
+  told: string[];
   /** "Not for Arjun" */
   others: string[];
   /** Some could do with something to go with the rice. */
@@ -306,22 +448,30 @@ export type Notes = {
 };
 
 export function getNotes(table: Table, meal: Meal, mealType: MealType): Notes {
-  const notes: Notes = { eats: null, allergies: [], others: [], notFor: [] };
+  const notes: Notes = { eats: null, allergies: [], told: [], others: [], notFor: [] };
   if (table.eaters.length < 2) return notes;
   const [kind, id] = mealKey(meal).split(':') as [CardRef['kind'], string];
   const eat: string[] = [];
   for (const eater of table.eaters) {
     const you = eater.id === null;
     const { name } = eater;
-    const foods = eater.fits.foodsIn(meal).filter((f) => eater.avoids.has(f));
     const view = table.viewOf(eater, { kind, id }, mealType);
+    if (view === 'tiffin') {
+      notes.others.push(`${name} ${you ? 'have' : 'has'} tiffin`);
+      continue;
+    }
+    const foods = eater.fits.foodsIn(meal).filter((f) => eater.avoids.has(f));
     if (foods.length > 0) {
       const list = joinNames(foods.map((f) => avoidableLabels[f].toLowerCase()));
       // What you avoid can be for any health issue, not only an allergy.
       notes.allergies.push(you ? `You avoid ${list}` : `${name} is allergic to ${list}`);
     }
     if (view === 'eats' && foods.length === 0) eat.push(name);
-    else if (view === 'not') {
+    else if (view === 'not' && eater.answers.get(`${kind}:${id}`)?.reason === 'allergy') {
+      const line = `${name} is allergic to this dish`;
+      notes.allergies.push(line);
+      notes.told.push(line);
+    } else if (view === 'not') {
       notes.notFor.push(you ? 'you' : name);
     } else if (view === 'cant' && foods.length === 0 && eater.diet !== 'nonveg') {
       notes.others.push(`${name} ${you ? 'eat' : 'eats'} ${eatsOnly[eater.diet]}`);

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
-import { mondayOf, WEEKDAYS } from '@/shared/lib/dates';
+import { addDays, mondayOf, WEEKDAYS } from '@/shared/lib/dates';
 import { useToday } from '@/shared/lib/use-today';
 import { getDiet } from '@/shared/profile/diet';
 import { rooms } from '@/shared/theme/colors';
@@ -26,18 +26,19 @@ import { getWeek, isRepeating, saveMeal, type Scope } from '../plan/plans';
 import { getBaseExtras, getMealCards, type CardOption, type MealCard } from '../queries';
 import { getSuitability } from '../suitability';
 import { getNotes, getTable, joinNames } from '../table';
+import { getTiffins } from '../tiffin';
 
 type Props = { week: string; weekday: number; slotId: string };
 
 const BASES = ['rice', 'roti'];
 
+const keyOf = (c: MealCard) => `${c.kind}:${c.id}`;
 const BESIDE_RICE: readonly string[] = [CHAARU, 'avakaya'];
 const notForText = ({ against = [] }: PlanCard) =>
   against.length > 0 ? `Not for ${joinNames(against).replace(/^You\b/, 'you')}` : null;
 
 export function EditMealScreen({ week, weekday, slotId }: Props) {
   const db = useDb();
-  const { width } = useWindowDimensions();
   const today = useToday();
   const { place, table, all, names, baseExtras, bases, suitability, repeats } = useQuery((d) => {
     const diet = getDiet(d);
@@ -49,7 +50,12 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
     return {
       place: found,
       table: atHome,
-      all: found ? fits.cards(getMealCards(d, found.mealType)) : [],
+      all: found
+        ? fits.cards([
+            ...getMealCards(d, found.mealType),
+            ...(found.mealType === 'dinner' ? getTiffins(d) : []),
+          ])
+        : [],
       names: getNames(d),
       baseExtras: getBaseExtras(d).filter((e) => fits.allows('pairing', e.id)),
       bases: BASES.filter((id) => fits.allows('dish', id)),
@@ -62,17 +68,22 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
   if (!place) return <Redirect href="/" />;
 
   const { mealType, slot } = place;
+  // Already eaten, so this only puts down what it was.
+  const past = addDays(week, weekday) < today;
   const picks = table.cards[mealType];
   const slotName = slot.name.toLowerCase();
   const day = WEEKDAYS[weekday];
   const key = meal && mealKey(meal);
-  const keyOf = (c: MealCard) => `${c.kind}:${c.id}`;
 
   // What is planned now comes first, even if it is no longer a pick.
   const planned = place.meal && mealKey(place.meal);
-  const now =
-    picks.find((c) => keyOf(c) === planned) ?? all.find((c) => keyOf(c) === planned);
+  const now = picks.find((c) => keyOf(c) === planned) ?? all.find((c) => keyOf(c) === planned);
   const choices: PlanCard[] = now ? [now, ...picks.filter((p) => keyOf(p) !== planned)] : picks;
+
+  const tiffins =
+    mealType === 'dinner' && !table.allTiffin
+      ? table.tiffins.filter((c) => keyOf(c) !== planned)
+      : [];
 
   const card = all.find((c) => keyOf(c) === key);
   const extras: CardOption[] = !meal
@@ -112,9 +123,6 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
     goBack();
   };
 
-  // Three fit side by side. With more, the next one peeks in to show there are others.
-  const choiceWidth = (width - 32 - 16) / 3 - (choices.length > 3 ? 12 : 0);
-
   return (
     <TaskScreen
       room="meals"
@@ -134,7 +142,7 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
               <Text className="font-semibold text-title text-foreground">{text.other}</Text>
             ) : null}
             <Text className="text-body text-foreground">
-              {text?.detail ?? 'Choose from your picks'}
+              {text?.detail ?? (past ? 'What did you have?' : 'Choose from your picks')}
             </Text>
             {warning && <Text className="text-sub text-foreground">{warning}</Text>}
           </View>
@@ -149,6 +157,7 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
               <Chip
                 key={id}
                 label={names.dishes.get(id)?.name ?? id}
+                under={names.dishes.get(id)?.other}
                 on={meal.dishIds.includes(id)}
                 role="checkbox"
                 onPress={() => setBases(toggleBase(meal.dishIds, id))}
@@ -160,10 +169,11 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
       {extras.length > 0 && (
         <Section label="Extras">
           <Wrap>
-            {extras.map(({ id, name }) => (
+            {extras.map(({ id, name, other }) => (
               <Chip
                 key={id}
                 label={name}
+                under={other}
                 on={meal?.extraIds.includes(id) ?? false}
                 role="checkbox"
                 onPress={() => toggleExtra(id)}
@@ -173,16 +183,19 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
         </Section>
       )}
 
-      {meal && notes && table.eaters.length > 1 && (
+      {meal && notes && !past && table.eaters.length > 1 && (
         <AtTheTable
           table={table}
           meal={meal}
+          names={names}
           mealType={mealType}
           notes={notes}
           // On rice, these make a meal of it without the curry.
           offers={
             meal.dishIds.includes('rice')
-              ? baseExtras.filter((e) => BESIDE_RICE.includes(e.id) && !meal.extraIds.includes(e.id))
+              ? baseExtras.filter(
+                  (e) => BESIDE_RICE.includes(e.id) && !meal.extraIds.includes(e.id),
+                )
               : []
           }
           onOffer={toggleExtra}
@@ -190,7 +203,7 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
       )}
 
       <Section
-        label="Swap for"
+        label={past ? 'What did you have?' : 'Swap for'}
         action={
           <Button
             label="Pick more"
@@ -200,48 +213,34 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
           />
         }
       >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          accessibilityRole="radiogroup"
-          accessibilityLabel="Swap for"
-          className="-mx-4"
-          contentContainerClassName="gap-2 px-4"
-        >
-          {choices.map((choice) => {
-            const on = keyOf(choice) === key;
-            return (
-              <Pressable
-                key={keyOf(choice)}
-                accessibilityRole="radio"
-                accessibilityLabel={[choice.name, choice.other, notForText(choice)].filter(Boolean).join(', ')}
-                accessibilityState={{ checked: on }}
-                onPress={() => !on && setMeal(mealFromCard(choice))}
-                style={{
-                  width: choiceWidth,
-                  backgroundColor: on ? rooms.meals.accent : rooms.meals.tint,
-                }}
-                className="items-center gap-2 rounded-b-[14px] rounded-t-[60px] px-1 pb-2.5 pt-3.5 active:opacity-70"
-              >
-                <CardPlate card={choice} size={68} />
-                <Text className="text-center font-semibold text-sub text-foreground">
-                  {choice.name}
-                </Text>
-                {notForText(choice) && (
-                  <Text className="text-center text-fine text-muted">{notForText(choice)}</Text>
-                )}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <SwapRow
+          label={past ? 'What did you have?' : 'Swap for'}
+          choices={choices}
+          chosen={key}
+          onChoose={(choice) => setMeal(mealFromCard(choice))}
+        />
       </Section>
 
-      {repeats && (
+      {tiffins.length > 0 && (
+        <Section label="Or a tiffin">
+          <SwapRow
+            label="Or a tiffin"
+            choices={tiffins}
+            chosen={key}
+            onChoose={(choice) => setMeal(mealFromCard(choice))}
+          />
+        </Section>
+      )}
+
+      {repeats && !past && (
         <Section label="Change it for">
           <Choices
             label="Change it for"
             options={[
-              { value: 'week', label: week === mondayOf(today) ? 'Just this week' : 'Just next week' },
+              {
+                value: 'week',
+                label: week === mondayOf(today) ? 'Just this week' : 'Just next week',
+              },
               { value: 'every', label: `Every ${day}` },
             ]}
             value={scope}
@@ -251,5 +250,59 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
         </Section>
       )}
     </TaskScreen>
+  );
+}
+
+type SwapProps = {
+  label: string;
+  choices: readonly PlanCard[];
+  chosen: string | null;
+  onChoose: (card: PlanCard) => void;
+};
+
+function SwapRow({ label, choices, chosen, onChoose }: SwapProps) {
+  const { width } = useWindowDimensions();
+  // Three fit side by side. With more, the next one peeks in to show there are others.
+  const choiceWidth = (width - 32 - 16) / 3 - (choices.length > 3 ? 12 : 0);
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      className="-mx-4"
+      contentContainerClassName="gap-2 px-4"
+    >
+      {choices.map((choice) => {
+        const on = keyOf(choice) === chosen;
+        return (
+          <Pressable
+            key={keyOf(choice)}
+            accessibilityRole="radio"
+            accessibilityLabel={[choice.name, choice.other, notForText(choice)]
+              .filter(Boolean)
+              .join(', ')}
+            accessibilityState={{ checked: on }}
+            onPress={() => !on && onChoose(choice)}
+            style={{
+              width: choiceWidth,
+              backgroundColor: on ? rooms.meals.accent : rooms.meals.tint,
+            }}
+            className="items-center gap-2 rounded-b-[14px] rounded-t-[60px] px-1 pb-2.5 pt-3.5 active:opacity-70"
+          >
+            <CardPlate card={choice} size={68} />
+            <Text className="text-center font-semibold text-sub text-foreground">
+              {choice.name}
+            </Text>
+            {choice.other !== '' && (
+              <Text className="-mt-1.5 text-center text-fine text-foreground">{choice.other}</Text>
+            )}
+            {notForText(choice) && (
+              <Text className="text-center text-fine text-muted">{notForText(choice)}</Text>
+            )}
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }

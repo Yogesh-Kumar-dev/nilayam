@@ -13,10 +13,22 @@ import { Text } from '@/shared/ui/text';
 import { DeckButton } from '../components/deck-button';
 import { DeckCard } from '../components/deck-card';
 import { EaterFace } from '../components/eater-face';
+import { NeverSheet } from '../components/never-sheet';
 import { SwipeCard, type SwipeCardHandle, type SwipeDirection } from '../components/swipe-card';
-import { mealLabels, mealsWord } from '../labels';
+import { useChoosing } from '../components/use-choosing';
+import { NEVER_REASONS } from '../constants';
+import { mealLabels, mealsWord, reasonLabels, theirReasons } from '../labels';
 import type { MealCard } from '../queries';
-import { getTable, getTurn, saveAnswer, type Eater, type TableMeal, type Turn } from '../table';
+import {
+  getTable,
+  getTurn,
+  lastAlongOf,
+  saveAnswer,
+  setAnswerReason,
+  type Eater,
+  type TableMeal,
+  type Turn,
+} from '../table';
 
 type Props = { meal: TableMeal; person: number };
 
@@ -69,6 +81,12 @@ export function TurnScreen({ meal, person }: Props) {
   );
 }
 
+/** How long it takes to make is for the cook to say. */
+const ownReasons = NEVER_REASONS.filter((r) => r !== 'time').map((reason) => ({
+  reason,
+  label: reasonLabels[reason],
+}));
+
 type CardsProps = Props & { eater: Eater; turn: Turn; own: boolean };
 
 function Cards({ eater, person, turn, meal, own }: CardsProps) {
@@ -76,6 +94,9 @@ function Cards({ eater, person, turn, meal, own }: CardsProps) {
   const again = turn.left.length === 0;
   const deck = again ? turn.all : turn.left;
   const before = turn.all.length - deck.length;
+  const { mealOf, choosingFor } = useChoosing(() => lastAlongOf(eater));
+  const [asking, setAsking] = useState<MealCard | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const [undone, setUndone] = useState<{ index: number; from: SwipeDirection } | null>(null);
   const [last, setLast] = useState<SwipeDirection[]>([]);
@@ -86,7 +107,15 @@ function Cards({ eater, person, turn, meal, own }: CardsProps) {
   const yes = own ? 'I’ll eat it' : `${they[0].toUpperCase()}${they.slice(1)}’ll eat it`;
 
   const answer = (c: MealCard, direction: SwipeDirection) => {
-    saveAnswer(db, person, c, direction === 'right');
+    const { dishIds, extraIds } = mealOf(c);
+    const eats = direction === 'right';
+    saveAnswer(db, person, c, eats, {
+      sides: c.kind === 'curry' ? [...dishIds, ...extraIds] : extraIds,
+    });
+    if (!eats) {
+      setAsking(c);
+      setSheetOpen(true);
+    }
     setUndone(null);
     setLast((all) => [...all, direction]);
     setIndex((i) => i + 1);
@@ -97,7 +126,10 @@ function Cards({ eater, person, turn, meal, own }: CardsProps) {
     if (!from || !previous) return;
     // On a second look, what was said before comes back.
     const earlier = eater.answers.get(`${previous.kind}:${previous.id}`);
-    saveAnswer(db, person, previous, earlier ?? null);
+    saveAnswer(db, person, previous, earlier?.eats ?? null, {
+      sides: [...(earlier?.sides ?? [])],
+      reason: earlier?.reason,
+    });
     setUndone({ index: index - 1, from });
     setLast((all) => all.slice(0, -1));
     setIndex((i) => i - 1);
@@ -159,7 +191,7 @@ function Cards({ eater, person, turn, meal, own }: CardsProps) {
                 labels={{ left: no, right: yes }}
                 onSwiped={(direction) => answer(c, direction)}
               >
-                <DeckCard card={c} />
+                <DeckCard card={c} choosing={choosingFor(c, null)} />
               </SwipeCard>
             ))
             .reverse()}
@@ -177,6 +209,18 @@ function Cards({ eater, person, turn, meal, own }: CardsProps) {
           <Button main label="Done" onPress={goBack} />
         </View>
       )}
+
+      <NeverSheet
+        open={sheetOpen}
+        name={asking?.name ?? ''}
+        text="Skip it if you like. It’s only a note for whoever cooks."
+        reasons={own ? ownReasons : theirReasons(them)}
+        onReason={(reason) => {
+          if (asking) setAnswerReason(db, person, asking, reason);
+          setSheetOpen(false);
+        }}
+        onClose={() => setSheetOpen(false)}
+      />
     </TaskScreen>
   );
 }

@@ -114,11 +114,11 @@ describe('dish names', () => {
     expect(planned()).toEqual({
       title: 'గుత్తి వంకాయ',
       other: 'Gutti vankaya',
-      detail: 'అన్నం, చారు',
+      detail: 'అన్నం, చారు (rice, chaaru)',
     });
     setNamesFirst(db, 'en');
     expect(card()).toMatchObject({ name: 'Gutti vankaya', other: 'గుత్తి వంకాయ' });
-    expect(planned()).toMatchObject({ title: 'Gutti vankaya', detail: 'Rice, chaaru' });
+    expect(planned()).toMatchObject({ title: 'Gutti vankaya', detail: 'Rice, chaaru (అన్నం, చారు)' });
   });
 });
 

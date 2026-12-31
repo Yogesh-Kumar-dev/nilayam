@@ -64,4 +64,19 @@ describe('plateLayers', () => {
     expect(both).not.toEqual(plateLayers(['rice'], ['rajma']));
     expect(both).not.toEqual(plateLayers(['roti'], ['rajma']));
   });
+
+  it('draws everything that was chosen, however much it is', () => {
+    const inBowls = (dishIds: string[], ids: string[]) =>
+      (plateLayers(dishIds, ids).length - plateLayers(dishIds, []).length) / 3;
+    for (const dish of dishes) {
+      const all = [...(dish.isBase ? ['gutti-vankaya'] : []), ...dish.extras];
+      for (let n = 1; n <= all.length; n++) {
+        expect(inBowls([dish.id], all.slice(0, n)), dish.id).toBe(n);
+      }
+    }
+    // Everything rice and roti offer between them.
+    const extras = new Set(dishes.filter((d) => d.isBase).flatMap((d) => d.extras));
+    const most = ['gutti-vankaya', ...extras];
+    expect(inBowls(['rice', 'roti'], most)).toBe(most.length);
+  });
 });

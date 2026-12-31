@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { Face } from '@/features/household/components/face';
 import { getFamily, type Person } from '@/features/family/people';
+import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { getDiet } from '@/shared/profile/diet';
 import { Button } from '@/shared/ui/button';
@@ -25,6 +26,7 @@ import {
   getTurn,
   goalFor,
   joinNames,
+  setHome,
   TABLE_MEALS,
   type Eater,
   type TableMeal,
@@ -36,6 +38,7 @@ const editPerson = (p: Person) =>
 
 /** Who eats at home, and how far each of them is with the dishes. */
 export function TableScreen() {
+  const db = useDb();
   const [meal, setMeal] = useState<TableMeal>('lunch');
   const [showAll, setShowAll] = useState(false);
   const { table, turns, away, elsewhere, hasFamily } = useQuery((d) => {
@@ -70,7 +73,7 @@ export function TableScreen() {
       title="Who eats at home"
       footer={!alone && <Button label="Done" main onPress={goBack} />}
     >
-      {alone ? (
+      {alone && away.length === 0 ? (
         <View className="gap-2 pb-2">
           <Text className="font-display text-name text-foreground">Just you, so far</Text>
           <Text className="text-body text-muted">
@@ -118,7 +121,12 @@ export function TableScreen() {
           )}
           {away.length > 0 && <GroupTitle label="Not eating at home just now" />}
           {away.map((p) => (
-            <FamilyTile key={p.id} person={p} action="Change" />
+            <FamilyTile
+              key={p.id}
+              person={p}
+              action="Home now"
+              onPress={() => setHome(db, p.id, true)}
+            />
           ))}
         </>
       )}
@@ -147,13 +155,17 @@ function EaterRow({ eater, turn, meal, goal }: RowProps) {
   const started = left.length < all.length;
   const done = you ? likes >= goal : left.length === 0;
   const lines = you
-    ? [`You like ${likes} of ${all.length}`]
+    ? [
+        `You like ${likes} of ${all.length}`,
+        meal === 'dinner' && eater.tiffinAtNight ? 'You have tiffin at night' : null,
+      ]
     : [
         !started
           ? `${all.length} to see`
           : left.length > 0
             ? `Likes ${likes}, ${left.length} left to see`
             : `Likes ${likes} of ${all.length}`,
+        meal === 'dinner' && eater.tiffinAtNight ? 'Has tiffin at night' : null,
         hidden > 0 ? `Not asked about ${hidden} ${eater.name} can’t have` : null,
       ];
   const open = () =>
@@ -185,7 +197,9 @@ function EaterRow({ eater, turn, meal, goal }: RowProps) {
   );
 }
 
-function FamilyTile({ person, action }: { person: Person; action: string }) {
+type FamilyProps = { person: Person; action: string; onPress?: () => void };
+
+function FamilyTile({ person, action, onPress }: FamilyProps) {
   return (
     <Tile className="flex-row items-center gap-3 py-2.5 pl-2.5 pr-3.5">
       <Face contact={person} />
@@ -194,7 +208,7 @@ function FamilyTile({ person, action }: { person: Person; action: string }) {
         label={action}
         accessibilityLabel={`${person.name}, ${action.toLowerCase()}`}
         size="small"
-        onPress={() => editPerson(person)}
+        onPress={onPress ?? (() => editPerson(person))}
       />
     </Tile>
   );

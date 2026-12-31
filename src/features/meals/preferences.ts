@@ -12,6 +12,7 @@ import {
   pairingPreferences,
 } from './schema';
 import { getSuitability } from './suitability';
+import { getTiffinAtNight, getTiffins, keptUnder } from './tiffin';
 
 /** Enough different picks to fill a week without a repeat. */
 export const PICKS_FOR_A_WEEK = 7;
@@ -219,13 +220,16 @@ export function mixedOrder(text: string): number {
 
 /** Cards still to decide on for a meal. */
 export function getDeck(db: SyncDb, meal: MealType, diet: Diet): MealCard[] {
+  // Breakfast dishes, if that is what you have at night.
+  const kept = keptUnder(db, meal);
+  const all = kept === meal ? getMealCards(db, meal) : getTiffins(db);
   const decided = new Set(
     readPreferences(db)
-      .filter((p) => p.status === 'never' || p.mealType === meal)
+      .filter((p) => p.status === 'never' || p.mealType === kept)
       .map((p) => p.key),
   );
   return getSuitability(db, diet)
-    .cards(getMealCards(db, meal))
+    .cards(all)
     .filter((c) => !decided.has(keyOf(c)))
     .sort((a, b) => mixedOrder(meal + keyOf(a)) - mixedOrder(meal + keyOf(b)));
 }
@@ -265,11 +269,13 @@ export function getPicks(db: SyncDb, diet: Diet): Record<MealType, MealCard[]> {
     return suitability.cards(chosen);
   };
 
+  const breakfast = picksFor('breakfast');
+  const tiffins = getTiffinAtNight(db) && new Set(getTiffins(db).map(keyOf));
   return {
-    breakfast: picksFor('breakfast'),
+    breakfast,
     lunch: picksFor('lunch'),
     snack: picksFor('snack'),
-    dinner: picksFor('dinner'),
+    dinner: tiffins ? breakfast.filter((c) => tiffins.has(keyOf(c))) : picksFor('dinner'),
   };
 }
 

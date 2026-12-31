@@ -8,6 +8,7 @@ import { getSpecialDates } from '@/features/household/dates';
 import { ALLERGENS, DIETS, type Allergen, type Diet } from '@/features/meals/constants';
 import { avoidableLabels, dietLabels } from '@/features/meals/labels';
 import { getEater, saveEater } from '@/features/meals/table';
+import { getTiffinAtNight, setTiffinAtNight } from '@/features/meals/tiffin';
 import { canPick, pickNumber } from '@/shared/contacts/device';
 import { useDb } from '@/shared/db/provider';
 import { readDay, typeDay } from '@/shared/lib/typed-date';
@@ -78,7 +79,11 @@ export function PersonForm({ id, contact }: Props) {
   const [born, setBorn] = useState(birth ? typeDay(birth) : '');
   const [eater] = useState(() => (existing === undefined ? undefined : getEater(db, existing)));
   const [atHome, setAtHome] = useState(eater?.atHome ?? false);
+  const [visits, setVisits] = useState(eater?.visits ?? false);
   const [away, setAway] = useState(eater?.away ?? false);
+  const [tiffin, setTiffin] = useState(() =>
+    me ? getTiffinAtNight(db) : (eater?.tiffinAtNight ?? false),
+  );
   const [diet, setDiet] = useState<Diet | null>(eater?.diet ?? null);
   const [allergens, setAllergens] = useState<Allergen[]>(eater?.allergens ?? []);
   const [passed, setPassed] = useState(saved?.passed ?? false);
@@ -152,8 +157,16 @@ export function PersonForm({ id, contact }: Props) {
       phones,
     );
     if (!me && !passed && diet && (atHome || eater)) {
-      saveEater(db, personId, { atHome, away: atHome && away, diet, allergens });
+      saveEater(db, personId, {
+        atHome,
+        visits,
+        away: atHome && visits && away,
+        tiffinAtNight: tiffin,
+        diet,
+        allergens,
+      });
     }
+    if (me) setTiffinAtNight(db, tiffin);
     if (adding) router.replace({ pathname: '/person', params: { id: String(personId) } });
     else goBack();
   };
@@ -189,6 +202,14 @@ export function PersonForm({ id, contact }: Props) {
         ))}
       </Wrap>
     </Section>
+  );
+  const tiffinRow = (
+    <ToggleRow
+      label={me ? 'You have breakfast items for dinner' : 'Has breakfast items for dinner'}
+      detail={`Such as idly or dosa at night. ${me ? 'Your' : `${their[0].toUpperCase()}${their.slice(1)}`} dinner list shows those instead of rice and curries`}
+      value={tiffin}
+      onChange={setTiffin}
+    />
   );
   // What someone "brother of Nanna" turns out to be.
   const result =
@@ -313,6 +334,7 @@ export function PersonForm({ id, contact }: Props) {
         onChange={setBorn}
         years={years}
       />
+      {me && tiffinRow}
       {!me && !passed && (
         <ToggleRow
           label="Lives with us"
@@ -338,6 +360,7 @@ export function PersonForm({ id, contact }: Props) {
               ))}
             </Wrap>
           </Section>
+          {tiffinRow}
           <Section
             label="Allergic to anything?"
             hint="Shown on meals, so whoever cooks can see it. What to do about it stays behind the lock on their page."
@@ -359,11 +382,19 @@ export function PersonForm({ id, contact }: Props) {
             </Wrap>
           </Section>
           <ToggleRow
-            label="Not eating at home just now"
-            detail="For a trip or a hostel. Turn it off when they’re back"
-            value={away}
-            onChange={setAway}
+            label="Stays in a hostel or PG"
+            detail="Or is often away. Say when they’re home from the week in Meals"
+            value={visits}
+            onChange={setVisits}
           />
+          {visits && (
+            <ToggleRow
+              label="At home now"
+              detail="Counted in the meals only while this is on"
+              value={!away}
+              onChange={(home) => setAway(!home)}
+            />
+          )}
         </>
       )}
       {!me && (

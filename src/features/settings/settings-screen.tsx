@@ -57,7 +57,7 @@ export function SettingsScreen() {
       </Section>
       <Section
         label="Dish names"
-        hint="Both are shown. This one is bigger, and used where only one fits."
+        hint="Both are always shown. This one comes first, and is bigger."
       >
         <Choices
           label="Dish names"
