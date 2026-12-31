@@ -17,7 +17,7 @@ import { Windows } from '@/shared/ui/windows';
 import { EaterFace } from '../components/eater-face';
 import { Plate } from '../components/plate';
 import { MEAL_TYPES, type MealType } from '../constants';
-import { mealLabels, mealsWord } from '../labels';
+import { dietLabels, mealLabels, mealsWord } from '../labels';
 import { getNevers, PICKS_FOR_A_WEEK } from '../preferences';
 import {
   agreedOn,
@@ -53,7 +53,7 @@ export function DishesTab() {
   const db = useDb();
   const [meal, setMeal] = useState<MealType>('lunch');
   const [showAll, setShowAll] = useState(false);
-  const { table, turns, away, elsewhere, hasFamily, neverCount } = useQuery((d) => {
+  const { table, turns, away, elsewhere, hasFamily, neverCount, diet } = useQuery((d) => {
     const found = getTable(d, getDiet(d));
     const family = getFamily(d).people.filter((p) => p.family !== 'you' && !p.passed);
     const notHere = family.filter((p) => !found.eaters.some((e) => e.id === p.id));
@@ -70,6 +70,7 @@ export function DishesTab() {
       elsewhere: notHere.filter((p) => !isAway(p)),
       hasFamily: family.length > 0,
       neverCount: getNevers(d).length,
+      diet: getDiet(d),
     };
   });
   const people = table.eaters.length;
@@ -110,6 +111,11 @@ export function DishesTab() {
         onPress={() => router.push('/never')}
       />
       <LinkRow label="All dishes, and what the cook makes" onPress={() => router.push('/dishes')} />
+      <LinkRow
+        label="What you eat, and dish names"
+        detail={dietLabels[diet]}
+        onPress={() => router.push('/meal-choices')}
+      />
 
       {away.length > 0 && <GroupTitle label="Not at home just now" />}
       {away.map((p) => (

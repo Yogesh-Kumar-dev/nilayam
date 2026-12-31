@@ -9,8 +9,8 @@ import { formatTime } from '@/shared/lib/dates';
 import { askForExactTimes, askToNotify } from '@/shared/notifications/device';
 import { useNotificationStatus } from '@/shared/notifications/use-status';
 import { Button } from '@/shared/ui/button';
-import { faceLabels } from '@/shared/ui/characters/cast';
-import { StillCharacter } from '@/shared/ui/characters/character';
+import { deityLabels } from '@/shared/ui/characters/cast';
+import { StillDeity } from '@/shared/ui/characters/deity';
 import { Choices, Section, ValueRow } from '@/shared/ui/form';
 import { Icon } from '@/shared/ui/icon';
 import { TaskScreen } from '@/shared/ui/task-screen';
@@ -109,12 +109,12 @@ export function ReminderSettingsScreen() {
 
       <GroupTitle label="When an alarm rings" />
       <Tile
-        accessibilityLabel={`Who knocks? ${faceLabels[settings.who.face]}`}
-        onPress={() => router.push('/who-knocks')}
+        accessibilityLabel={`Who reminds you? ${deityLabels[settings.deity]}`}
+        onPress={() => router.push('/who-reminds')}
         className="flex-row items-center gap-3 overflow-hidden py-2 pl-3 pr-3.5"
       >
-        <StillCharacter who={settings.who} width={58} />
-        <Lines title="Who knocks?" lines={[faceLabels[settings.who.face]]} />
+        <StillDeity name={settings.deity} width={58} />
+        <Lines title="Who reminds you?" lines={[deityLabels[settings.deity]]} />
         <Icon name="forward" size={18} />
       </Tile>
       <Tile>
@@ -125,7 +125,7 @@ export function ReminderSettingsScreen() {
       </Tile>
       <ToggleRow
         label="Vibrate"
-        detail="Along with the knocking"
+        detail="Along with the sound"
         value={settings.vibrate}
         onChange={(vibrate) => changeReminderSettings(db, { vibrate })}
       />

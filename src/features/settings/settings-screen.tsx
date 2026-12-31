@@ -6,33 +6,20 @@ import { View } from 'react-native';
 import { getFamilyName } from '@/features/family/family-name';
 import { ensureYou, getFamily } from '@/features/family/people';
 import { Face } from '@/features/household/components/face';
-import { DIETS } from '@/features/meals/constants';
-import { dietLabels } from '@/features/meals/labels';
-import { getNamesFirst, setNamesFirst, type NamesFirst } from '@/features/meals/names';
 import { getLastBackup } from '@/shared/backup/last';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { dayKey, formatDay, formatTime, minuteOf } from '@/shared/lib/dates';
-import { getDiet, setDiet } from '@/shared/profile/diet';
-import { Choices, Section } from '@/shared/ui/form';
+import { Section } from '@/shared/ui/form';
 import { Icon } from '@/shared/ui/icon';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 import { Lines, Row, Tile } from '@/shared/ui/tile';
 
-const options = DIETS.map((value) => ({ value, label: dietLabels[value] }));
-
-const nameOptions: { value: NamesFirst; label: string }[] = [
-  { value: 'te', label: 'తెలుగు first' },
-  { value: 'en', label: 'English first' },
-];
-
 export function SettingsScreen() {
   const db = useDb();
   const you = useQuery(getFamily).you;
   const familyName = useQuery(getFamilyName);
-  const diet = useQuery(getDiet);
-  const namesFirst = useQuery(getNamesFirst);
   const { at: backupAt } = useQuery(getLastBackup);
 
   return (
@@ -56,20 +43,6 @@ export function SettingsScreen() {
         lines={[familyName || 'One name for the whole house']}
         onPress={() => router.push('/family-name')}
       />
-      <Section label="I eat" hint="Meals only shows dishes that fit.">
-        <Choices label="I eat" options={options} value={diet} onChange={(d) => setDiet(db, d)} />
-      </Section>
-      <Section
-        label="Dish names"
-        hint="Both are always shown. This one comes first, and is bigger."
-      >
-        <Choices
-          label="Dish names"
-          options={nameOptions}
-          value={namesFirst}
-          onChange={(first) => setNamesFirst(db, first)}
-        />
-      </Section>
       <Row
         title="Reminders"
         lines={['Medicines, chores, water and dates']}

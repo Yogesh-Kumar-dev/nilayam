@@ -27,7 +27,7 @@ export function setNamesFirst(db: SyncDb, first: NamesFirst) {
 /** `name` is the one to show when there is room for one. `other` goes under it. */
 export type BothNames = { name: string; other: string };
 
-/** Puts a dish's two names in the order chosen in Settings. */
+/** Puts a dish's two names in the order chosen. */
 export function getNamer(db: SyncDb) {
   const teluguFirst = getNamesFirst(db) === 'te';
   return ({ name, nameTe }: { name: string; nameTe: string }): BothNames => {

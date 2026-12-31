@@ -56,7 +56,7 @@ function Chores({ today, now }: { today: string; now: number }) {
     return (
       <Empty
         title="No chores yet"
-        text="Add something like watering the plants. You’ll hear a knock when it’s time, and another to check it’s done."
+        text="Add something like watering the plants. You’ll hear it ring when it’s time, and again to check it’s done."
         action={{ label: 'Add a chore', onPress: add }}
       />
     );

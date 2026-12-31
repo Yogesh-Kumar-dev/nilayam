@@ -1,13 +1,13 @@
 import type { SyncDb } from '@/shared/db/types';
 import { getValue, setValue } from '@/shared/db/values';
 
-import { USUAL_WHO, type Who } from '@/shared/ui/characters/cast';
+import { USUAL_DEITY, type DeityName } from '@/shared/ui/characters/cast';
 
 import type { Ring } from './constants';
 
 export type ReminderSettings = {
-  /** The one at the door. */
-  who: Who;
+  /** Who reminds you. */
+  deity: DeityName;
   /** Whether the app has offered medicine reminders yet. */
   asked: boolean;
   medicines: boolean;
@@ -36,7 +36,7 @@ export type WaterSettings = {
 };
 
 const REMINDERS: ReminderSettings = {
-  who: USUAL_WHO,
+  deity: USUAL_DEITY,
   asked: false,
   medicines: false,
   medicineRing: 'alarm',
