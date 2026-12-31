@@ -7,6 +7,7 @@ import { WaterFriend } from '@/features/reminders/components/water-friend';
 import { getWaterSettings } from '@/features/reminders/settings';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
+import { feelDone } from '@/shared/lib/touch';
 import { Button } from '@/shared/ui/button';
 import { Lines, Tile } from '@/shared/ui/tile';
 import { Windows } from '@/shared/ui/windows';
@@ -43,6 +44,7 @@ export function WaterCard({ today }: { today: string }) {
           size="small"
           main={glasses < goal}
           onPress={() => {
+            feelDone();
             drinkGlass(db, today, Date.now());
             setDrank(glasses + 1);
             if (glasses + 1 === goal) setFeast(true);

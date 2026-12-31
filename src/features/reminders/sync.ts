@@ -13,6 +13,7 @@ import {
 import { signatureOf, type Reminder, type Response } from '@/shared/notifications/types';
 import { getDoses, markDose } from '@/features/health/medicines';
 import { drinkGlass } from '@/features/health/water';
+import { syncWidget } from '@/features/hall/home-screen';
 import { finishChore, giveMoreTime, startChore } from '@/features/household/chores';
 
 import { planReminders, waitingAlarms, waitingAt } from './plan';
@@ -119,7 +120,11 @@ let queue: Promise<void> = Promise.resolve();
 
 /** Makes the phone's waiting notifications match the plan. One run at a time. */
 export function syncReminders(db: SyncDb): Promise<void> {
-  const run = queue.then(() => syncOnce(db));
+  const run = queue.then(async () => {
+    await syncOnce(db);
+    // After the answers are written down, so it counts them.
+    await syncWidget(db).catch((error: unknown) => console.warn('The widget is behind', error));
+  });
   queue = run.catch((error: unknown) => console.warn('Reminders were not updated', error));
   return run;
 }

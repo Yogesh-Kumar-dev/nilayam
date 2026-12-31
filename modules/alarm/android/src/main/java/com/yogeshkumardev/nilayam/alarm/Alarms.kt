@@ -92,6 +92,13 @@ object Alarms {
     tellApp(context)
   }
 
+  /** Keeps an answer nobody was asked for, such as a glass of water from the widget. */
+  @Synchronized
+  fun note(context: Context, id: String, action: String) {
+    AlarmStore(context).addAnswer(id, action, System.currentTimeMillis())
+    tellApp(context)
+  }
+
   private fun checkBack(item: JSONObject, now: Long): JSONObject? {
     val check = item.optJSONObject("check") ?: return null
     val started = SimpleDateFormat("h:mm", Locale.ENGLISH).format(Date(now))

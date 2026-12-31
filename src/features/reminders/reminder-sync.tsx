@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
+import { setUpShortcuts } from '@/features/hall/home-screen';
 import { useDb } from '@/shared/db/provider';
 import { onAnswer } from '@/shared/alarms/device';
 import { onResponse } from '@/shared/notifications/device';
@@ -22,6 +23,7 @@ export function ReminderSync() {
       timer = setTimeout(() => void syncReminders(db).catch(() => {}), WAIT_MS);
     };
     sync();
+    void setUpShortcuts().catch(() => {});
     const changes = addDatabaseChangeListener(sync);
     const appState = AppState.addEventListener('change', (state) => state === 'active' && sync());
     const stopAnswers = onAnswer(() => void syncReminders(db).catch(() => {}));

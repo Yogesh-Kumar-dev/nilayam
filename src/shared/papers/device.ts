@@ -98,11 +98,15 @@ export async function crop(whole: Whole, area: Area, width: number): Promise<str
 
 export async function pickPdf(most = MOST_PAGES): Promise<Picked> {
   const picked = await File.pickFileAsync({ mimeTypes: ['application/pdf'] });
-  if (picked.canceled || !pdf) return { pages: [] };
+  return picked.canceled ? { pages: [] } : readPdf(picked.result.uri, most);
+}
+
+async function readPdf(uri: string, most: number): Promise<Picked> {
+  if (!pdf) return { pages: [], problem: 'failed' };
   try {
     const into = freshFolder();
     const count = await pdf.toImages(
-      picked.result.uri,
+      uri,
       decodeURIComponent(into.uri.replace('file://', '')),
       PDF_LONGEST,
       most,
@@ -113,6 +117,20 @@ export async function pickPdf(most = MOST_PAGES): Promise<Picked> {
     const locked = error instanceof Error && /password/i.test(error.message);
     return { pages: [], problem: locked ? 'password' : 'failed' };
   }
+}
+
+/** Files another app sent. As many pages as a paper can have. */
+export async function readFiles(files: readonly { uri: string; pdf: boolean }[]): Promise<Picked> {
+  const pages: Page[] = [];
+  let problem: Picked['problem'];
+  for (const { uri, pdf: isPdf } of files) {
+    const left = MOST_PAGES - pages.length;
+    if (left <= 0) break;
+    const read = isPdf ? await readPdf(uri, left) : { pages: await toPages([uri]) };
+    pages.push(...read.pages);
+    problem ??= 'problem' in read ? read.problem : undefined;
+  }
+  return { pages, problem };
 }
 
 /** Opens the phone's share menu. One page goes as a picture, more as a PDF. */

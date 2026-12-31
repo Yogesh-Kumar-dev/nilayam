@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
@@ -53,7 +54,7 @@ object AlarmNotice {
     // The sound of an alarm comes from RingService, so its channel is silent.
     val builder = NotificationCompat.Builder(context, if (ring == "notify") PLAIN else RINGING)
       .setSmallIcon(icon(context))
-      .setLargeIcon(BitmapFactory.decodeResource(context.resources, face(item.optString("face"))))
+      .setLargeIcon(picture(context, item))
       .setColor(0xFF1F1A2B.toInt())
       .setContentTitle(item.getString("title"))
       .setContentText(item.getString("body"))
@@ -98,6 +99,11 @@ object AlarmNotice {
     val ours = context.resources.getIdentifier("notification_icon", "drawable", context.packageName)
     return if (ours != 0) ours else context.applicationInfo.icon
   }
+
+  /** One the app keeps in a file, so a new face doesn't need a new build. Or else a built-in one. */
+  private fun picture(context: Context, item: JSONObject): Bitmap? =
+    item.optString("picture").takeIf { it.isNotEmpty() }?.let(BitmapFactory::decodeFile)
+      ?: BitmapFactory.decodeResource(context.resources, face(item.optString("face")))
 
   private fun face(name: String) = when (name) {
     "krishna" -> R.drawable.face_krishna

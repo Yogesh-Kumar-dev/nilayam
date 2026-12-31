@@ -18,11 +18,18 @@ import { goBack } from '@/shared/ui/screen-header';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 
+import { clearSharedPages, useSharedPages } from '../shared-pages';
 import { deletePaper, getPages, getPaper, isOwn, savePaper, usualNames } from '../papers';
 
-type Props = { id?: number; thing?: number; issue?: number };
+type Props = {
+  id?: number;
+  thing?: number;
+  issue?: number;
+  /** Starts with the pages another app sent. */
+  shared?: boolean;
+};
 
-export function PaperForm({ id, thing: thingParam, issue: issueParam }: Props) {
+export function PaperForm({ id, thing: thingParam, issue: issueParam, shared }: Props) {
   const db = useDb();
   const today = useToday();
   const open = useVault((s) => s.open);
@@ -32,7 +39,9 @@ export function PaperForm({ id, thing: thingParam, issue: issueParam }: Props) {
   const own = isOwn({ thingId, issueId });
   const [thing] = useState(() => (thingId === null ? undefined : getThing(db, thingId)));
   const [dues] = useState(() => (thingId === null ? [] : getDues(db, thingId)));
-  const [pages, setPages] = useState<Page[]>(() => (id === undefined ? [] : getPages(db, id)));
+  const [pages, setPages] = useState<Page[]>(() =>
+    id !== undefined ? getPages(db, id) : shared ? useSharedPages.getState().pages : [],
+  );
   const [name, setName] = useState(saved?.name ?? '');
   const [dueId, setDue] = useState(saved?.dueId ?? null);
   const [endsOn, setEndsOn] = useState(saved?.endsOn ?? null);
@@ -62,6 +71,7 @@ export function PaperForm({ id, thing: thingParam, issue: issueParam }: Props) {
       pages,
       id,
     );
+    if (shared) clearSharedPages();
     if (id === undefined) router.replace({ pathname: '/paper', params: { id: String(paperId) } });
     else goBack();
   };

@@ -12,6 +12,7 @@ import * as alarms from '@/shared/alarms/device';
 import type { Alarm, AlarmAction, AlarmKind } from '@/shared/alarms/types';
 import { useDb } from '@/shared/db/provider';
 import { dayKey, formatDay, formatTime, minuteOf, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
+import { feelDone } from '@/shared/lib/touch';
 import { useMinute } from '@/shared/lib/use-minute';
 import { rooms } from '@/shared/theme/colors';
 import { Button } from '@/shared/ui/button';
@@ -140,6 +141,7 @@ function Ringing({ alarm }: { alarm: Alarm }) {
   };
 
   const give = async (action: AlarmAction) => {
+    feelDone();
     const at = await giveAnswer(db, id, action);
     if (reading && action === 'done') {
       // What someone prays is private too.

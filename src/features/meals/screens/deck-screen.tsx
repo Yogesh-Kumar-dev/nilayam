@@ -6,6 +6,7 @@ import { useDb } from '@/shared/db/provider';
 import { getDiet } from '@/shared/profile/diet';
 import { colors } from '@/shared/theme/colors';
 import { Button } from '@/shared/ui/button';
+import { feelTap } from '@/shared/lib/touch';
 import { goBack } from '@/shared/ui/screen-header';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
@@ -58,6 +59,7 @@ export function DeckScreen({ meal }: { meal: MealType }) {
   };
 
   const onSwiped = (swiped: MealCard, direction: SwipeDirection) => {
+    feelTap();
     if (direction === 'right') {
       saveLike(
         db,

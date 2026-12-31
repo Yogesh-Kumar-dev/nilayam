@@ -9,6 +9,7 @@ import { syncReminders } from '@/features/reminders/sync';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { formatTime, timeOn } from '@/shared/lib/dates';
+import { feelDone } from '@/shared/lib/touch';
 import { useMinute } from '@/shared/lib/use-minute';
 import { useToday } from '@/shared/lib/use-today';
 import { askToNotify } from '@/shared/notifications/device';
@@ -103,6 +104,7 @@ function Water({ today }: { today: string }) {
             label="I drank a glass"
             main
             onPress={() => {
+              feelDone();
               drinkGlass(db, today, Date.now());
               setDrank(glasses + 1);
               if (glasses + 1 === goal) setFeast(true);

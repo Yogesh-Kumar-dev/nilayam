@@ -6,6 +6,7 @@ import { Blessing } from '@/features/reminders/components/blessing';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { formatTime, minutesNow, timeOn, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
+import { feelDone } from '@/shared/lib/touch';
 import { useMinute } from '@/shared/lib/use-minute';
 import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
@@ -37,6 +38,7 @@ function Doses({ today }: { today: string }) {
   const now = useMinute();
   const [blessed, setBlessed] = useState(false);
   const take = (dose: Dose) => {
+    feelDone();
     markDose(db, today, dose, minutesNow());
     // Once for each time of day, after the last of them.
     const more = doses.some(

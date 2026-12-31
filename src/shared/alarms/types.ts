@@ -21,6 +21,11 @@ type Look = {
   title: string;
   /** The character on the notification. */
   face: string;
+  /** Paths of files to use in place of what is built in, so they can change without a build. */
+  picture?: string;
+  sound?: string;
+  /** Off and on in turns, in milliseconds, to go with the sound. */
+  pattern?: number[];
   vibrate: boolean;
   /** On the notification, which has room for three. */
   buttons: AlarmButton[];

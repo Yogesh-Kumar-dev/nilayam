@@ -58,6 +58,8 @@ Early development. So far:
 - A page for each person with what they are into, sizes, gift ideas, favourites, school and moments, and allergies behind the lock
 - WhatsApp, Instagram, Facebook and others for anyone you keep, one tap away
 - Ganesha, Krishna or Hanuman to remind you
+- A home screen widget with the next meal and a button for water, and shortcuts when you hold the app’s icon (Android only)
+- Share a photo or a PDF from any app to keep it as a paper (Android only)
 - A backup sent to Drive, WhatsApp or email
 
 Next: trying everything on a real phone with the family, and changing what doesn’t fit.
