@@ -63,7 +63,7 @@ npm run android            # development build, needs Android Studio
 
 ### On your phone, without a laptop
 
-Every push to `main` is checked and sent to a test build through Expo. It needs an `EXPO_TOKEN` secret in the repository settings.
+Changes arrive through pull requests, which are checked first. Merging one into `main` sends it to a test build through Expo. It needs an `EXPO_TOKEN` secret in the repository settings.
 
 Each run's summary on the Actions tab links to the build. Install it once on an Android phone. After that, close and reopen the app to get new changes. The summary says so when native code has changed and a fresh install is needed.
 
@@ -102,7 +102,7 @@ src/
 
 1. Edit `src/features/meals/seed/`.
 2. Add a drawing with the same id in `src/features/meals/art/`. The tests fail if one is missing.
-3. Raise `CATALOGUE_VERSION` in `seed/index.ts`. The next launch updates the dishes and leaves likes and plans alone.
+3. That’s all. The next launch notices the change, updates the dishes and leaves likes and plans alone. To rename a dish, change its name and keep its id.
 
 ### Changing the tables
 

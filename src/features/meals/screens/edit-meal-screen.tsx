@@ -19,7 +19,7 @@ import { CardPlate } from '../components/meal-row';
 import { MealPlate } from '../components/meal-plate';
 import { mealLabels, warningText } from '../labels';
 import { describeMeal, getNames } from '../plan/describe';
-import { mealFromCard, mealKey, type Meal } from '../plan/fill';
+import { mealFromCard, mealKey, toggleBase, type Meal } from '../plan/fill';
 import { getWeek, isRepeating, saveMeal, type Scope } from '../plan/plans';
 import { getPicks } from '../preferences';
 import { getBaseExtras, getMealCards, type CardOption, type MealCard } from '../queries';
@@ -28,12 +28,9 @@ import { getSuitability } from '../suitability';
 type Props = { week: string; weekday: number; slotId: string };
 
 const BASES = [
-  { value: 'rice', label: 'Rice', ids: ['rice'] },
-  { value: 'roti', label: 'Roti', ids: ['roti'] },
-  { value: 'both', label: 'Both', ids: ['rice', 'roti'] },
+  { id: 'rice', label: 'Rice' },
+  { id: 'roti', label: 'Roti' },
 ];
-const sameIds = (a: readonly string[], b: readonly string[]) =>
-  a.length === b.length && a.every((id) => b.includes(id));
 
 export function EditMealScreen({ week, weekday, slotId }: Props) {
   const db = useDb();
@@ -51,7 +48,7 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
       all: found ? fits.cards(getMealCards(d, found.mealType)) : [],
       names: getNames(d),
       baseExtras: getBaseExtras(d).filter((e) => fits.allows('pairing', e.id)),
-      bases: BASES.filter((b) => b.ids.every((id) => fits.allows('dish', id))),
+      bases: BASES.filter((b) => fits.allows('dish', b.id)),
       suitability: fits,
       repeats: isRepeating(d, week),
     };
@@ -61,7 +58,7 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
   if (!place) return <Redirect href="/" />;
 
   const { mealType, slot } = place;
-  const slotName = mealType === 'snack' ? `${slot.name.toLowerCase()} snack` : mealType;
+  const slotName = slot.name.toLowerCase();
   const day = WEEKDAYS[weekday];
   const key = meal && mealKey(meal);
   const keyOf = (c: MealCard) => `${c.kind}:${c.id}`;
@@ -136,13 +133,17 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
     >
       {meal?.mainId && (
         <Section label="Have it with">
-          <Choices
-            label="Have it with"
-            options={bases}
-            value={bases.find((b) => sameIds(meal.dishIds, b.ids))?.value ?? null}
-            onChange={(value) => setBases(BASES.find((b) => b.value === value)?.ids ?? [])}
-            wide
-          />
+          <Wrap>
+            {bases.map(({ id, label }) => (
+              <Chip
+                key={id}
+                label={label}
+                on={meal.dishIds.includes(id)}
+                role="checkbox"
+                onPress={() => setBases(toggleBase(meal.dishIds, id))}
+              />
+            ))}
+          </Wrap>
         </Section>
       )}
       {extras.length > 0 && (

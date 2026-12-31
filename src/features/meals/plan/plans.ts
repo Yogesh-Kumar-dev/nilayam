@@ -3,7 +3,7 @@ import { and, desc, eq, gt, lte } from 'drizzle-orm';
 import type { SyncDb } from '@/shared/db/types';
 import { addDays, hasDay } from '@/shared/lib/dates';
 
-import type { Diet } from '../constants';
+import { ALONG, type Diet } from '../constants';
 import { getNeverKeys, getPicks } from '../preferences';
 import {
   planEntries,
@@ -81,6 +81,10 @@ function readMeals(db: SyncDb, planId: number): Map<string, Meal> {
     if (!meal) continue;
     if (row.role === 'main') meal.mainId = row.pairingId;
     else meal.extraIds.push(row.pairingId);
+  }
+  // In the order they are offered, with any others first.
+  for (const meal of byEntry.values()) {
+    meal.extraIds.sort((a, b) => ALONG.indexOf(a) - ALONG.indexOf(b));
   }
   return meals;
 }

@@ -1,8 +1,9 @@
-import { FlatList } from 'react-native';
+import { SectionList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
+import { dayKey, formatDay } from '@/shared/lib/dates';
 import { Button } from '@/shared/ui/button';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
@@ -16,16 +17,32 @@ export function NeverScreen() {
   const db = useDb();
   const insets = useSafeAreaInsets();
   const nevers = useQuery(getNevers);
+  const sections = [
+    { title: 'To try later', data: nevers.filter((n) => n.backAt !== null) },
+    { title: 'Never', data: nevers.filter((n) => n.backAt === null) },
+  ].filter((s) => s.data.length > 0);
 
   return (
-    <TaskScreen room="meals" title="Never want" scroll={false}>
-      <FlatList
-        data={nevers}
+    <TaskScreen room="meals" title="Swiped away" scroll={false}>
+      <SectionList
+        sections={sections}
+        stickySectionHeadersEnabled={false}
+        renderSectionHeader={({ section }) => (
+          <Text accessibilityRole="header" className="pt-1 font-semibold text-body text-foreground">
+            {section.title}
+          </Text>
+        )}
         keyExtractor={({ card }) => `${card.kind}:${card.id}`}
-        renderItem={({ item: { card, reason } }) => (
+        renderItem={({ item: { card, reason, backAt } }) => (
           <MealRow
             card={card}
-            detail={reason ? reasonLabels[reason] : 'No reason given'}
+            detail={
+              backAt !== null
+                ? `Back on ${formatDay(dayKey(new Date(backAt)))}`
+                : reason
+                  ? reasonLabels[reason]
+                  : 'No reason given'
+            }
             action={
               <Button
                 label="Bring back"
@@ -41,8 +58,12 @@ export function NeverScreen() {
             Nothing here. Dishes you swipe left on will show up in this list.
           </Text>
         }
-        contentContainerClassName="gap-2.5 px-4 pt-[18px]"
-        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+        contentContainerStyle={{
+          gap: 10,
+          paddingHorizontal: 16,
+          paddingTop: 18,
+          paddingBottom: insets.bottom + 24,
+        }}
       />
     </TaskScreen>
   );

@@ -16,12 +16,13 @@ import { Windows } from '@/shared/ui/windows';
 import { DeckCard } from '../components/deck-card';
 import { NeverSheet } from '../components/never-sheet';
 import { SwipeCard, type SwipeCardHandle, type SwipeDirection } from '../components/swipe-card';
-import type { MealType } from '../constants';
+import { CHAARU, LIKE_CHAARU, type MealType } from '../constants';
 import { mealLabels, warningText } from '../labels';
 import { mealFromOptions } from '../plan/fill';
 import {
   clearPreference,
   getDeck,
+  getLastAlong,
   getPicks,
   PICKS_FOR_A_WEEK,
   saveLike,
@@ -44,6 +45,9 @@ export function DeckScreen({ meal }: { meal: MealType }) {
   const [history, setHistory] = useState<Action[]>([]);
   const [liked, setLiked] = useState(() => getPicks(db, getDiet(db))[meal].length);
   const [choices, setChoices] = useState<Record<string, string[]>>({});
+  // Chosen once, it carries on to the next curries. Only chaaru with a runny one is asked each time.
+  const [along, setAlong] = useState(() => getLastAlong(db, meal));
+  const [withChaaru, setWithChaaru] = useState<Record<string, boolean>>({});
   const [undone, setUndone] = useState<{ index: number; from: SwipeDirection } | null>(null);
   const [asking, setAsking] = useState<MealCard | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -53,6 +57,19 @@ export function DeckScreen({ meal }: { meal: MealType }) {
   const card = deck[index];
   const selectedFor = (c: MealCard) => choices[c.id] ?? defaultsOf(c);
 
+  const alongWith = (c: MealCard) =>
+    LIKE_CHAARU.has(c.id)
+      ? [...along.filter((id) => id !== CHAARU), ...(withChaaru[c.id] ? [CHAARU] : [])]
+      : along;
+  const mealOf = (c: MealCard) => mealFromOptions(c, selectedFor(c), alongWith(c));
+  const toggleAlong = (c: MealCard, id: string) => {
+    if (id === CHAARU && LIKE_CHAARU.has(c.id)) {
+      setWithChaaru((all) => ({ ...all, [c.id]: !all[c.id] }));
+    } else {
+      setAlong((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
+    }
+  };
+
   const record = (action: Action) => {
     setUndone(null);
     setHistory((h) => [...h, action]);
@@ -60,7 +77,7 @@ export function DeckScreen({ meal }: { meal: MealType }) {
 
   const onSwiped = (swiped: MealCard, direction: SwipeDirection) => {
     if (direction === 'right') {
-      saveLike(db, meal, swiped, selectedFor(swiped));
+      saveLike(db, meal, swiped, selectedFor(swiped), swiped.kind === 'curry' ? mealOf(swiped).extraIds : []);
       setLiked((n) => n + 1);
       record('liked');
     } else {
@@ -132,7 +149,9 @@ export function DeckScreen({ meal }: { meal: MealType }) {
                 <DeckCard
                   card={c}
                   selected={selectedFor(c)}
-                  warning={warningText(suitability.warnings(mealFromOptions(c, selectedFor(c))))}
+                  warning={warningText(suitability.warnings(mealOf(c)))}
+                  along={alongWith(c)}
+                  onAlong={(id) => toggleAlong(c, id)}
                   onSelect={(ids) => setChoices((all) => ({ ...all, [c.id]: ids }))}
                 />
               </SwipeCard>

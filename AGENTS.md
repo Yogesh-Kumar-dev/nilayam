@@ -10,7 +10,7 @@
 - Gesture Handler 3: use the hooks (`usePanGesture`), not the `Gesture` builder.
 - SQLite is the source of truth. Zustand is for interface state only.
 - After changing a `schema.ts`, run `npm run db:generate`. Never edit a migration that has been pushed.
-- After changing seed data, raise `CATALOGUE_VERSION`.
+- Dishes are added in the seed data, never by the person in the app. A changed catalogue loads by itself. Never change an id: likes and plans point to it, so rename only the `name`.
 - Show dishes through `getSuitability`, so the diet and foods to avoid always apply.
 - Never guess a dose, a time or how long to take a medicine, and never hide a dose already taken.
 - Notifications are planned in `reminders/plan.ts` from the database alone, then `sync.ts` makes the phone match. Never schedule one from a screen. A new kind of reminder goes in the plan.
@@ -56,7 +56,7 @@
 - Never describe a dish as safe for an allergy. Tags are a guide.
 - Test builds are for 64-bit phones only (`buildArchs` in `app.json`) and drop unused code. Before a store release, add `armeabi-v7a`. A native library that works in development but fails in a build may need a Proguard rule.
 - Run `npm run typecheck`, `npm run lint` and `npm test` before committing.
-- Commit to `main` as you go, but push only when a major change is finished and tested. A push reaches the test app. It uses one of the 15 monthly Expo builds only if native code changed, so group native changes.
+- Never commit straight to `main`. Gather fixes on one branch as a single commit, amended as more are added, and open one pull request for the batch, not one for each bug. Only one is open at a time. Merging reaches the test app. It uses one of the 15 monthly Expo builds only if native code changed, so say in the pull request whether it does.
 
 ---
 

@@ -16,7 +16,7 @@ export const listBeside = (names: string[]) => {
   return text ? text[0].toUpperCase() + text.slice(1) : 'On its own';
 };
 
-/** "Gutti vankaya" and "Rice, rasam", or "Idli" and "Sambar". */
+/** "Gutti vankaya" and "Rice, rasam", or "Idly" and "Sambar". */
 export function describeMeal(meal: Meal, names: Names): { title: string; detail: string } {
   const dishNames = meal.dishIds.map((id) => names.dishes.get(id) ?? id);
   const extras = meal.extraIds.map((id) => names.pairings.get(id) ?? id);

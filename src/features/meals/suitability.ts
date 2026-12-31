@@ -43,7 +43,8 @@ export function getSuitability(db: SyncDb, diet: Diet) {
   const allows = (kind: 'dish' | 'pairing', id: string) => !blocked.has(`${kind}:${id}`);
 
   /** Null if the card doesn't fit. Otherwise only the options that do. */
-  const card = (c: MealCard): MealCard | null => {
+  const card = (given: MealCard): MealCard | null => {
+    const c = { ...given, along: given.along.filter((o) => allows('pairing', o.id)) };
     const isCurry = c.kind === 'curry';
     if (!allows(isCurry ? 'pairing' : 'dish', c.id)) return null;
     const options = c.options.filter((o) => allows(isCurry ? 'dish' : 'pairing', o.id));

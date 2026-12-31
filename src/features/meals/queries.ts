@@ -2,10 +2,12 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 
 import type { SyncDb } from '@/shared/db/types';
 
-import type { Diet, MealType } from './constants';
+import { ALONG, type Diet, type MealType } from './constants';
 import { dishes, dishMealTypes, dishPairings, pairings } from './schema';
 
 export type CardOption = { id: string; name: string; isDefault: boolean };
+/** A side for rice or roti, with the bases it suits. */
+export type BaseExtra = CardOption & { baseIds: string[] };
 
 /**
  * One card in a deck. For a `dish`, the options are its sides. For a `curry`,
@@ -16,9 +18,10 @@ export type MealCard = {
   id: string;
   name: string;
   about: string;
-  prepMinutes: number;
   diet: Diet;
   options: CardOption[];
+  /** For a curry: what can go along with it, such as chaaru or curd. */
+  along: BaseExtra[];
 };
 
 export function getMealCards(db: SyncDb, mealType: MealType): MealCard[] {
@@ -55,11 +58,12 @@ export function getMealCards(db: SyncDb, mealType: MealType): MealCard[] {
         .all()
     : [];
 
+  const along = baseIds.length ? getBaseExtras(db).filter((e) => ALONG.includes(e.id)) : [];
   const cards = new Map<string, MealCard>();
 
-  for (const { id, name, about, prepMinutes, diet, isBase } of dishRows) {
+  for (const { id, name, about, diet, isBase } of dishRows) {
     if (isBase) continue;
-    cards.set(`dish:${id}`, { kind: 'dish', id, name, about, prepMinutes, diet, options: [] });
+    cards.set(`dish:${id}`, { kind: 'dish', id, name, about, diet, options: [], along: [] });
   }
   for (const { dishId, pairing, isDefault } of sideRows) {
     cards
@@ -70,8 +74,8 @@ export function getMealCards(db: SyncDb, mealType: MealType): MealCard[] {
     const key = `curry:${pairing.id}`;
     let card = cards.get(key);
     if (!card) {
-      const { id, name, about, prepMinutes, diet } = pairing;
-      card = { kind: 'curry', id, name, about, prepMinutes, diet, options: [] };
+      const { id, name, about, diet } = pairing;
+      card = { kind: 'curry', id, name, about, diet, options: [], along };
       cards.set(key, card);
     }
     card.options.push({ id: base.id, name: base.name, isDefault });
@@ -81,8 +85,8 @@ export function getMealCards(db: SyncDb, mealType: MealType): MealCard[] {
 }
 
 /** Sides that go with rice or roti when there is a curry, such as rasam or curd. */
-export function getBaseExtras(db: SyncDb): (CardOption & { baseIds: string[] })[] {
-  const extras = new Map<string, CardOption & { baseIds: string[] }>();
+export function getBaseExtras(db: SyncDb): BaseExtra[] {
+  const extras = new Map<string, BaseExtra>();
   for (const { baseId, pairing } of db
     .select({ baseId: dishes.id, pairing: pairings })
     .from(dishPairings)

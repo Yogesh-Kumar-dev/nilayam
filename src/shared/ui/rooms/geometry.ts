@@ -6,14 +6,17 @@ export const SLIM_HEIGHT = 84;
 /** Where a side door hangs on the grid, for the left wall. The right one mirrors it. */
 export const DOOR = { x: 12, y: 66, width: 80, height: 164 };
 export const DOOR_SHAPE = 'M12 229V108C12 58 92 72 92 118V179Z';
-export const DOOR_PANELS = 'M22 128V110C22 78 82 88 82 120V126ZM22 212V186L82 160V178Z';
+export const DOOR_PANELS = 'M20 128V112C20 84 76 93 76 121V124ZM20 212V171L76 152V181Z';
+/** On the plain edge, between the panels, and sloping with the door. */
+export const DOOR_HANDLE = { plate: 'M84.5 129V147', lever: 'M84.5 137 71 141.5' };
 /** The floor seen through an open door. */
 export const DOOR_FLOOR = 'M11 231 93 180 92 170 12 214Z';
 
 /** The small door in the back wall, for the room straight ahead when there are four. */
 export const BACK_DOOR = { x: 217, y: 91, width: 62, height: 80 };
 export const BACK_DOOR_SHAPE = 'M217 171V122a31 31 0 0 1 62 0V171Z';
-export const BACK_DOOR_PANEL = 'M222 148v-25a26 26 0 0 1 52 0v25Z';
+export const BACK_DOOR_PANEL = 'M222 137v-14a26 26 0 0 1 52 0v14ZM222 165v-12h52v12Z';
+export const BACK_DOOR_HANDLE = { plate: 'M273 140v10', lever: 'M273 145h-9' };
 
 export type Side = 'left' | 'right' | 'ahead';
 

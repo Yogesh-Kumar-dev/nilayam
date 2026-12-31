@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Chip } from '@/shared/ui/chip';
 import { Text } from '@/shared/ui/text';
 
+import { alongFor, toggleBase } from '../plan/fill';
 import type { MealCard } from '../queries';
 import { CardPlate } from './meal-row';
 
@@ -13,17 +14,21 @@ const MAX_PLATE = 236;
 type Props = {
   card: MealCard;
   selected: readonly string[];
+  /** For a curry: what is chosen to go along with it. */
+  along: readonly string[];
   warning: string | null;
   onSelect: (optionIds: string[]) => void;
+  onAlong: (id: string) => void;
 };
 
 /** What's on a swipe card: the plate, the name, and what goes with it. */
-export function DeckCard({ card, selected, warning, onSelect }: Props) {
+export function DeckCard({ card, selected, along, warning, onSelect, onAlong }: Props) {
   // Dishes with many sides leave less room, so the plate fits what remains.
   const [plateSize, setPlateSize] = useState(0);
   const shown = {
     ...card,
     options: card.options.map((o) => ({ ...o, isDefault: selected.includes(o.id) })),
+    along: alongFor(card, selected).map((o) => ({ ...o, isDefault: along.includes(o.id) })),
   };
 
   const toggleSide = (id: string) =>
@@ -38,9 +43,7 @@ export function DeckCard({ card, selected, warning, onSelect }: Props) {
       <View
         className="flex-1 items-center justify-center pt-[22px]"
         onLayout={({ nativeEvent: { layout } }) =>
-          setPlateSize(
-            Math.max(0, Math.min(layout.width - 100, layout.height - 44, MAX_PLATE)),
-          )
+          setPlateSize(Math.max(0, Math.min(layout.width - 100, layout.height - 44, MAX_PLATE)))
         }
       >
         {plateSize > 0 && <CardPlate card={shown} size={plateSize} />}
@@ -49,25 +52,22 @@ export function DeckCard({ card, selected, warning, onSelect }: Props) {
         <Text accessibilityRole="header" className="font-display text-display text-foreground">
           {card.name}
         </Text>
-        <Text className="text-body text-muted">
-          {card.about}, {card.prepMinutes} min
-        </Text>
+        <Text className="text-body text-muted">{card.about}</Text>
         {warning && <Text className="text-sub text-muted">{warning}</Text>}
-        <View accessibilityLabel={card.kind === 'curry' ? 'Have it with' : 'Goes with'}
-          className="mt-2.5 flex-row flex-wrap gap-2">
+        <View
+          accessibilityLabel={card.kind === 'curry' ? 'Have it with' : 'Goes with'}
+          className="mt-2.5 flex-row flex-wrap gap-2"
+        >
           {card.kind === 'curry'
-            ? baseChoices(card).map(({ label, ids }) => {
-                const on = ids.length === selected.length && ids.every((id) => selected.includes(id));
-                return (
-                  <Chip
-                    key={label}
-                    label={label}
-                    on={on}
-                    role="radio"
-                    onPress={() => onSelect(ids)}
-                  />
-                );
-              })
+            ? card.options.map((o) => (
+                <Chip
+                  key={o.id}
+                  label={o.name}
+                  on={selected.includes(o.id)}
+                  role="checkbox"
+                  onPress={() => onSelect(toggleBase(selected, o.id))}
+                />
+              ))
             : card.options.map((o) => {
                 const on = selected.includes(o.id);
                 return (
@@ -81,12 +81,24 @@ export function DeckCard({ card, selected, warning, onSelect }: Props) {
                 );
               })}
         </View>
+        {shown.along.length > 0 && (
+          <View
+            accessibilityLabel="Along with it"
+            className="mt-2 flex-row flex-wrap items-center gap-2"
+          >
+            <Text className="pr-1 text-body text-muted">Along with</Text>
+            {shown.along.map((o) => (
+              <Chip
+                key={o.id}
+                label={o.name}
+                on={o.isDefault}
+                role="checkbox"
+                onPress={() => onAlong(o.id)}
+              />
+            ))}
+          </View>
+        )}
       </View>
     </View>
   );
 }
-
-const baseChoices = (card: MealCard) => [
-  ...card.options.map((o) => ({ label: o.name, ids: [o.id] })),
-  ...(card.options.length > 1 ? [{ label: 'Both', ids: card.options.map((o) => o.id) }] : []),
-];

@@ -17,8 +17,8 @@ export function NeverSheet({ open, name, onReason, onClose }: Props) {
     <Sheet
       open={open}
       onClose={onClose}
-      title={`${name} won’t show again`}
-      text="Tap a reason, or skip"
+      title={`Why not ${name}?`}
+      text="It won’t show again, unless you want to try it later."
     >
       {NEVER_REASONS.map((reason) => (
         <Button key={reason} label={reasonLabels[reason]} onPress={() => onReason(reason)} />

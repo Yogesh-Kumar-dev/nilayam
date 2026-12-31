@@ -27,7 +27,6 @@ export const dishes = sqliteTable('dishes', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   about: text('about').notNull(),
-  prepMinutes: integer('prep_minutes').notNull(),
   diet: text('diet', { enum: DIETS }).notNull(),
   /** Rice and roti. Never swiped on: at lunch and dinner you swipe on curries. */
   isBase: integer('is_base', { mode: 'boolean' }).notNull().default(false),
@@ -63,7 +62,6 @@ export const pairings = sqliteTable('pairings', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   about: text('about').notNull(),
-  prepMinutes: integer('prep_minutes').notNull(),
   diet: text('diet', { enum: DIETS }).notNull(),
   isDeepFried: integer('is_deep_fried', { mode: 'boolean' }).notNull().default(false),
 });
@@ -93,7 +91,7 @@ export const dishPairings = sqliteTable(
     /**
      * Already selected when the card appears. For an `extra`, the side shown
      * with the dish. For a `main`, the base shown with the curry; a curry with
-     * both rice and roti as defaults starts on "Both".
+     * both rice and roti as defaults starts with both chosen.
      */
     isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
     sortOrder: integer('sort_order').notNull().default(0),
@@ -158,7 +156,7 @@ export const pairingPreferences = sqliteTable(
   ],
 );
 
-/** The bases chosen for a liked curry. "Both" is two rows: rice and roti. */
+/** The bases chosen for a liked curry. Rice and roti together are two rows. */
 export const pairingPreferenceBases = sqliteTable(
   'pairing_preference_bases',
   {
@@ -170,6 +168,20 @@ export const pairingPreferenceBases = sqliteTable(
       .references(() => dishes.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.preferenceId, t.dishId] })],
+);
+
+/** What goes along with a liked curry, such as chaaru or curd. */
+export const pairingPreferenceExtras = sqliteTable(
+  'pairing_preference_extras',
+  {
+    preferenceId: integer('preference_id')
+      .notNull()
+      .references(() => pairingPreferences.id, { onDelete: 'cascade' }),
+    pairingId: text('pairing_id')
+      .notNull()
+      .references(() => pairings.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.preferenceId, t.pairingId] })],
 );
 
 // ---------------------------------------------------------------- Week plan

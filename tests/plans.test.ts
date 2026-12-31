@@ -102,8 +102,9 @@ describe('filling a week', () => {
 
   it('follows the days and times of each slot', () => {
     like('snack', ['samosa']);
+    updateSlot(db, 'evening', { daysMask: 31 });
     planWeek(db, W1, 'nonveg');
-    expect(getWeek(db, W1, 'nonveg').places.filter((p) => p.slotId === 'mid-morning')).toHaveLength(5);
+    expect(getWeek(db, W1, 'nonveg').places.filter((p) => p.slotId === 'evening')).toHaveLength(5);
     updateSlot(db, 'evening', { enabled: false });
     expect(getWeek(db, W1, 'nonveg').places.some((p) => p.slotId === 'evening')).toBe(false);
   });
@@ -234,13 +235,13 @@ describe('changes elsewhere', () => {
     const before = lunches(W1);
     like('snack', ['samosa']);
     addSnackSlot(db);
-    const added = getSlots(db).find((s) => s.name === 'Snack')!;
+    const added = getSlots(db).find((s) => s.id === 'snack-1')!;
     expect(mealAt(W1, 0, added.id)).toBeNull();
     fillGaps(db, W1, 'nonveg');
     expect(mealAt(W1, 0, added.id)?.dishIds).toEqual(['samosa']);
     expect(lunches(W1)).toEqual(before);
     removeSlot(db, added.id);
-    expect(getSlots(db)).toHaveLength(5);
+    expect(getSlots(db)).toHaveLength(4);
   });
 
   it('never leave two plans of one kind on the same week', () => {

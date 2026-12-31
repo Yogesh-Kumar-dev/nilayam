@@ -1,6 +1,7 @@
 name: Check and preview
 
-# Every push to main is checked, then sent to the test app on your phone.
+# Every pull request is checked. Merging it into main checks it again, then sends
+# it to the test app on your phone.
 # Screen changes arrive as an update. Native changes start a new build, which
 # has to be installed again. The run's summary says which one happened.
 
@@ -8,9 +9,12 @@ on:
   push:
     branches: [main]
     paths-ignore: ['**.md']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
-concurrency: preview
+# A pull request being checked never holds up what is on its way to the phone.
+concurrency: preview-${{ github.event.pull_request.number || 'main' }}
 
 jobs:
   check:
@@ -30,6 +34,7 @@ jobs:
 
   preview:
     needs: check
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: write # to save the Expo project id, on the first run only

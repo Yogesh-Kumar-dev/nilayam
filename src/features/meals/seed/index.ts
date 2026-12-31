@@ -16,40 +16,45 @@ import { dishes } from './dishes';
 import { DEEP_FRIED } from './deep-fried';
 import { curries, sides } from './pairings';
 
-/** Raise this whenever the dish or pairing data changes. */
-export const CATALOGUE_VERSION = 2;
 
 const VERSION_KEY = 'meals.catalogue_version';
 const BASES = ['rice', 'roti'] as const;
 
+/** Changes by itself whenever a dish, side or curry does, so an update always reaches the phone. */
+function catalogueMark(): string {
+  const text = JSON.stringify([dishes, sides, curries, [...DEEP_FRIED]]);
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+  return `${text.length}-${(hash >>> 0).toString(36)}`;
+}
+
 const defaultSlots = [
   { id: 'breakfast', mealType: 'breakfast', name: 'Breakfast', minuteOfDay: 8 * 60 },
-  { id: 'mid-morning', mealType: 'snack', name: 'Mid-morning', minuteOfDay: 11 * 60, daysMask: 31 },
   { id: 'lunch', mealType: 'lunch', name: 'Lunch', minuteOfDay: 13 * 60 },
-  { id: 'evening', mealType: 'snack', name: 'Evening', minuteOfDay: 17 * 60 },
+  { id: 'evening', mealType: 'snack', name: 'Snacks', minuteOfDay: 17 * 60 },
   { id: 'dinner', mealType: 'dinner', name: 'Dinner', minuteOfDay: 20 * 60 },
 ] satisfies (typeof mealSlots.$inferInsert)[];
 
 /**
- * Loads the dish catalogue. Safe to call on every launch: it does nothing once
- * the current version is in. An update changes catalogue rows only, never
+ * Loads the dish catalogue. Safe to call on every launch: it does nothing unless
+ * the catalogue has changed since. An update changes catalogue rows only, never
  * preferences, plans or meal times. A dish dropped from the data keeps its row,
  * so old plans still show it, but loses its meal types and leaves the decks.
  */
 export function seedMeals(db: SyncDb): boolean {
   const current = db.select().from(appMeta).where(eq(appMeta.key, VERSION_KEY)).get();
-  if (Number(current?.value ?? 0) >= CATALOGUE_VERSION) return false;
+  const mark = catalogueMark();
+  if (current?.value === mark) return false;
 
   const pairings = [...sides, ...curries];
 
   db.transaction((tx) => {
     tx.insert(dishesTable)
       .values(
-        dishes.map(({ id, name, about, prepMinutes, diet, isBase }) => ({
+        dishes.map(({ id, name, about, diet, isBase }) => ({
           id,
           name,
           about,
-          prepMinutes,
           diet,
           isBase,
           isDeepFried: DEEP_FRIED.has(id),
@@ -60,7 +65,6 @@ export function seedMeals(db: SyncDb): boolean {
         set: {
           name: sql`excluded.name`,
           about: sql`excluded.about`,
-          prepMinutes: sql`excluded.prep_minutes`,
           diet: sql`excluded.diet`,
           isDeepFried: sql`excluded.is_deep_fried`,
           isBase: sql`excluded.is_base`,
@@ -70,11 +74,10 @@ export function seedMeals(db: SyncDb): boolean {
 
     tx.insert(pairingsTable)
       .values(
-        pairings.map(({ id, name, about, prepMinutes, diet }) => ({
+        pairings.map(({ id, name, about, diet }) => ({
           id,
           name,
           about,
-          prepMinutes,
           diet,
           isDeepFried: DEEP_FRIED.has(id),
         })),
@@ -84,7 +87,6 @@ export function seedMeals(db: SyncDb): boolean {
         set: {
           name: sql`excluded.name`,
           about: sql`excluded.about`,
-          prepMinutes: sql`excluded.prep_minutes`,
           diet: sql`excluded.diet`,
           isDeepFried: sql`excluded.is_deep_fried`,
         },
@@ -135,8 +137,8 @@ export function seedMeals(db: SyncDb): boolean {
     if (!current) tx.insert(mealSlots).values(defaultSlots).onConflictDoNothing().run();
 
     tx.insert(appMeta)
-      .values({ key: VERSION_KEY, value: String(CATALOGUE_VERSION) })
-      .onConflictDoUpdate({ target: appMeta.key, set: { value: String(CATALOGUE_VERSION) } })
+      .values({ key: VERSION_KEY, value: mark })
+      .onConflictDoUpdate({ target: appMeta.key, set: { value: mark } })
       .run();
   });
 

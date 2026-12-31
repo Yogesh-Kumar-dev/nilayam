@@ -19,10 +19,33 @@ export const sameMeal = (a: Meal | null | undefined, b: Meal | null | undefined)
   return text(a) === text(b);
 };
 
-/** A card with these options chosen: sides for a dish, bases for a curry. */
-export const mealFromOptions = (card: MealCard, optionIds: readonly string[]): Meal =>
+/** Rice, roti or both. The last one stays on, as a curry needs something to go with. */
+export const toggleBase = (ids: readonly string[], id: string): string[] => {
+  if (!ids.includes(id)) return [...ids, id].sort();
+  return ids.length > 1 ? ids.filter((x) => x !== id) : [...ids];
+};
+
+/** What goes along with a curry on these bases. Chaaru, for one, only goes with rice. */
+export const alongFor = (card: MealCard, baseIds: readonly string[]) =>
+  card.along.filter((o) => o.baseIds.some((id) => baseIds.includes(id)));
+
+/**
+ * A card with these options chosen: sides for a dish, bases for a curry. A curry can
+ * also have something along with it.
+ */
+export const mealFromOptions = (
+  card: MealCard,
+  optionIds: readonly string[],
+  alongIds: readonly string[] = [],
+): Meal =>
   card.kind === 'curry'
-    ? { dishIds: [...optionIds], mainId: card.id, extraIds: [] }
+    ? {
+        dishIds: [...optionIds],
+        mainId: card.id,
+        extraIds: alongFor(card, optionIds)
+          .map((o) => o.id)
+          .filter((id) => alongIds.includes(id)),
+      }
     : { dishIds: [card.id], mainId: null, extraIds: [...optionIds] };
 
 /**
@@ -31,7 +54,10 @@ export const mealFromOptions = (card: MealCard, optionIds: readonly string[]): M
  */
 export function mealFromCard(card: MealCard, repeat = 0): Meal {
   const chosen = card.options.filter((o) => o.isDefault).map((o) => o.id);
-  if (card.kind === 'curry') return mealFromOptions(card, chosen);
+  if (card.kind === 'curry') {
+    const along = card.along.filter((o) => o.isDefault).map((o) => o.id);
+    return mealFromOptions(card, chosen, along);
+  }
 
   const all = [...chosen, ...card.options.filter((o) => !o.isDefault).map((o) => o.id)];
   const extraIds = chosen.map((_, i) => all[(repeat * chosen.length + i) % all.length]);

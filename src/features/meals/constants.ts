@@ -31,8 +31,22 @@ export type Avoidable = (typeof AVOIDABLES)[number];
 export const PREFERENCE_STATUSES = ['liked', 'never'] as const;
 export type PreferenceStatus = (typeof PREFERENCE_STATUSES)[number];
 
-export const NEVER_REASONS = ['taste', 'allergy', 'heavy', 'time', 'health'] as const;
+export const NEVER_REASONS = ['later', 'taste', 'allergy', 'heavy', 'time', 'health'] as const;
 export type NeverReason = (typeof NEVER_REASONS)[number];
+export const CHAARU = 'rasam';
+/** What can go along with a curry on its card. The base decides which of them fit. */
+export const ALONG: readonly string[] = [CHAARU, 'curd', 'avakaya', 'vadiyalu', 'appadam'];
+/** Runny enough to have on rice without chaaru, so it isn't suggested with these. */
+export const LIKE_CHAARU: ReadonlySet<string> = new Set([
+  'sambar',
+  'majjiga-pulusu',
+  'kadhi-pakora',
+  'kodiguddu-pulusu',
+  'chepala-pulusu',
+]);
+
+/** How long a dish kept for later stays away before it returns to the deck. */
+export const LATER_DAYS = 28;
 
 /**
  * `main`: the curry the meal is built around, eaten with rice or roti.

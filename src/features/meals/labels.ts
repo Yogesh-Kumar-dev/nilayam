@@ -14,6 +14,7 @@ export const dietLabels: Record<Diet, string> = {
 };
 
 export const reasonLabels: Record<NeverReason, string> = {
+  later: 'New to me, will try later',
   taste: 'I don’t like the taste',
   allergy: 'I’m allergic to it',
   heavy: 'Too heavy for me',
