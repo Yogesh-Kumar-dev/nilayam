@@ -5,7 +5,7 @@ An offline-first home companion app. *Nilayam* (నిలయం) means home: one
 It has five modules:
 
 - **Meals**: swipe on the dishes you like, choose what goes with them, and get a plan for the week.
-- **Health**: keep track of health issues and medicines, tick off each dose, and keep foods you avoid out of your meals.
+- **Health**: keep track of health issues and medicines, tick off each dose, and remind whoever cooks of foods to avoid.
 - **Household**: the things you own, chores, your family and other people, and a quiet corner for prayers, with someone at the door when it's time.
 - **Digital**: see your screen time, set daily limits for any app, and keep your passwords and personal papers behind your fingerprint.
 - **Money**: plan a month, and watch it go down with each expense and everything you pay for again and again.
@@ -121,7 +121,3 @@ src/
 ### Changing the tables
 
 Edit a feature's `schema.ts`, then run `npm run db:generate` and commit the new migration.
-
-### Allergens
-
-Dishes and pairings carry allergen tags for the usual recipe. They are a guide, not a guarantee: home recipes vary.

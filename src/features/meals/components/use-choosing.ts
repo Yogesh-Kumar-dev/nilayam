@@ -26,8 +26,7 @@ export function useChoosing(startAlong: () => string[]) {
     selectedFor,
     mealOf,
     /** For `DeckCard`. */
-    choosingFor: (c: MealCard, warning: string | null) => ({
-      warning,
+    choosingFor: (c: MealCard) => ({
       selected: selectedFor(c),
       along: alongWith(c),
       onSelect: (ids: string[]) => setChoices((all) => ({ ...all, [c.id]: ids })),

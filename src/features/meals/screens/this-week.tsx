@@ -13,6 +13,7 @@ import { Text } from '@/shared/ui/text';
 import { Lines, Row, Tile } from '@/shared/ui/tile';
 import { ToggleRow } from '@/shared/ui/toggle';
 
+import { KeepInMind } from '../components/keep-in-mind';
 import { MealNotes } from '../components/meal-notes';
 import { BetterTile } from '../components/better-tile';
 import { MealPlate } from '../components/meal-plate';
@@ -33,8 +34,7 @@ import {
   setRepeating,
   type PlannedPlace,
 } from '../plan/plans';
-import { describeOff, warningText } from '../labels';
-import { getSuitability } from '../suitability';
+import { describeOff } from '../labels';
 import { getNotes, getTable, getVisitors, joinNames, setHome, type Notes } from '../table';
 
 type Props = { today: string; onNext: () => void; onDishes: () => void };
@@ -45,8 +45,8 @@ export function ThisWeek({ today, onNext, onDishes }: Props) {
   // Days gone by are left as they were.
   const from = weekdayOf(today);
   const [day, setDay] = useState(weekdayOf(today));
-  const { diet, table, visitors, better, names, suitability, plan, places, repeats, hadLastWeek } =
-    useQuery((d) => {
+  const { diet, table, visitors, better, names, plan, places, repeats, hadLastWeek } = useQuery(
+    (d) => {
       const current = getDiet(d);
       // Read once and shared, as it looks at every dish and answer.
       const atHome = getTable(d, current);
@@ -57,12 +57,12 @@ export function ThisWeek({ today, onNext, onDishes }: Props) {
         visitors: getVisitors(d),
         better: isLeft(d, week, found) ? [] : found,
         names: getNames(d),
-        suitability: getSuitability(d, current),
         ...getWeek(d, week, current, atHome),
         repeats: isRepeating(d, week),
         hadLastWeek: hasPlan(d, addDays(week, -7)),
       };
-    });
+    },
+  );
   const picks = table.cards;
   const silent = table.eaters
     .filter((e) => e.id !== null && e.answers.size === 0)
@@ -108,6 +108,7 @@ export function ThisWeek({ today, onNext, onDishes }: Props) {
         />
       )}
       {better.length > 0 && <BetterTile week={week} better={better} />}
+      <KeepInMind table={table} />
       {meals.map((place) => (
         <MealTile
           key={place.slotId}
@@ -116,7 +117,6 @@ export function ThisWeek({ today, onNext, onDishes }: Props) {
           past={day < from}
           names={names}
           notes={place.meal && day >= from ? getNotes(table, place.meal, place.mealType) : null}
-          warning={place.meal && warningText(suitability.warnings(place.meal))}
           hasPicks={picks[place.mealType].length > 0}
         />
       ))}
@@ -195,11 +195,10 @@ type MealTileProps = {
   past: boolean;
   names: Names;
   notes: Notes | null;
-  warning: string | null;
   hasPicks: boolean;
 };
 
-function MealTile({ place, week, past, names, notes, warning, hasPicks }: MealTileProps) {
+function MealTile({ place, week, past, names, notes, hasPicks }: MealTileProps) {
   const { meal, off, slot, weekday } = place;
   const instead = off ? describeOff(off, past) : null;
   const text = instead
@@ -214,7 +213,6 @@ function MealTile({ place, week, past, names, notes, warning, hasPicks }: MealTi
   const unpicked = !text && !hasPicks;
   const time = formatTime(slot.minuteOfDay);
   const said = [
-    warning,
     notes?.eats && `For ${notes.eats}`,
     ...(notes?.others ?? []),
     ...(notes?.allergies ?? []),
@@ -246,7 +244,6 @@ function MealTile({ place, week, past, names, notes, warning, hasPicks }: MealTi
           lines={[
             text?.other,
             text?.detail ?? (unpicked ? 'No dishes picked yet' : 'Tap to choose'),
-            warning,
           ]}
         />
         <Text className="text-sub text-muted">{time}</Text>

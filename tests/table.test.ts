@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { saveIssue } from '@/features/health/issues';
 import { contacts } from '@/features/household/schema';
-import type { Allergen, Diet } from '@/features/meals/constants';
+import type { Diet } from '@/features/meals/constants';
 import { mealFromCard, mealKey, type Meal } from '@/features/meals/plan/fill';
 import {
   getBaseExtras,
@@ -28,6 +28,7 @@ import { eaterAnswers, eaters, eaterSides } from '@/features/meals/schema';
 import { seedMeals } from '@/features/meals/seed';
 import {
   agreedOn,
+  avoidLines,
   forPlan,
   getEater,
   getNotes,
@@ -60,12 +61,7 @@ const table = (diet: Diet = 'nonveg') => getTable(db, diet);
 const like = (...ids: string[]) => ids.forEach((id) => saveLike(db, 'lunch', curry(id), ['rice']));
 
 /** Someone in the family who eats at home. */
-function add(
-  name: string,
-  diet: Diet = 'nonveg',
-  allergens: Allergen[] = [],
-  tiffinAtNight = false,
-) {
+function add(name: string, diet: Diet = 'nonveg', allergens: string[] = [], tiffinAtNight = false) {
   const { id } = db
     .insert(contacts)
     .values({ group: 'people', name, family: 'kin' })
@@ -90,13 +86,13 @@ describe('who eats at home', () => {
   });
 
   it('leaves out who is away, lives elsewhere or has passed away', () => {
-    const diya = add('Diya', 'egg', ['peanut']);
+    const diya = add('Diya', 'egg', ['Peanuts']);
     expect(names()).toEqual(['You', 'Diya']);
     const saved = {
       visits: true,
       tiffinAtNight: false,
       diet: 'egg' as const,
-      allergens: ['peanut' as const],
+      allergens: ['Peanuts'],
     };
     saveEater(db, diya, { atHome: true, away: true, ...saved });
     expect(names()).toEqual(['You']);
@@ -145,13 +141,15 @@ describe('a turn', () => {
     ).toBe(true);
   });
 
-  it('never asks about what someone can’t have, and keeps it for the others', () => {
-    add('Diya', 'veg', ['dairy']);
+  it('never asks a vegetarian about chicken, and keeps it for the others', () => {
+    // What she is allergic to doesn’t take dishes away.
+    add('Diya', 'veg', ['Milk']);
     like('palak-paneer', 'kodi-kura');
     const t = table();
     const turn = getTurn(db, t, t.eaters[1], 'lunch');
     expect(turn.hidden).toBeGreaterThan(1);
-    expect(turn.all.some((c) => c.id === 'palak-paneer' || c.id === 'kodi-kura')).toBe(false);
+    expect(turn.all.some((c) => c.id === 'kodi-kura')).toBe(false);
+    expect(turn.all.some((c) => c.id === 'palak-paneer')).toBe(true);
     expect(t.cards.lunch.map((c) => c.id).sort()).toEqual(['kodi-kura', 'palak-paneer']);
   });
 });
@@ -194,7 +192,6 @@ describe('how someone has it', () => {
     setAnswerReason(db, arjun, curry('rajma'), 'allergy');
     expect(getNotes(table(), onRice('rajma'), 'lunch')).toMatchObject({
       allergies: ['Arjun is allergic to this dish'],
-      told: ['Arjun is allergic to this dish'],
       others: [],
     });
   });
@@ -328,7 +325,11 @@ describe('planning for everyone', () => {
     const arjun = add('Arjun');
     like('rajma');
     planWeek(db, WEEK, 'nonveg', () => 0.5);
-    saveChoice(db, { week: WEEK, weekday: 0, slotId: 'lunch', scope: 'week' }, { meal: onRice('rajma') });
+    saveChoice(
+      db,
+      { week: WEEK, weekday: 0, slotId: 'lunch', scope: 'week' },
+      { meal: onRice('rajma') },
+    );
     saveNever(db, 'lunch', curry('rajma'));
     const first = () =>
       getWeek(db, WEEK, 'nonveg').places.find((p) => p.weekday === 0 && p.slotId === 'lunch')?.meal;
@@ -387,7 +388,11 @@ describe('what the cook makes', () => {
     like('rajma', 'dal-tadka');
     saveAnswer(db, arjun, curry('rajma'), true);
     planWeek(db, WEEK, 'nonveg', () => 0.5);
-    saveChoice(db, { week: WEEK, weekday: 0, slotId: 'lunch', scope: 'week' }, { meal: onRice('rajma') });
+    saveChoice(
+      db,
+      { week: WEEK, weekday: 0, slotId: 'lunch', scope: 'week' },
+      { meal: onRice('rajma') },
+    );
     const seen = () => {
       const t = table();
       const has = (cards: readonly { id: string }[]) => cards.some((c) => c.id === 'rajma');
@@ -520,14 +525,13 @@ describe('notes for the cook', () => {
   it('says who eats it, who doesn’t and who is allergic', () => {
     const anitha = add('Anitha', 'veg');
     const arjun = add('Arjun');
-    add('Diya', 'nonveg', ['dairy']);
+    add('Diya');
     like('palak-paneer', 'kodi-kura');
     saveAnswer(db, anitha, curry('palak-paneer'), true);
     saveAnswer(db, arjun, curry('palak-paneer'), false);
     expect(getNotes(table(), onRice('palak-paneer'), 'lunch')).toEqual({
       eats: 'You and Anitha',
-      allergies: ['Diya is allergic to dairy'],
-      told: [],
+      allergies: [],
       others: ['Not for Arjun'],
       notFor: ['Arjun'],
     });
@@ -536,37 +540,29 @@ describe('notes for the cook', () => {
     ]);
   });
 
-  it('notices an allergy to something on the side', () => {
-    add('Diya', 'nonveg', ['dairy']);
-    like('rajma');
-    expect(getNotes(table(), onRice('rajma'), 'lunch').allergies).toEqual([]);
-    expect(getNotes(table(), onRice('rajma', ['curd']), 'lunch').allergies).toEqual([
-      'Diya is allergic to dairy',
-    ]);
-  });
-
-  it('counts what you avoid yourself, without calling it an allergy', () => {
+  it('says what someone can’t have, without guessing which dishes have it', () => {
     const arjun = add('Arjun');
+    add('Diya', 'nonveg', ['Milk', 'cashews']);
     saveIssue(db, {
       name: 'Something',
       kind: 'long',
       startedOn: null,
       endedOn: null,
       note: '',
-      avoidAction: 'hide',
-      avoids: ['dairy'],
+      foods: ['Brinjal'],
     });
-    like('palak-paneer', 'rajma');
+    like('palak-paneer', 'gutti-vankaya');
     saveAnswer(db, arjun, curry('palak-paneer'), true);
+    expect(avoidLines(table())).toEqual([
+      'You avoid brinjal',
+      'Diya is allergic to milk and cashews',
+    ]);
+    expect(getNotes(table(), onRice('gutti-vankaya'), 'lunch').allergies).toEqual([]);
     expect(
       table()
         .cards.lunch.map((c) => c.id)
         .sort(),
-    ).toEqual(['palak-paneer', 'rajma']);
-    expect(getNotes(table(), onRice('palak-paneer'), 'lunch')).toMatchObject({
-      eats: 'Arjun',
-      allergies: ['You avoid dairy'],
-    });
+    ).toEqual(['gutti-vankaya', 'palak-paneer']);
   });
 
   it('says nothing about who likes a snack', () => {

@@ -18,14 +18,14 @@ import { Text } from '@/shared/ui/text';
 import { AtTheTable } from '../components/at-the-table';
 import { CardPlate } from '../components/meal-row';
 import { MealPlate } from '../components/meal-plate';
+import { KeepInMind } from '../components/keep-in-mind';
 import { OffPlate } from '../components/off-plate';
 import { CHAARU, OFFS, type Off } from '../constants';
-import { describeOff, mealLabels, offLabels, warningText } from '../labels';
+import { describeOff, mealLabels, offLabels } from '../labels';
 import { describeMeal, getNames } from '../plan/describe';
 import { mealFromCard, mealKey, toggleBase, type Meal, type PlanCard } from '../plan/fill';
 import { getWeek, isRepeating, saveChoice, type Scope } from '../plan/plans';
 import { getBaseExtras, getMealCards, type CardOption, type MealCard } from '../queries';
-import { getSuitability } from '../suitability';
 import { getNotes, getTable, joinNames } from '../table';
 import { getTiffins } from '../tiffin';
 
@@ -41,7 +41,7 @@ const notForText = ({ against = [] }: PlanCard) =>
 export function EditMealScreen({ week, weekday, slotId }: Props) {
   const db = useDb();
   const today = useToday();
-  const { place, table, all, names, baseExtras, bases, suitability, repeats } = useQuery((d) => {
+  const { place, table, all, names, baseExtras, bases, repeats } = useQuery((d) => {
     const diet = getDiet(d);
     const atHome = getTable(d, diet);
     const { fits } = atHome;
@@ -60,7 +60,6 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
       names: getNames(d),
       baseExtras: getBaseExtras(d).filter((e) => fits.allows('pairing', e.id)),
       bases: BASES.filter((id) => fits.allows('dish', id)),
-      suitability: getSuitability(d, diet),
       repeats: isRepeating(d, week),
     };
   });
@@ -106,7 +105,6 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
   // Leaving it open is only a change when something was there.
   const empty = !meal && !off;
   const wasEmpty = !place.meal && !place.off;
-  const warning = meal && warningText(suitability.warnings(meal));
 
   const notes = meal && getNotes(table, meal, mealType);
 
@@ -167,7 +165,6 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
                       ? 'Choose from your picks'
                       : 'Pick some dishes, or say below')}
             </Text>
-            {warning && <Text className="text-sub text-foreground">{warning}</Text>}
           </View>
         </View>
       }
@@ -175,6 +172,7 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
         <Button label={`Save ${slotName}`} main disabled={empty && wasEmpty} onPress={save} />
       }
     >
+      {!past && !off && <KeepInMind table={table} />}
       {meal?.mainId && (
         <Section label="Have it with">
           <Wrap>

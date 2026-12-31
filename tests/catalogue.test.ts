@@ -42,12 +42,6 @@ describe('catalogue data', () => {
     expect(curries.filter((c) => c.diet === 'veg').length).toBeGreaterThanOrEqual(7);
   });
 
-  it('tags every egg dish and curry with egg', () => {
-    for (const item of [...dishes, ...curries]) {
-      if (item.diet === 'egg') expect(item.allergens, item.id).toContain('egg');
-    }
-  });
-
   it('has exactly one drawing for each dish and pairing', () => {
     expect(Object.keys(dishArt).sort()).toEqual(dishes.map((d) => d.id).sort());
     expect(Object.keys(pairingArt).sort()).toEqual([...pairingIds].sort());

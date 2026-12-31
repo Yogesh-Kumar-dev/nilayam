@@ -1,12 +1,9 @@
-import { getAvoidedFoods } from '@/features/health/issues';
 import type { SyncDb } from '@/shared/db/types';
 
-import type { Avoidable, Diet } from './constants';
+import type { Diet } from './constants';
 import type { Meal } from './plan/fill';
 import type { MealCard } from './queries';
-import { dishAllergens, dishes, pairingAllergens, pairings } from './schema';
-
-type Avoided = { hide: ReadonlySet<Avoidable>; warn: ReadonlySet<Avoidable> };
+import { dishes, pairings } from './schema';
 
 const ALLOWED: Record<Diet, readonly Diet[]> = {
   veg: ['veg'],
@@ -15,55 +12,24 @@ const ALLOWED: Record<Diet, readonly Diet[]> = {
 };
 
 /**
- * Fits dishes to the diet and to foods that health issues say to avoid. It goes
- * by how a dish is usually made, so nothing it lets through is known to be safe.
+ * Fits dishes to the diet, and to nothing else. What goes into a dish depends on who
+ * cooks it, and nobody has told the app, so it never says what one has in it.
  */
-export function getSuitability(
-  db: SyncDb,
-  diet: Diet,
-  { hide, warn }: Avoided = getAvoidedFoods(db),
-) {
-  const contains = new Map<string, Avoidable[]>();
-  const blocked = new Set<string>();
-
-  const add = (key: string, food: Avoidable) => {
-    contains.set(key, [...(contains.get(key) ?? []), food]);
-    if (hide.has(food)) blocked.add(key);
-  };
-  for (const row of db.select().from(dishAllergens).all()) add(`dish:${row.dishId}`, row.allergen);
-  for (const row of db.select().from(pairingAllergens).all()) {
-    add(`pairing:${row.pairingId}`, row.allergen);
-  }
-  for (const [kind, rows] of [
-    ['dish', db.select().from(dishes).all()],
-    ['pairing', db.select().from(pairings).all()],
-  ] as const) {
-    for (const row of rows) {
-      const key = `${kind}:${row.id}`;
-      if (!ALLOWED[diet].includes(row.diet)) blocked.add(key);
-      if (row.isDeepFried) add(key, 'deep_fried');
-    }
-  }
-
-  const foodsIn = (m: Meal): Avoidable[] => [
-    ...new Set(platedKeys(m).flatMap((key) => contains.get(key) ?? [])),
-  ];
-  return {
-    ...suiting((kind, id) => !blocked.has(`${kind}:${id}`)),
-    /** Everything tagged on the plate. */
-    foodsIn,
-    /** Foods on the plate that an issue asks to be warned about. */
-    warnings: (m: Meal): Avoidable[] => {
-      const foods = foodsIn(m);
-      return [...warn].filter((food) => foods.includes(food));
-    },
-  };
+export function getSuitability(db: SyncDb, diet: Diet) {
+  const blocked = new Set([
+    ...db
+      .select()
+      .from(dishes)
+      .all()
+      .flatMap((d) => (ALLOWED[diet].includes(d.diet) ? [] : `dish:${d.id}`)),
+    ...db
+      .select()
+      .from(pairings)
+      .all()
+      .flatMap((p) => (ALLOWED[diet].includes(p.diet) ? [] : `pairing:${p.id}`)),
+  ]);
+  return suiting((kind, id) => !blocked.has(`${kind}:${id}`));
 }
-
-const platedKeys = (m: Meal) => [
-  ...m.dishIds.map((id) => `dish:${id}`),
-  ...[...(m.mainId ? [m.mainId] : []), ...m.extraIds].map((id) => `pairing:${id}`),
-];
 
 type Allows = (kind: 'dish' | 'pairing', id: string) => boolean;
 

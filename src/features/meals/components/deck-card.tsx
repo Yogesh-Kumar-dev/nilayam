@@ -14,7 +14,6 @@ type Choosing = {
   selected: readonly string[];
   /** For a curry: what is chosen to go along with it. */
   along: readonly string[];
-  warning: string | null;
   onSelect: (optionIds: string[]) => void;
   onAlong: (id: string) => void;
 };
@@ -59,12 +58,11 @@ const withChosen = (card: MealCard, { selected, along }: Choosing): MealCard => 
   along: alongFor(card, selected).map((o) => ({ ...o, isDefault: along.includes(o.id) })),
 });
 
-function Sides({ card, selected, warning, onSelect, onAlong }: Choosing & { card: MealCard }) {
+function Sides({ card, selected, onSelect, onAlong }: Choosing & { card: MealCard }) {
   const toggleSide = (id: string) =>
     onSelect(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
   return (
     <>
-      {warning && <Text className="text-sub text-muted">{warning}</Text>}
       <View
         accessibilityLabel={card.kind === 'curry' ? 'Have it with' : 'Goes with'}
         className="mt-2.5 flex-row flex-wrap gap-2"

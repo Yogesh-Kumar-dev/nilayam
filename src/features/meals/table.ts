@@ -9,13 +9,10 @@ import {
   ALONG,
   LATER_DAYS,
   MEAL_TYPES,
-  type Allergen,
-  type Avoidable,
   type Diet,
   type MealType,
   type NeverReason,
 } from './constants';
-import { avoidableLabels } from './labels';
 import { mealKey, type Meal, type PlanCard, type Picks } from './plan/fill';
 import {
   getNeverKeys,
@@ -46,7 +43,8 @@ export type EaterInput = {
   away: boolean;
   tiffinAtNight: boolean;
   diet: Diet;
-  allergens: Allergen[];
+  /** As typed. */
+  allergens: string[];
 };
 
 export function getEater(db: SyncDb, contactId: number): EaterInput | undefined {
@@ -156,14 +154,14 @@ export type Eater = {
   visits: boolean;
   /** Has breakfast dishes for dinner. */
   tiffinAtNight: boolean;
-  /** Never on a card they are asked about. */
-  avoids: ReadonlySet<Avoidable>;
+  /** What they can't have, as someone typed it. Said to the cook, and never matched to dishes. */
+  avoids: readonly string[];
   answers: ReadonlyMap<string, Answer>;
   fits: ReturnType<typeof getSuitability>;
 };
 
 /**
- * `cant`: an allergy, or outside what they eat. `tiffin`: they have a tiffin instead.
+ * `cant`: outside what they eat. `tiffin`: they have a tiffin instead.
  * `null`: they haven't said.
  */
 export type View = 'eats' | 'not' | 'cant' | 'tiffin' | null;
@@ -214,9 +212,7 @@ export function getTable(db: SyncDb, diet: Diet): Table {
   const others = people.flatMap((person): Eater[] => {
     const row = rows.find((r) => r.contactId === person.id);
     if (!row?.atHome || row.away || person.passed || person.family === 'you') return [];
-    const avoids = new Set<Avoidable>(
-      allergens.filter((a) => a.contactId === person.id).map((a) => a.allergen),
-    );
+    const avoids = allergens.filter((a) => a.contactId === person.id).map((a) => a.allergen);
     return [
       {
         id: person.id,
@@ -239,7 +235,7 @@ export function getTable(db: SyncDb, diet: Diet): Table {
               },
             ]),
         ),
-        fits: getSuitability(db, row.diet, { hide: avoids, warn: new Set() }),
+        fits: getSuitability(db, row.diet),
       },
     ];
   });
@@ -251,7 +247,7 @@ export function getTable(db: SyncDb, diet: Diet): Table {
     diet,
     visits: false,
     tiffinAtNight: getTiffinAtNight(db),
-    avoids: getAvoidedFoods(db).hide,
+    avoids: getAvoidedFoods(db),
     answers: new Map(),
     fits: getSuitability(db, diet),
   };
@@ -425,12 +421,21 @@ const eatsOnly: Record<Exclude<Diet, 'nonveg'>, string> = {
   egg: 'veg and egg, no meat',
 };
 
+/** What you avoid can be for any health issue, so it isn't called an allergy. */
+function avoidLine({ id, name, avoids }: Pick<Eater, 'id' | 'name' | 'avoids'>): string | null {
+  if (avoids.length === 0) return null;
+  const foods = joinNames(avoids.map((f) => f.toLowerCase()));
+  return id === null ? `You avoid ${foods}` : `${name} is allergic to ${foods}`;
+}
+/** For everyone at home, whatever is being cooked. */
+export const avoidLines = ({ eaters: all }: Table) => all.flatMap((e) => avoidLine(e) ?? []);
+
 /** "Diya is allergic to peanuts", "Anitha eats only veg". */
 export function remindersOf({ id, name, avoids, diet }: Eater): string[] {
   const you = id === null;
-  const foods = joinNames([...avoids].map((f) => avoidableLabels[f].toLowerCase()));
+  const line = avoidLine({ id, name, avoids });
   return [
-    ...(foods ? [you ? `You avoid ${foods}` : `${name} is allergic to ${foods}`] : []),
+    ...(line ? [line] : []),
     ...(diet === 'nonveg' ? [] : [`${name} ${you ? 'eat' : 'eats'} ${eatsOnly[diet]}`]),
   ];
 }
@@ -448,10 +453,8 @@ export function lastAlongOf(eater: Eater): string[] {
 export type Notes = {
   /** "You, Anitha and Arjun". Null when you eat alone. */
   eats: string | null;
-  /** "Diya is allergic to peanuts" */
+  /** "Diya is allergic to this dish", when that is why she said no to it. */
   allergies: string[];
-  /** The ones above that someone said about the dish itself, not worked out from its tags. */
-  told: string[];
   /** "Not for Arjun" */
   others: string[];
   /** Some could do with something to go with the rice. */
@@ -459,7 +462,7 @@ export type Notes = {
 };
 
 export function getNotes(table: Table, meal: Meal, mealType: MealType): Notes {
-  const notes: Notes = { eats: null, allergies: [], told: [], others: [], notFor: [] };
+  const notes: Notes = { eats: null, allergies: [], others: [], notFor: [] };
   if (table.eaters.length < 2) return notes;
   const [kind, id] = mealKey(meal).split(':') as [CardRef['kind'], string];
   const eat: string[] = [];
@@ -471,20 +474,12 @@ export function getNotes(table: Table, meal: Meal, mealType: MealType): Notes {
       notes.others.push(`${name} ${you ? 'have' : 'has'} tiffin`);
       continue;
     }
-    const foods = eater.fits.foodsIn(meal).filter((f) => eater.avoids.has(f));
-    if (foods.length > 0) {
-      const list = joinNames(foods.map((f) => avoidableLabels[f].toLowerCase()));
-      // What you avoid can be for any health issue, not only an allergy.
-      notes.allergies.push(you ? `You avoid ${list}` : `${name} is allergic to ${list}`);
-    }
-    if (view === 'eats' && foods.length === 0) eat.push(name);
+    if (view === 'eats') eat.push(name);
     else if (view === 'not' && eater.answers.get(`${kind}:${id}`)?.reason === 'allergy') {
-      const line = `${name} is allergic to this dish`;
-      notes.allergies.push(line);
-      notes.told.push(line);
+      notes.allergies.push(`${name} is allergic to this dish`);
     } else if (view === 'not') {
       notes.notFor.push(you ? 'you' : name);
-    } else if (view === 'cant' && foods.length === 0 && eater.diet !== 'nonveg') {
+    } else if (view === 'cant' && eater.diet !== 'nonveg') {
       notes.others.push(`${name} ${you ? 'eat' : 'eats'} ${eatsOnly[eater.diet]}`);
     }
   }

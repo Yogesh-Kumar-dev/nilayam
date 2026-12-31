@@ -45,11 +45,6 @@ export function AtTheTable({ table, meal, names, mealType, notes, offers, onOffe
   const allergies = notes.allergies.map((line) => (
     <Tile key={line} color={colors.caution} className="px-3.5 py-3">
       <Text className="font-semibold text-title text-alert">{line}</Text>
-      {!notes.told.includes(line) && (
-        <Text className="text-sub text-foreground">
-          By how this is usually made. Check what goes in yours.
-        </Text>
-      )}
     </Tile>
   ));
   if (!isTableMeal(mealType)) return <>{allergies}</>;

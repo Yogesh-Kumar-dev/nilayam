@@ -244,7 +244,7 @@ function Door({ side, name, color, panel, across, down, top, time, opening, onPr
         >
           <Text
             maxFontSizeMultiplier={1.1}
-            className={`text-center font-bold text-foreground ${name.length > 8 && !name.includes(' ') ? 'text-fine' : 'text-sub'}`}
+            className={`text-center font-bold text-foreground ${name.length > 7 && !name.includes(' ') ? 'text-fine' : 'text-sub'}`}
           >
             {name}
           </Text>

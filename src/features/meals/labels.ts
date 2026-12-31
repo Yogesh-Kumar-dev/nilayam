@@ -1,4 +1,4 @@
-import type { Avoidable, Diet, MealType, NeverReason, Off } from './constants';
+import type { Diet, MealType, NeverReason, Off } from './constants';
 
 export const mealLabels: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -47,31 +47,6 @@ export const theirReasons = (them: string): { reason: NeverReason; label: string
   { reason: 'heavy', label: `Too heavy for ${them}` },
   { reason: 'health', label: 'Health reasons' },
 ];
-
-export const avoidableLabels: Record<Avoidable, string> = {
-  peanut: 'Peanuts',
-  tree_nut: 'Tree nuts',
-  dairy: 'Dairy',
-  gluten: 'Wheat and gluten',
-  sesame: 'Sesame',
-  soy: 'Soy',
-  egg: 'Egg',
-  fish: 'Fish',
-  shellfish: 'Prawns and shellfish',
-  deep_fried: 'Deep-fried food',
-};
-
-/** "Usually has peanuts, dairy", or "Usually deep fried". Null when there's nothing to say. */
-export function warningText(foods: readonly Avoidable[]): string | null {
-  const contents = foods
-    .filter((f) => f !== 'deep_fried')
-    .map((f) => avoidableLabels[f].toLowerCase());
-  const parts = [
-    ...(contents.length > 0 ? [`has ${contents.join(', ')}`] : []),
-    ...(foods.includes('deep_fried') ? ['is deep fried'] : []),
-  ];
-  return parts.length > 0 ? `Usually ${parts.join(' and ')}` : null;
-}
 
 /** What is happening instead of cooking. Saying so is up to them. */
 export const offLabels: Record<Exclude<Off, 'off'>, string> = {

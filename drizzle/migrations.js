@@ -24,6 +24,8 @@ import m0019 from './0019_how_they_eat.sql';
 import m0020 from './0020_visits.sql';
 import m0021 from './0021_dishes_not_made.sql';
 import m0022 from './0022_meals_off.sql';
+import m0023 from './0023_foods_as_typed.sql';
+import m0024 from './0024_nothing_guessed.sql';
 
   export default {
     journal,
@@ -50,7 +52,9 @@ m0018,
 m0019,
 m0020,
 m0021,
-m0022
+m0022,
+m0023,
+m0024
     }
   }
   
