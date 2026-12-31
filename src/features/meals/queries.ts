@@ -99,6 +99,18 @@ export function getMealCards(db: SyncDb, mealType: MealType): MealCard[] {
   return [...cards.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export type CardReader = (meal: MealType) => MealCard[];
+
+/** Reads each meal's cards at most once, for work that looks at them many times. */
+export function readCards(db: SyncDb): CardReader {
+  const read = new Map<MealType, MealCard[]>();
+  return (meal) => {
+    const cards = read.get(meal) ?? getMealCards(db, meal);
+    read.set(meal, cards);
+    return cards;
+  };
+}
+
 /** Sides that go with rice or roti when there is a curry, such as rasam or curd. */
 export function getBaseExtras(db: SyncDb): BaseExtra[] {
   const both = getNamer(db);

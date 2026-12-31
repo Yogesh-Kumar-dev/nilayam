@@ -26,6 +26,7 @@ import {
   getBetterMeals,
   isLeft,
   getWeek,
+  hasPlan,
   isRepeating,
   planWeek,
   setRepeating,
@@ -44,17 +45,19 @@ export function ThisWeek({ today, onNext }: { today: string; onNext: () => void 
   const { diet, table, visitors, better, names, suitability, plan, places, repeats, hadLastWeek } =
     useQuery((d) => {
       const current = getDiet(d);
-      const found = getBetterMeals(d, week, current, from);
+      // Read once and shared, as it looks at every dish and answer.
+      const atHome = getTable(d, current);
+      const found = getBetterMeals(d, week, current, from, atHome);
       return {
         diet: current,
-        table: getTable(d, current),
+        table: atHome,
         visitors: getVisitors(d),
         better: isLeft(d, week, found) ? [] : found,
         names: getNames(d),
         suitability: getSuitability(d, current),
-        ...getWeek(d, week, current),
+        ...getWeek(d, week, current, atHome),
         repeats: isRepeating(d, week),
-        hadLastWeek: getWeek(d, addDays(week, -7), current).plan !== null,
+        hadLastWeek: hasPlan(d, addDays(week, -7)),
       };
     });
   const picks = table.cards;

@@ -25,7 +25,7 @@ import {
   PICKS_FOR_A_WEEK,
   type CardRef,
 } from './preferences';
-import { getMealCards, type MealCard } from './queries';
+import { readCards, type CardReader, type MealCard } from './queries';
 import { eaterAllergens, eaterAnswers, eaters, eaterSides } from './schema';
 import { getSuitability, suiting } from './suitability';
 import { getTiffinAtNight, getTiffins } from './tiffin';
@@ -169,6 +169,8 @@ export type Eater = {
 export type View = 'eats' | 'not' | 'cant' | 'tiffin' | null;
 
 export type Table = {
+  /** Every dish for a meal, whoever eats it. */
+  everyCard: CardReader;
   /** You first, then whoever lives here and isn't away. */
   eaters: Eater[];
   /** Lets through what suits at least one person. */
@@ -186,10 +188,17 @@ export type Table = {
 
 /** Everyone who eats at home, with what they have said about the dishes. */
 export function getTable(db: SyncDb, diet: Diet): Table {
+  const cards = readCards(db);
   const people = db.select().from(contacts).where(isNotNull(contacts.family)).all();
   const rows = db.select().from(eaters).all();
   const allergens = db.select().from(eaterAllergens).all();
-  const sides = db.select().from(eaterSides).all();
+  const sides = new Map<string, Set<string>>();
+  for (const x of db.select().from(eaterSides).all()) {
+    const key = `${x.contactId}:${x.kind}:${x.itemId}`;
+    const known = sides.get(key);
+    if (known) known.add(x.sideId);
+    else sides.set(key, new Set([x.sideId]));
+  }
   const now = Date.now() / 1000;
   // One kept for later is asked about again once its time is up.
   const answers = db
@@ -222,13 +231,7 @@ export function getTable(db: SyncDb, diet: Diet): Table {
                 eats,
                 reason,
                 updatedAt,
-                sides: new Set(
-                  sides
-                    .filter(
-                      (x) => x.contactId === person.id && x.kind === kind && x.itemId === itemId,
-                    )
-                    .map((x) => x.sideId),
-                ),
+                sides: sides.get(`${person.id}:${kind}:${itemId}`) ?? new Set(),
               },
             ]),
         ),
@@ -249,14 +252,14 @@ export function getTable(db: SyncDb, diet: Diet): Table {
     fits: getSuitability(db, diet),
   };
   const all = [me, ...others];
-  const picks = getPicks(db, diet);
+  const picks = getPicks(db, diet, cards);
   const never = getNeverKeys(db);
   const liked = Object.fromEntries(
     MEAL_TYPES.map((meal) => [meal, new Set(picks[meal].map(keyOf))]),
   ) as Record<MealType, Set<string>>;
   const fits = suiting((kind, id) => all.some((e) => e.fits.allows(kind, id)));
 
-  const tiffinCards = getTiffins(db);
+  const tiffinCards = getTiffins(db, cards);
   const tiffinKeys = new Set(tiffinCards.map(keyOf));
   const allTiffin = all.every((e) => e.tiffinAtNight);
 
@@ -291,7 +294,7 @@ export function getTable(db: SyncDb, diet: Diet): Table {
     // Yours keep the sides you chose for them.
     const mine = new Map(picks[meal].map((c) => [keyOf(c), c]));
     return fits
-      .cards(meal === 'dinner' && allTiffin ? tiffinCards : getMealCards(db, meal))
+      .cards(meal === 'dinner' && allTiffin ? tiffinCards : cards(meal))
       .map((card) => {
         const views = all
           .map((e) => ({ name: e.name, view: viewOf(e, card, meal) }))
@@ -310,6 +313,7 @@ export function getTable(db: SyncDb, diet: Diet): Table {
 
   const breakfast = cardsFor('breakfast');
   return {
+    everyCard: cards,
     eaters: all,
     allTiffin,
     tiffins: breakfast.filter((c) => tiffinKeys.has(keyOf(c))),
@@ -380,7 +384,9 @@ export type Turn = { all: MealCard[]; left: MealCard[]; likes: number; hidden: n
  */
 export function getTurn(db: SyncDb, table: Table, eater: Eater, meal: TableMeal): Turn {
   const everything =
-    meal === 'dinner' && eater.tiffinAtNight ? getTiffins(db) : getMealCards(db, meal);
+    meal === 'dinner' && eater.tiffinAtNight
+      ? getTiffins(db, table.everyCard)
+      : table.everyCard(meal);
   const eaten = new Map([...table.tiffins, ...table.cards[meal]].map((c) => [keyOf(c), c]));
   const yours = (card: MealCard) => table.viewOf(table.eaters[0], card, meal) === 'eats';
   const order = (card: MealCard) => (yours(card) ? 0 : eaten.has(keyOf(card)) ? 1 : 2);

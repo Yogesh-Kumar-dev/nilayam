@@ -86,9 +86,10 @@ describe('filling a week', () => {
     likeCurries('dinner', ['rajma', 'dal-tadka', 'palak-paneer']);
     for (let run = 0; run < 20; run++) {
       planWeek(db, W1, 'nonveg');
-      for (let d = 0; d < 7; d++) {
-        expect(mealAt(W1, d, 'lunch')!.mainId).not.toBe(mealAt(W1, d, 'dinner')!.mainId);
-      }
+      const { places } = getWeek(db, W1, 'nonveg');
+      const mainAt = (weekday: number, slotId: string) =>
+        places.find((p) => p.weekday === weekday && p.slotId === slotId)!.meal!.mainId;
+      for (let d = 0; d < 7; d++) expect(mainAt(d, 'lunch')).not.toBe(mainAt(d, 'dinner'));
     }
   });
 
