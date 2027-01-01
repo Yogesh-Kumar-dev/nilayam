@@ -33,13 +33,13 @@ function coinsTo(level: number) {
   ).flat();
 }
 
-/** Everyday money as coins in a jar. It gets emptier, and a line shows an even pace. */
-export function Jar({ summary: { left, everyday } }: { summary: Summary }) {
-  const { budget, spent, evenPace, ranOut } = everyday;
-  const over = left < 0;
-  const level = budget > 0 ? Math.min(1, Math.max(0, left / budget)) : 0;
-  const pace = heightOf(evenPace);
-  const low = evenPace < 0.55;
+/** Everyday money as coins in a jar. It gets emptier with every expense. */
+export function Jar({ summary: { budget: set, spent: all, left, everyday } }: { summary: Summary }) {
+  const { budget, spent, ranOut } = everyday;
+  // Without a budget it waits, empty, so it is clear what there will be.
+  const waiting = set === null;
+  const over = !waiting && left < 0;
+  const level = !waiting && budget > 0 ? Math.min(1, Math.max(0, left / budget)) : 0;
   return (
     <View className="flex-row gap-2" style={{ height: HEIGHT }}>
       <View aria-hidden style={{ width: WIDTH }}>
@@ -68,14 +68,6 @@ export function Jar({ summary: { left, everyday } }: { summary: Summary }) {
             strokeWidth={2.5}
             {...outline}
           />
-          {!over && (
-            <Path
-              d={`M14 ${pace}H206`}
-              stroke={colors.foreground}
-              strokeWidth={2}
-              strokeDasharray="5 5"
-            />
-          )}
         </Svg>
         {over && (
           <View
@@ -103,23 +95,17 @@ export function Jar({ summary: { left, everyday } }: { summary: Summary }) {
         )}
       </View>
       <View className="flex-1">
-        {!over && (
-          <Text
-            maxFontSizeMultiplier={1.2}
-            className="absolute text-sub text-muted"
-            style={{ top: pace - 10 }}
-          >
-            Even pace
-          </Text>
-        )}
-        {/* Out of the way of the line. */}
-        <View className={`absolute gap-1.5 ${low && !over ? 'top-3' : 'bottom-0.5'}`}>
-          {over && ranOut ? (
+        <View className="absolute bottom-0.5 gap-1.5">
+          {waiting ? (
+            <Text maxFontSizeMultiplier={1.2} className="text-body text-muted">
+              Set a budget to fill it
+            </Text>
+          ) : over && ranOut ? (
             <Fact label="Empty since" value={formatDay(ranOut)} />
           ) : (
             <Fact label="Started with" value={formatRupees(Math.max(0, budget))} />
           )}
-          <Fact label="Spent" value={formatRupees(spent)} />
+          <Fact label="Spent" value={formatRupees(waiting ? all : spent)} />
         </View>
       </View>
     </View>

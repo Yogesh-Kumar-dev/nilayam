@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getDoses, getMedicines, markDose, saveMedicine, type MedicineInput } from '@/features/health/medicines';
 import { dayIn, describeYears, getUpcoming, nextOn, saveSpecialDate, type SpecialDateInput } from '@/features/household/dates';
+import { setBudget } from '@/features/money/money';
+import { changeMoneySettings, monthOf } from '@/features/money/months';
 import { planReminders } from '@/features/reminders/plan';
 import { changeReminderSettings, changeWaterSettings, getReminderSettings } from '@/features/reminders/settings';
 import { handleResponse, syncReminders } from '@/features/reminders/sync';
@@ -238,5 +240,29 @@ describe('the phone', () => {
       again: 15,
       showNames: false,
     });
+  });
+});
+
+describe('writing down expenses', () => {
+  const at = (now: number) =>
+    planReminders(db, now).filter((r) => r.id.startsWith('expenses:'));
+  const noon = timeOn(WED, 720);
+
+  it('is every day at the chosen time, while there is a budget', () => {
+    expect(at(noon)).toEqual([]);
+    setBudget(db, monthOf(WED, 1), 1_000_000, false);
+    expect(at(noon)).toHaveLength(30);
+    expect(at(noon)[0]).toMatchObject({ id: `expenses:${WED}`, at: timeOn(WED, 1260) });
+    changeMoneySettings(db, { remindAt: 1200 });
+    expect(at(noon)[1].at).toBe(timeOn(THU, 1200));
+    // Today's has passed.
+    expect(at(timeOn(WED, 1201))[0].id).toBe(`expenses:${THU}`);
+    changeMoneySettings(db, { remind: false });
+    expect(at(noon)).toEqual([]);
+  });
+
+  it('stops with a budget for one month alone', () => {
+    setBudget(db, monthOf(WED, 1), 1_000_000, true);
+    expect(at(noon).map((r) => r.id)).toEqual([`expenses:${WED}`, `expenses:${THU}`]);
   });
 });

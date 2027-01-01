@@ -1,28 +1,36 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { dayOfMonth, formatDay, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
 import { formatRupees, formatShort } from '@/shared/lib/money';
 import { colors } from '@/shared/theme/colors';
 import { useRoom } from '@/shared/theme/room';
+import { Sheet } from '@/shared/ui/sheet';
 import { Text } from '@/shared/ui/text';
 
 import type { Summary } from '../money';
+import { SpentRow } from './spent-row';
 
 type Props = { summary: Summary; today: string };
 
 /**
- * The month as a calendar of doors: what each day cost, and what is left for the ones to
- * come. Tapping a day that has been says what it was.
+ * The month as a calendar of doors, darker where a day cost more. It
+ * counts everything paid that day, regulars too. Days to come say nothing
+ * about money, as nobody knows yet. Tapping a day that has been shows what it was spent on.
  */
 export function MonthDays({ summary, today }: Props) {
-  const { accent } = useRoom();
+  const { accent, shades } = useRoom();
   const [open, setOpen] = useState<string | null>(null);
-  const { everyday, left, perDay } = summary;
-  const { days, daily } = everyday;
-  const fixedDays = new Set(summary.fixed.days);
-  // Whole tens, as it is above.
-  const toSpend = Math.floor(perDay / 1000) * 1000;
+  const { days, fixed: bills } = summary;
+  const fixedDays = new Set(bills.days);
+  // By rank, or the day of the rent would make every other one look the same.
+  const ranked = [...new Set(days.map((d) => d.amount).filter(Boolean))].sort((a, b) => a - b);
+  const light = `${accent}80`;
+  const colorOf = (amount: number) => {
+    if (amount === 0) return colors.background;
+    const share = (ranked.indexOf(amount) + 1) / ranked.length;
+    return share > 2 / 3 ? shades[0] : share > 1 / 3 ? accent : light;
+  };
   const blanks = weekdayOf(days[0].day);
   const rows = Math.ceil((blanks + days.length) / 7);
   const chosen = days.find((d) => d.day === open);
@@ -44,16 +52,6 @@ export function MonthDays({ summary, today }: Props) {
               if (!found) return <View key={column} className="flex-1" />;
               const { day, amount } = found;
               const been = day <= today;
-              const above = been && amount > daily;
-              const color = been
-                ? above
-                  ? colors.over
-                  : amount > 0
-                    ? accent
-                    : colors.background
-                : left > 0
-                  ? colors.lit
-                  : colors.background;
               const fixed = fixedDays.has(day);
               return (
                 <Pressable
@@ -61,21 +59,20 @@ export function MonthDays({ summary, today }: Props) {
                   accessibilityRole="button"
                   accessibilityLabel={[
                     formatDay(day),
-                    been
-                      ? `${formatRupees(amount)} spent${above ? ', above an even day' : ''}`
-                      : `about ${formatRupees(toSpend)} to spend`,
+                    been && `${formatRupees(amount)} spent`,
                     fixed && 'a fixed bill',
                   ]
                     .filter(Boolean)
                     .join(', ')}
-                  accessibilityState={{ selected: day === open, disabled: !been }}
+                  accessibilityHint={been ? 'Shows what it was spent on' : undefined}
+                  accessibilityState={{ disabled: !been }}
                   disabled={!been}
-                  onPress={() => setOpen(day === open ? null : day)}
+                  onPress={() => setOpen(day)}
                   className="h-14 flex-1 items-center justify-end rounded-b-[5px] pb-1.5 active:opacity-60"
                   style={{
-                    backgroundColor: color,
-                    borderWidth: day === today || day === open ? 3 : 1.5,
-                    borderColor: been || left > 0 ? colors.foreground : colors.faint,
+                    backgroundColor: been ? colorOf(amount) : 'transparent',
+                    borderWidth: day === today ? 3 : 1.5,
+                    borderColor: been ? colors.foreground : colors.faint,
                     borderTopLeftRadius: 21,
                     borderTopRightRadius: 21,
                   }}
@@ -94,7 +91,7 @@ export function MonthDays({ summary, today }: Props) {
                     numberOfLines={1}
                     className="text-[11px] leading-[14px] text-foreground"
                   >
-                    {formatShort(been ? amount : toSpend)}
+                    {been ? formatShort(amount) : ''}
                   </Text>
                 </Pressable>
               );
@@ -102,27 +99,27 @@ export function MonthDays({ summary, today }: Props) {
           </View>
         ))}
       </View>
-      {chosen ? (
-        <View accessibilityLiveRegion="polite">
-          <Text className="font-semibold text-body text-foreground">{formatDay(chosen.day)}</Text>
-          {chosen.items.map((item) => (
-            <View key={item.key} className="flex-row justify-between gap-3">
-              <Text className="flex-1 text-body text-foreground">{item.name}</Text>
-              <Text className="text-body text-foreground">{formatRupees(item.amount)}</Text>
-            </View>
-          ))}
-          {chosen.items.length === 0 && (
-            <Text className="text-body text-muted">Nothing spent, apart from any regulars</Text>
-          )}
-        </View>
-      ) : (
         <View aria-hidden className="flex-row flex-wrap gap-x-3.5 gap-y-1">
-          <Key color={accent}>Within {formatRupees(Math.floor(daily / 100) * 100)} a day</Key>
-          <Key color={colors.over}>Above it</Key>
-          {left > 0 && <Key color={colors.lit}>To spend</Key>}
+          <Key color={light}>Spent less</Key>
+          <Key color={shades[0]}>Spent more</Key>
           {fixedDays.size > 0 && <Key dot>Fixed bill</Key>}
         </View>
-      )}
+      <Sheet
+        open={open !== null}
+        onClose={() => setOpen(null)}
+        title={chosen ? `${WEEKDAYS[weekdayOf(chosen.day)]}, ${formatDay(chosen.day)}` : ''}
+        text={
+          chosen && (chosen.amount > 0 ? `${formatRupees(chosen.amount)} spent` : 'Nothing spent')
+        }
+      >
+        {chosen && chosen.items.length > 0 && (
+          <ScrollView style={{ maxHeight: 380 }} contentContainerClassName="gap-2.5">
+            {chosen.items.map((item) => (
+              <SpentRow key={item.key} item={item} onLeave={() => setOpen(null)} />
+            ))}
+          </ScrollView>
+        )}
+      </Sheet>
     </View>
   );
 }

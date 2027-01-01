@@ -12,20 +12,13 @@ import { Icon } from '@/shared/ui/icon';
 import { Text } from '@/shared/ui/text';
 import { GroupTitle } from '@/shared/ui/tile';
 
-import { Payment } from '../components/payment';
+import { SpentRow } from '../components/spent-row';
 import type { MoneyKind } from '../constants';
 import { kinds } from '../kinds';
-import { getSpent, type Spent } from '../money';
+import { getSpent } from '../money';
 import { getMoneySettings, monthAfter, monthBefore, monthOf } from '../months';
 
 const add = () => router.push('/expense');
-
-function open(item: Spent) {
-  const id = String(item.id);
-  if (item.from === 'expense') router.push({ pathname: '/expense', params: { id } });
-  else if (item.from === 'thing') router.push({ pathname: '/history', params: { id } });
-  else router.push({ pathname: '/regular', params: { id } });
-}
 
 function dayName(day: string, today: string): string {
   const on = formatDay(day);
@@ -127,20 +120,7 @@ function Month({ anchor, onMove, today, kind, everyday, onKind }: MonthProps) {
           {items
             .filter((i) => i.day === day)
             .map((item) => (
-              <Payment
-                key={item.key}
-                kind={item.kind}
-                name={item.name}
-                line={
-                  item.from === 'thing'
-                    ? `For ${item.thing}`
-                    : item.from === 'regular'
-                      ? 'Regular'
-                      : kinds[item.kind].label
-                }
-                amount={item.amount}
-                onPress={() => open(item)}
-              />
+              <SpentRow key={item.key} item={item} />
             ))}
         </Fragment>
       ))}

@@ -7,7 +7,14 @@ import { addDays, daysBetween } from '@/shared/lib/dates';
 
 import { MONEY_KINDS, type MoneyKind } from './constants';
 import { kindFor, kinds } from './kinds';
-import { getMoneySettings, monthBefore, monthOf, type Month } from './months';
+import {
+  getLeftoverAnswers,
+  getMoneySettings,
+  monthBefore,
+  monthOf,
+  type Leftover,
+  type Month,
+} from './months';
 import { daysOf, getRegulars, type RegularDay } from './regulars';
 import { budgets, expenses } from './schema';
 
@@ -145,39 +152,70 @@ export function setBudget(db: SyncDb, { start, end }: Month, amount: number, onl
 const firstBudget = (db: SyncDb) =>
   db.select().from(budgets).orderBy(asc(budgets.month)).limit(1).get()?.month;
 
-/** What was left at the end of the months before, if it is carried on. Never less than 0. */
-function carriedInto(db: SyncDb, month: Month): number {
-  const { startDay, carry } = getMoneySettings(db);
+/** A month that is over and had something left. */
+export type Closing = {
+  month: Month;
+  left: number;
+  /** What was decided, by an answer or by the setting. */
+  choice: Leftover;
+  /** Bills of that month without an amount, which would make it less. */
+  unknown: string[];
+  /** Whether anything but regulars was written down. Without that, it isn't really left. */
+  recorded: boolean;
+};
+
+/** Goes through the months before, as each can add to the next. Never carries a debt. */
+function leftBefore(db: SyncDb, month: Month): { carried: number; closing: Closing | null } {
+  const { startDay, leftover } = getMoneySettings(db);
   const first = firstBudget(db);
-  if (!carry || !first) return 0;
+  if (!first) return { carried: 0, closing: null };
+  const answers = getLeftoverAnswers(db);
   const months: Month[] = [];
   for (let m = monthBefore(month, startDay); m.end >= first && months.length < 24;) {
     months.unshift(m);
     m = monthBefore(m, startDay);
   }
-  return months.reduce((left, m) => {
+  let carried = 0;
+  let closing: Closing | null = null;
+  for (const m of months) {
     const set = getSetBudget(db, m);
-    return set === null ? 0 : Math.max(0, set + left - total(getSpent(db, m.start, m.end)));
-  }, 0);
+    const spent = getSpent(db, m.start, m.end);
+    const left = set === null ? 0 : Math.max(0, set + carried - total(spent));
+    const choice = answers[m.start] ?? leftover;
+    carried = choice === 'carry' ? left : 0;
+    closing =
+      left === 0
+        ? null
+        : {
+            month: m,
+            left,
+            choice,
+            unknown: getRegulars(db)
+              .filter((r) => daysOf(r, m.start, m.end).some((d) => d.unknown))
+              .map((r) => r.name),
+            recorded: spent.some((s) => s.from !== 'regular'),
+          };
+  }
+  return { carried, closing };
 }
 
-/** One day of everyday money: what was paid, without regulars. */
-export type EverydayDay = { day: string; amount: number; items: Spent[] };
+/** What last month left, if anything. Asked about once, and can be changed in the budget. */
+export function getClosing(db: SyncDb, today: string): Closing | null {
+  const month = monthOf(today, getMoneySettings(db).startDay);
+  return getSetBudget(db, month) === null ? null : leftBefore(db, month).closing;
+}
+
+/** Everything paid on one day, regulars too. */
+export type MoneyDay = { day: string; amount: number; items: Spent[] };
 /** What is left of the budget for choices, once everything that repeats is taken out. */
 export type Everyday = {
   /** Below 0 when regulars alone are more than the budget. */
   budget: number;
   spent: number;
   kinds: { kind: MoneyKind; amount: number }[];
-  /** The whole month, one after another. */
-  days: EverydayDay[];
-  /** The same for each day, if nothing had been spent yet. */
-  daily: number;
-  /** How much would be left tonight if each day had cost the same, from 0 to 1. */
-  evenPace: number;
   /** The day it ran out. */
   ranOut: string | null;
-  /** The last day it covers if the rest of the month goes like this. Null while it's too early. */
+  /** The last day it covers if the rest of the month goes like this. Null while there is too little to go by. */
   lastsUntil: string | null;
 };
 
@@ -192,7 +230,6 @@ export type Summary = {
   left: number;
   /** Today included. */
   daysLeft: number;
-  perDay: number;
   kinds: { kind: MoneyKind; amount: number }[];
   /** Bills that are due, whose amount we don't know yet. */
   unknown: RegularDay[];
@@ -206,7 +243,16 @@ export type Summary = {
     days: string[];
   };
   everyday: Everyday;
+  /** The whole month, one after another. */
+  days: MoneyDay[];
 };
+
+const daysOfMonth = (list: readonly Spent[], { start, end }: Month) =>
+  Array.from({ length: daysBetween(start, end) + 1 }, (_, i): MoneyDay => {
+    const day = addDays(start, i);
+    const items = list.filter((s) => s.day === day);
+    return { day, amount: total(items), items };
+  });
 
 /** A few days say little: one trip for groceries would look like the end of the month. */
 const DAYS_FOR_PACE = 5;
@@ -221,24 +267,18 @@ function everydayOf(
   const spent = total(own);
   const length = daysBetween(start, end) + 1;
   const gone = daysBetween(start, today) + 1;
-  const days = Array.from({ length }, (_, i): EverydayDay => {
-    const day = addDays(start, i);
-    const items = own.filter((s) => s.day === day);
-    return { day, amount: total(items), items };
-  });
   let left = Math.max(0, budget);
-  const ranOut = days.find((d) => (left -= d.amount) < 0)?.day ?? null;
-  const more = spent > 0 ? Math.floor(((budget - spent) * gone) / spent) : length;
+  const ranOut = daysOfMonth(own, { start, end }).find((d) => (left -= d.amount) < 0)?.day ?? null;
+  // With nothing written down there is no pace to go by, and with nothing left no need.
+  const known = spent > 0 && spent < budget && gone >= DAYS_FOR_PACE;
+  const more = known ? Math.floor(((budget - spent) * gone) / spent) : 0;
   const last = addDays(today, Math.min(more, length));
   return {
     budget,
     spent,
     kinds: byKind(own),
-    days,
-    daily: Math.max(0, Math.floor(budget / length)),
-    evenPace: (length - gone) / length,
     ranOut,
-    lastsUntil: ranOut || gone < DAYS_FOR_PACE ? null : last < end ? last : end,
+    lastsUntil: !known ? null : last < end ? last : end,
   };
 }
 
@@ -253,7 +293,7 @@ const byKind = (spent: readonly Spent[]) =>
 export function getSummary(db: SyncDb, today: string): Summary {
   const month = monthOf(today, getMoneySettings(db).startDay);
   const set = getSetBudget(db, month);
-  const carried = set === null ? 0 : carriedInto(db, month);
+  const carried = set === null ? 0 : leftBefore(db, month).carried;
   const list = getSpent(db, month.start, today);
   const days = getRegulars(db)
     .flatMap((r) => daysOf(r, month.start, month.end))
@@ -279,11 +319,11 @@ export function getSummary(db: SyncDb, today: string): Summary {
     kept,
     left,
     daysLeft,
-    perDay: Math.max(0, Math.floor(left / daysLeft)),
     kinds: byKind(list),
     unknown,
     coming,
     fixed,
+    days: daysOfMonth(list, month),
     everyday: everydayOf(list, (set ?? 0) + carried - fixed.total, month, today),
   };
 }
