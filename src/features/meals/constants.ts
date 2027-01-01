@@ -23,8 +23,20 @@ export const LIKE_CHAARU: ReadonlySet<string> = new Set([
   'sambar',
   'majjiga-pulusu',
   'kadhi-pakora',
+  'sorakaya-pulusu',
   'kodiguddu-pulusu',
   'chepala-pulusu',
+  'bendakaya-pulusu',
+  'mukkala-pulusu',
+  'pachi-pulusu',
+  'chamagadda-pulusu',
+  'thotakura-pulusu',
+  'ullipaya-pulusu',
+  'bellam-pulusu',
+  'ulava-chaaru',
+  'pappu-chaaru',
+  'natu-kodi-pulusu',
+  'pulasa-pulusu',
 ]);
 
 /** Eaten under a curry. Never what a meal is called. */

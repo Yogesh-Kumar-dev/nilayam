@@ -1,17 +1,12 @@
 import { router } from 'expo-router';
-import { Fragment } from 'react';
 import { View } from 'react-native';
 
 import { BlockedNotice } from '@/features/reminders/components/blocked-notice';
 import { useQuery } from '@/shared/db/use-query';
 import {
-  countDays,
   daysBetween,
-  hasDay,
-  formatDays,
   formatDayFrom,
   formatTime,
-  minuteOf,
   WEEKDAYS,
   weekdayOf,
 } from '@/shared/lib/dates';
@@ -24,24 +19,18 @@ import { Text } from '@/shared/ui/text';
 import { GroupTitle, Lines, LinkRow, Row, Tile } from '@/shared/ui/tile';
 
 import { Lamp } from '@/shared/ui/lamp';
-import { PARTS, partLabels } from '../constants';
 import { getOccasions, type Occasion } from '../occasions';
 import {
+  describeCount,
   describeReading,
   getReadings,
   isCounted,
-  isForToday,
-  partOf,
   type Reading,
 } from '../readings';
 
 const add = () => router.push('/edit-reading');
 const addOccasion = () => router.push('/occasion');
 const open = ({ id }: Reading) => router.push({ pathname: '/reading', params: { id: String(id) } });
-
-/** "Fridays", or the usual words for more than one day. */
-const onDays = (mask: number) =>
-  countDays(mask) === 1 ? `${WEEKDAYS.find((_, i) => hasDay(mask, i))}s` : formatDays(mask);
 
 export function DevotionTab({ today }: { today: string }) {
   const { status, refresh } = useNotificationStatus();
@@ -67,33 +56,16 @@ export function DevotionTab({ today }: { today: string }) {
     );
   }
 
-  const now = readings.filter((r) => isForToday(r, today));
-  const other = readings.filter((r) => !isForToday(r, today));
   const coming = occasions.filter((o) => o.day >= today);
   const past = occasions.filter((o) => o.day < today);
   const reminds = readings.some((r) => r.remind !== 'no') || coming.some((o) => o.notices > 0);
   return (
     <RoomContext value={rooms.devotion}>
       {reminds && <BlockedNotice status={status} onChange={refresh} />}
-      {PARTS.map((part) => {
-        const items = partOf(now, part);
-        return items.length === 0 ? null : (
-          <Fragment key={part}>
-            <GroupTitle label={partLabels[part]} />
-            {items.map((r) => (
-              <ReadingRow key={r.id} reading={r} />
-            ))}
-          </Fragment>
-        );
-      })}
-      {now.length === 0 && readings.length > 0 && (
-        <Text className="py-3 text-center text-body text-muted">Nothing for today.</Text>
-      )}
-      <Button label="Add a reading" main onPress={add} />
-      {other.length > 0 && <GroupTitle label="On other days" />}
-      {other.map((r) => (
-        <Row key={r.id} title={r.name} lines={[onDays(r.daysMask)]} onPress={() => open(r)} />
+      {readings.map((r) => (
+        <ReadingRow key={r.id} reading={r} />
       ))}
+      <Button label="Add a reading" main onPress={add} />
       {coming.length > 0 && <GroupTitle label="Coming up" />}
       {coming.map((o) => (
         <OccasionRow key={o.id} occasion={o} today={today} />
@@ -114,23 +86,18 @@ export function DevotionTab({ today }: { today: string }) {
 }
 
 function ReadingRow({ reading }: { reading: Reading }) {
-  const { name, litAt, count, times } = reading;
-  const lit = litAt !== null;
-  const line = lit
-    ? `Lit at ${formatTime(minuteOf(litAt))}`
-    : count > 0 && count < times
-      ? `${count} of ${times} so far`
-      : describeReading(reading);
+  const { name, count } = reading;
+  const line = describeCount(reading) || describeReading(reading);
   const verb = isCounted(reading) ? 'Count' : 'Read';
   return (
     <Tile
       accessibilityLabel={`${name}, ${line}`}
-      accessibilityHint={lit ? undefined : `${verb} it`}
+      accessibilityHint={`${verb} it`}
       onPress={() => open(reading)}
       className="flex-row items-center gap-3 py-2.5 pl-2.5 pr-3.5"
     >
       <View className="h-16 w-[58px] items-center justify-end rounded-b-lg rounded-t-[29px] bg-background pb-2">
-        <Lamp on={lit} />
+        <Lamp on={count > 0} />
       </View>
       <View className="flex-1">
         <Text className="font-semibold text-title text-foreground">{name}</Text>
@@ -138,11 +105,9 @@ function ReadingRow({ reading }: { reading: Reading }) {
           {line}
         </Text>
       </View>
-      {!lit && (
-        <View aria-hidden className="min-h-11 justify-center rounded-[13px] bg-background px-4">
-          <Text className="font-semibold text-body text-foreground">{verb}</Text>
-        </View>
-      )}
+      <View aria-hidden className="min-h-11 justify-center rounded-[13px] bg-background px-4">
+        <Text className="font-semibold text-body text-foreground">{verb}</Text>
+      </View>
     </Tile>
   );
 }

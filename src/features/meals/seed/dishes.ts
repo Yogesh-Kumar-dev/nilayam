@@ -45,14 +45,21 @@ const snack = make(['snack']);
 const tiffinOrSnack = make(['breakfast', 'snack']);
 
 const TIFFIN = ['sambar', 'coconut-chutney', 'tomato-chutney', 'allam-chutney', 'palli-chutney'];
+const PACHADI = [
+  'gongura-pachadi',
+  'dosakaya-pachadi',
+  'beerakaya-pachadi',
+  'dondakaya-pachadi',
+  'vankaya-pachadi',
+];
 
 export const dishes: readonly SeedDish[] = [
   base('rice', 'Rice', 'Plain steamed rice', {
-    extras: ['rasam', 'curd', 'avakaya', 'vadiyalu', 'appadam', 'kandi-podi'],
+    extras: ['rasam', 'curd', 'avakaya', 'vadiyalu', 'appadam', 'kandi-podi', ...PACHADI],
     selected: 0,
   }),
   base('roti', 'Roti', 'Whole wheat flatbread', {
-    extras: ['curd', 'raita', 'avakaya'],
+    extras: ['curd', 'raita', 'avakaya', ...PACHADI],
     selected: 0,
   }),
 
@@ -144,6 +151,22 @@ export const dishes: readonly SeedDish[] = [
     extras: ['palli-chutney', 'coconut-chutney'],
     selected: 0,
   }),
+  breakfast('pulusu-uppindi', 'Pulusu uppindi', 'Rice flour and tamarind, cooked dry', {
+    extras: ['curd', 'avakaya'],
+  }),
+  breakfast('majjiga-upma', 'Majjiga upma', 'Upma made with buttermilk', {
+    extras: ['avakaya', 'allam-chutney'],
+  }),
+  breakfast('ragi-dosa', 'Ragi dosa', 'Thin finger millet dosa', {
+    extras: ['palli-chutney', 'coconut-chutney', 'allam-chutney'],
+  }),
+  breakfast('jonna-dosa', 'Jonna dosa', 'Jowar dosa', {
+    extras: ['palli-chutney', 'tomato-chutney', 'coconut-chutney'],
+  }),
+  breakfast('patoli', 'Patoli', 'Coarse ground dal, crumbled and fried', {
+    extras: ['curd', 'avakaya'],
+    selected: 0,
+  }),
   riceDish('egg-rice', 'Egg rice', 'Rice tossed with scrambled egg', {
     diet: 'egg',
     extras: ['raita', 'curd'],
@@ -162,10 +185,10 @@ export const dishes: readonly SeedDish[] = [
     extras: ['curd', 'avakaya'],
     selected: 2,
   }),
-  breakfast('methi-thepla', 'Methi thepla', 'Fenugreek flatbread', {
+  breakfast('methi-thepla', 'Menthikura chapati', 'Fenugreek flatbread', {
     extras: ['curd', 'avakaya'],
   }),
-  breakfast('besan-chilla', 'Besan chilla', 'Gram flour pancake', {
+  breakfast('besan-chilla', 'Senagapindi attu', 'Gram flour pancake', {
     extras: ['mint-chutney', 'tomato-chutney', 'curd'],
   }),
   breakfast('sabudana-khichdi', 'Saggubiyyam upma', 'Tapioca pearls with peanuts', {
@@ -208,6 +231,33 @@ export const dishes: readonly SeedDish[] = [
   oneDish('curd-rice', 'Curd rice', 'Cool, tempered curd rice', {
     extras: ['avakaya', 'vadiyalu', 'appadam'],
   }),
+  oneDish('mamidikaya-pulihora', 'Mamidikaya pulihora', 'Rice with raw mango', {
+    extras: ['curd', 'appadam', 'vadiyalu'],
+  }),
+  oneDish('gongura-pulihora', 'Gongura pulihora', 'Rice with sorrel leaves', {
+    extras: ['curd', 'appadam', 'vadiyalu'],
+  }),
+  oneDish('kobbari-annam', 'Coconut rice', 'Rice with fresh coconut', {
+    extras: ['curd', 'appadam', 'vadiyalu'],
+  }),
+  oneDish('pulagam', 'Pulagam', 'Rice and dal cooked soft together', {
+    extras: ['coconut-chutney', 'pachi-pulusu', 'palli-chutney'],
+  }),
+  // Eaten in place of rice. A curry is added to the meal as another dish.
+  oneDish('ragi-sangati', 'Ragi sangati', 'Soft finger millet ball', {
+    extras: ['palli-chutney', 'pachi-pulusu', 'gongura-pachadi', 'curd'],
+  }),
+  oneDish('jonna-rotte', 'Jonna rotti', 'Jowar flatbread', {
+    extras: ['palli-chutney', 'vankaya-pachadi', 'gongura-pachadi', 'curd'],
+  }),
+  oneDish('kodi-pulao', 'Chicken pulao', 'Spiced rice with chicken', {
+    diet: 'nonveg',
+    extras: ['raita', 'mirchi-salan'],
+  }),
+  oneDish('royyala-pulao', 'Royyala pulao', 'Spiced rice with prawns', {
+    diet: 'nonveg',
+    extras: ['raita', 'mirchi-salan'],
+  }),
   oneDish('bisi-bele-bath', 'Bisi bele bath', 'Rice, dal and vegetables', {
     extras: ['appadam', 'raita', 'vadiyalu'],
   }),
@@ -228,10 +278,17 @@ export const dishes: readonly SeedDish[] = [
   tiffinOrSnack('punugulu', 'Punugulu', 'Fried batter bites', {
     extras: ['palli-chutney', 'allam-chutney', 'coconut-chutney'],
   }),
-  snack('onion-pakoda', 'Onion pakoda', 'Crisp onion fritters', {
+  snack('onion-pakoda', 'Onion pakodi', 'Crisp onion fritters', {
     extras: ['mint-chutney', 'tomato-chutney'],
     selected: 0,
   }),
+  snack('aratikaya-bajji', 'Aratikaya bajji', 'Raw banana fried in gram flour batter', {
+    extras: ['palli-chutney', 'coconut-chutney'],
+    selected: 0,
+  }),
+  snack('perugu-vada', 'Perugu vada', 'Soft vada soaked in curd'),
+  snack('chekkalu', 'Chekkalu', 'Thin, crisp rice flour rounds'),
+  snack('chegodi', 'Chegodilu', 'Crunchy rice flour rings'),
   snack('dhokla', 'Dhokla', 'Steamed gram flour cake', {
     extras: ['mint-chutney', 'tamarind-chutney'],
   }),
@@ -239,13 +296,27 @@ export const dishes: readonly SeedDish[] = [
     extras: ['mint-chutney', 'tamarind-chutney'],
   }),
   snack('bhel-puri', 'Bhel puri', 'Puffed rice with chutneys', {}),
-  snack('murukku', 'Murukku', 'Crunchy rice spirals', {}),
-  snack('chana-sundal', 'Chana sundal', 'Chickpeas with coconut'),
+  snack('murukku', 'Murukulu', 'Crunchy rice spirals', {}),
+  snack('chana-sundal', 'Senagala guggillu', 'Chickpeas with coconut'),
   snack('sprouts-salad', 'Sprouts salad', 'Moong sprouts with lemon'),
   snack('masala-corn', 'Masala corn', 'Buttered sweet corn', {}),
   snack('boiled-peanuts', 'Boiled peanuts', 'Peanuts boiled with salt', {}),
-  snack('roasted-makhana', 'Roasted makhana', 'Fox nuts roasted in ghee', {}),
+  snack('roasted-makhana', 'Roasted lotus seeds', 'Fox nuts roasted in ghee', {}),
   snack('fruit-bowl', 'Fruit bowl', 'Cut seasonal fruit'),
+  snack('banana', 'Banana', 'Aratipandu'),
+  snack('apple', 'Apple', 'Fresh, whole or cut'),
+  snack('grapes', 'Grapes', 'Draksha, green or black'),
+  snack('orange', 'Orange', 'Kamala pandu, peeled'),
+  snack('sweet-lime', 'Sweet lime', 'Battayi, also called mosambi'),
+  snack('guava', 'Guava', 'Jamakaya, crisp or ripe'),
+  snack('papaya', 'Papaya', 'Boppayi, ripe and cut'),
+  snack('pomegranate', 'Pomegranate', 'Danimma'),
+  snack('mango', 'Mango', 'Mamidi pandu, ripe and sweet'),
+  snack('watermelon', 'Watermelon', 'Puchakaya, in slices'),
+  snack('muskmelon', 'Muskmelon', 'Kharbuja, in slices'),
+  snack('sapota', 'Sapota', 'Soft and sweet, also called chikoo'),
+  snack('pineapple', 'Pineapple', 'Anasa pandu, in pieces'),
+  snack('custard-apple', 'Custard apple', 'Sitaphalam'),
   snack('egg-puff', 'Egg puff', 'Flaky pastry with egg', {
     diet: 'egg',
   }),

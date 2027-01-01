@@ -25,12 +25,14 @@ export const describeSelection = (card: MealCard) =>
 type Props = {
   card: MealCard;
   detail?: string;
+  /** The meals it is for, in a list that mixes them. */
+  where?: string;
   action?: ReactNode;
   /** Faded, for one that is turned off. */
   quiet?: boolean;
 };
 
-export const MealRow = memo(function MealRow({ card, detail, action, quiet }: Props) {
+export const MealRow = memo(function MealRow({ card, detail, where, action, quiet }: Props) {
   return (
     <Tile className="flex-row items-center gap-3 py-2 pl-2.5 pr-3.5">
       <View style={{ opacity: quiet ? 0.45 : 1 }}>
@@ -39,7 +41,7 @@ export const MealRow = memo(function MealRow({ card, detail, action, quiet }: Pr
       <Lines
         title={card.name}
         quiet={quiet}
-        lines={[card.other, ...(detail ? [detail] : [card.about, describeSelection(card)])]}
+        lines={[card.other, ...(detail ? [detail] : [card.about, describeSelection(card)]), where]}
       />
       {action}
     </Tile>
