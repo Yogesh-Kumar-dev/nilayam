@@ -7,6 +7,14 @@ export function formatRupees(paise: number): string {
   return `₹${before ? `${before},` : ''}${last}${rest ? `.${String(rest).padStart(2, '0')}` : ''}`;
 }
 
+/** "₹1,650", or "₹12.5k" and "₹1.2L" where there is little room. Without paise. */
+export function formatShort(paise: number): string {
+  const rupees = Math.round(paise / 100);
+  const cut = (v: number) => String(Math.floor(v * 10) / 10);
+  if (rupees >= 100_000) return `₹${cut(rupees / 100_000)}L`;
+  return rupees >= 10_000 ? `₹${cut(rupees / 1000)}k` : formatRupees(rupees * 100);
+}
+
 /** Paise from what was typed, or null if it isn't an amount above zero. */
 export function parseRupees(text: string): number | null {
   const tidy = text.replace(/[,\s₹]/g, '');

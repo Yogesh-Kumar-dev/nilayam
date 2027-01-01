@@ -2,15 +2,18 @@ import type { SyncDb } from '@/shared/db/types';
 import { getValue, setValue } from '@/shared/db/values';
 import { addDays, addMonths } from '@/shared/lib/dates';
 
+export type BudgetView = 'jar' | 'days';
 export type MoneySettings = {
   /** The day of the month it starts on, such as pay day. */
   startDay: number;
   /** Whether what is left is added to the next month. */
   carry: boolean;
+  /** How the budget is shown. */
+  view: BudgetView;
 };
 const KEY = 'money';
 export const getMoneySettings = (db: SyncDb) =>
-  getValue<MoneySettings>(db, KEY, { startDay: 1, carry: false });
+  getValue<MoneySettings>(db, KEY, { startDay: 1, carry: false, view: 'jar' });
 export const changeMoneySettings = (db: SyncDb, change: Partial<MoneySettings>) =>
   setValue(db, KEY, { ...getMoneySettings(db), ...change });
 

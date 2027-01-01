@@ -45,6 +45,7 @@
 - Paper pages are kept in the database, so they are encrypted and in the backup. Lists read only the small first page: never select a whole one for a list. Files made for the camera, a PDF or sending are cleared by `clearPapers`.
 - A paper that belongs to a thing or an issue is open. One that doesn't is the person's own and shows only while `useVault` is open.
 - Opening the camera or a picker leaves the app for a moment. Wrap it in `withoutLocking`, or the vault closes.
+- Money has no bars, charts or lines. The budget is a jar of coins or a calendar of days, whichever was chosen last, and what it was for is doors. Both show everyday money alone: the budget without everything that repeats, from `everyday` in `getSummary`.
 - Money is counted in paise. A regular's days are worked out from its start, prices and exceptions, never written down one by one. A change counts from today unless the person says to put the past right too: how it came round before is kept in `regular_stretches`, and so is the time before a stop.
 - What a thing costs lives in its history. `getSpent` reads it from there, so never save it as an expense too.
 - `useQuery` runs again when the data changes, not when its inputs do. Give the component a `key` for those.

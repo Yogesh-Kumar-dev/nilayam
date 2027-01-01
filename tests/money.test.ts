@@ -10,7 +10,7 @@ import {
   saveExpense,
   setBudget,
 } from '@/features/money/money';
-import { changeMoneySettings, monthAfter, monthBefore, monthOf } from '@/features/money/months';
+import { changeMoneySettings, getMoneySettings, monthAfter, monthBefore, monthOf } from '@/features/money/months';
 import {
   couldChangePast,
   daysOf,
@@ -27,7 +27,7 @@ import {
 } from '@/features/money/regulars';
 import { planReminders } from '@/features/reminders/plan';
 import { timeOn } from '@/shared/lib/dates';
-import { parseRupees, toRupeeText } from '@/shared/lib/money';
+import { formatShort, parseRupees, toRupeeText } from '@/shared/lib/money';
 
 import { createTestDb } from './db';
 
@@ -144,6 +144,70 @@ describe('the budget', () => {
   it('has nothing to say without one', () => {
     spend(100, TODAY);
     expect(getSummary(db, TODAY)).toMatchObject({ budget: null, spent: 100 });
+  });
+});
+
+describe('everyday money', () => {
+  const plan = () => {
+    setBudget(db, JAN, 6_000_000, false);
+    const monthly = (name: string, startsOn: string, amount: number) =>
+      saveRegular(db, regular({ name, kind: 'bills', unit: 'month', startsOn, amount }), TODAY);
+    monthly('Rent', '2027-01-01', 2_500_000);
+    monthly('Wifi', '2027-01-15', 100_000);
+    saveRegular(db, regular(), TODAY);
+  };
+  const of = (day = TODAY) => getSummary(db, day);
+
+  it('is the budget without everything that repeats', () => {
+    plan();
+    spend(500_000, '2027-01-03');
+    const { fixed, everyday, left } = of();
+    expect(fixed).toEqual({
+      total: 2_600_000 + 31 * 6000,
+      paid: 2_500_000 + 12 * 6000,
+      coming: 100_000 + 19 * 6000,
+      days: ['2027-01-01', '2027-01-15'],
+    });
+    expect(everyday.budget).toBe(6_000_000 - fixed.total);
+    expect(everyday.budget - everyday.spent).toBe(left);
+    expect(everyday.kinds).toEqual([{ kind: 'eating', amount: 500_000 }]);
+    expect(everyday.days).toHaveLength(31);
+    expect(everyday.days[2]).toMatchObject({ day: '2027-01-03', amount: 500_000 });
+    expect(everyday.evenPace).toBeCloseTo(19 / 31);
+    expect(everyday.daily).toBe(Math.floor(everyday.budget / 31));
+  });
+
+  it('says how long it lasts, once there is enough to go by', () => {
+    setBudget(db, JAN, 2_000_000, false);
+    expect(of().everyday.lastsUntil).toBe(JAN.end);
+    spend(400_000, '2027-01-02');
+    expect(of('2027-01-04').everyday.lastsUntil).toBeNull();
+    expect(of().everyday.lastsUntil).toBe(JAN.end);
+    spend(800_000, '2027-01-12');
+    // 1000 a day, with 8000 left.
+    expect(of().everyday.lastsUntil).toBe('2027-01-20');
+  });
+
+  it('knows the day it ran out', () => {
+    setBudget(db, JAN, 100_000, false);
+    spend(100_000, '2027-01-03');
+    expect(of().everyday.ranOut).toBeNull();
+    spend(100, '2027-01-07');
+    expect(of().everyday).toMatchObject({ ranOut: '2027-01-07', lastsUntil: null });
+  });
+
+  it('is below nothing when regulars alone are more', () => {
+    plan();
+    setBudget(db, JAN, 1_000_000, false);
+    expect(of().everyday.budget).toBeLessThan(0);
+    expect(of().everyday.daily).toBe(0);
+  });
+
+  it('remembers how it was shown', () => {
+    expect(getMoneySettings(db).view).toBe('jar');
+    changeMoneySettings(db, { carry: true });
+    changeMoneySettings(db, { view: 'days' });
+    expect(getMoneySettings(db)).toEqual({ startDay: 1, carry: true, view: 'days' });
   });
 });
 
@@ -352,6 +416,16 @@ describe('amounts', () => {
       ['240', '1,24,500', '₹ 45.5', '45.50', '0', '', 'abc', '1.234', '-5'].map(parseRupees),
     ).toEqual([24_000, 12_450_000, 4550, 4550, null, null, null, null, null]);
     expect([24_000, 4550].map(toRupeeText)).toEqual(['240', '45.50']);
+  });
+  it('are short where there is little room', () => {
+    expect([0, 42_000, 165_000, 999_900, 1_250_000, 12_450_000].map(formatShort)).toEqual([
+      '₹0',
+      '₹420',
+      '₹1,650',
+      '₹9,999',
+      '₹12.5k',
+      '₹1.2L',
+    ]);
   });
   it('know what milk and wifi are for', () => {
     expect(['Milk', 'Airtel wifi', 'Rent'].map(guessKind)).toEqual(['groceries', 'bills', null]);
