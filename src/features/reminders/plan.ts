@@ -12,6 +12,8 @@ import { getChores, nextAfter, type Chore } from '@/features/household/chores';
 import { DUE_NOTICES, NOTICES } from '@/features/household/constants';
 import { describeYears, getShownDates, nextOn } from '@/features/household/dates';
 import { getAllDues, willRenew } from '@/features/household/things';
+import { getSetBudget } from '@/features/money/money';
+import { getMoneySettings, monthOf } from '@/features/money/months';
 import { daysOf, getRegulars } from '@/features/money/regulars';
 import { getEnding } from '@/features/papers/papers';
 import type { SyncDb } from '@/shared/db/types';
@@ -34,6 +36,7 @@ const MAX_DUE_REMINDERS = 60;
 const DUE_MINUTE = 9 * 60;
 const BILL_DAYS = 60;
 const MAX_BILL_REMINDERS = 30;
+const EXPENSE_DAYS = 30;
 const READING_DAYS = 14;
 const GIFT_DAYS = 14;
 const CHORE_DAYS = 60;
@@ -283,6 +286,24 @@ function planBills(db: SyncDb, now: number): Reminder[] {
     .slice(0, MAX_BILL_REMINDERS);
 }
 
+/** Each day while there is a budget, as it is only right when everything is written down. */
+function planExpenses(db: SyncDb, now: number): Reminder[] {
+  const { remind, remindAt, startDay } = getMoneySettings(db);
+  if (!remind) return [];
+  const today = dayKey(new Date(now));
+  return Array.from({ length: EXPENSE_DAYS }, (_, i) => addDays(today, i))
+    .filter((day) => getSetBudget(db, monthOf(day, startDay)) !== null)
+    .map((day): Reminder => ({
+      id: `expenses:${day}`,
+      at: timeOn(day, remindAt),
+      title: 'Did you spend anything today?',
+      body: 'Write it down while you remember',
+      category: 'plain',
+      urgent: false,
+    }))
+    .filter((r) => r.at > now);
+}
+
 /** Readings at the same time share one. What someone prays is private, so no names. */
 function planReadings(db: SyncDb, now: number): Reminder[] {
   const settings = getReminderSettings(db);
@@ -441,6 +462,7 @@ function planAll(db: SyncDb, now: number, canRing: boolean): Reminder[] {
     ...planDues(db, now),
     ...planPapers(db, now),
     ...planBills(db, now),
+    ...planExpenses(db, now),
     ...planReadings(db, now),
     ...planOccasions(db, now),
     ...planWater(db, now, canRing),

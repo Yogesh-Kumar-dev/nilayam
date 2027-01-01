@@ -6,22 +6,22 @@ import { useQuery } from '@/shared/db/use-query';
 import { addDays, formatDay } from '@/shared/lib/dates';
 import { formatRupees } from '@/shared/lib/money';
 import { Button } from '@/shared/ui/button';
-import { Empty } from '@/shared/ui/empty';
 import { Choices } from '@/shared/ui/form';
 import { Text } from '@/shared/ui/text';
 import { GroupTitle, Lines, LinkRow, Tile } from '@/shared/ui/tile';
 
+import { ClosingTile, nameOf } from '../components/closing-tile';
 import { Jar } from '../components/jar';
 import { KindDoors } from '../components/kind-doors';
 import { MonthDays } from '../components/month-days';
 import { Payment } from '../components/payment';
 import type { MoneyKind } from '../constants';
 import { kinds } from '../kinds';
-import { getGrowth, getSummary, type Summary } from '../money';
+import { getClosing, getGrowth, getSummary, type Summary } from '../money';
 import { changeMoneySettings, getMoneySettings, type BudgetView } from '../months';
 
 const VIEWS: readonly { value: BudgetView; label: string }[] = [
-  { value: 'jar', label: 'Jar' },
+  { value: 'jar', label: 'What’s left' },
   { value: 'days', label: 'Day by day' },
 ];
 const FEW = 3;
@@ -36,48 +36,37 @@ type Props = {
 
 export function MonthTab({ today, onKind, onRegulars }: Props) {
   const db = useDb();
-  const { summary, growth, view } = useQuery((d) => {
+  const { summary, growth, view, closing } = useQuery((d) => {
     const found = getSummary(d, today);
     return {
       summary: found,
       view: getMoneySettings(d).view,
+      closing: getClosing(d, today),
       // Only worth asking when there is something to explain.
       growth: found.budget !== null && found.left < 0 ? getGrowth(d, today) : null,
     };
   });
   const { budget, left, kinds: spent, unknown, coming, fixed, everyday } = summary;
 
-  if (budget === null && spent.length === 0 && unknown.length + coming.length === 0) {
-    return (
-      <>
-        <Empty
-          title="Plan the month"
-          text="Set what you want to spend, then watch it go down. You can also just write down expenses."
-          action={{
-            label: 'Set a budget',
-            onPress: () => router.push('/budget'),
-          }}
-        />
-        <View className="px-6">
-          <Button label="Add an expense" onPress={addExpense} />
-        </View>
-      </>
-    );
-  }
-
-  const doors = budget === null ? spent : everyday.kinds;
+  // Day by day counts everything, so what it was for does too.
+  const all = budget === null || view === 'days';
+  const doors = all ? spent : everyday.kinds;
   return (
     <>
-      {budget !== null && (
-        <Choices
-          label="Show the budget as"
-          options={VIEWS}
-          value={view}
-          onChange={(next) => changeMoneySettings(db, { view: next })}
-          wide
-        />
-      )}
-      <Hero summary={summary} view={view} today={today} />
+      <Choices
+        label="What to show"
+        options={VIEWS}
+        value={view}
+        onChange={(next) => changeMoneySettings(db, { view: next })}
+        wide
+      />
+      {closing?.choice === 'ask' && <ClosingTile closing={closing} />}
+      <Hero
+        summary={summary}
+        view={view}
+        today={today}
+        before={closing ? nameOf(closing.month) : 'before'}
+      />
       {budget !== null && fixed.total > 0 && (
         <Tile onPress={onRegulars} accessibilityHint="Shows your regulars">
           <Lines
@@ -116,7 +105,7 @@ export function MonthTab({ today, onKind, onRegulars }: Props) {
           }
         />
       ))}
-      <Button label="Add an expense" main onPress={addExpense} />
+      <Button label="Add an expense" main={budget !== null} onPress={addExpense} />
 
       {budget !== null && left < 0 && (
         <>
@@ -147,8 +136,8 @@ export function MonthTab({ today, onKind, onRegulars }: Props) {
 
       {doors.length > 0 && (
         <>
-          <GroupTitle label={budget === null ? 'Where it went' : 'Everyday spending'} />
-          <KindDoors items={doors} onPress={(kind) => onKind(kind, budget !== null)} />
+          <GroupTitle label={all ? 'Where it went' : 'Everyday spending'} />
+          <KindDoors items={doors} onPress={(kind) => onKind(kind, !all)} />
         </>
       )}
 
@@ -175,63 +164,74 @@ export function MonthTab({ today, onKind, onRegulars }: Props) {
   );
 }
 
-type HeroProps = { summary: Summary; view: BudgetView; today: string };
+type HeroProps = {
+  summary: Summary;
+  view: BudgetView;
+  today: string;
+  /** The month that money was carried from. */
+  before: string;
+};
 
-function Hero({ summary, view, today }: HeroProps) {
-  const { month, budget, carried, spent, left, daysLeft, perDay, everyday } = summary;
+function Hero({ summary, view, today, before }: HeroProps) {
+  const { month, budget, carried, spent, left, daysLeft, everyday } = summary;
   if (budget === null) {
     return (
       <Tile className="gap-3 rounded-3xl p-4">
         <View>
           <Text className="font-display text-[30px] leading-9 text-foreground">
-            {formatRupees(spent)} spent
+            {spent > 0 ? `${formatRupees(spent)} spent` : 'Plan the month'}
           </Text>
-          <Text className="text-body text-muted">Since {formatDay(month.start)}</Text>
+          <Text className="text-body text-muted">
+            {spent > 0
+              ? `Since ${formatDay(month.start)}`
+              : 'Set what you want to spend, then watch it go down'}
+          </Text>
         </View>
-        <Button label="Set a budget" onPress={() => router.push('/budget')} />
+        {view === 'jar' ? (
+          <Jar summary={summary} />
+        ) : (
+          <MonthDays summary={summary} today={today} />
+        )}
+        <Button label="Set a budget" main onPress={() => router.push('/budget')} />
       </Tile>
     );
   }
   const over = left < 0;
+  const byDay = view === 'days';
+  const rest = `${formatRupees(Math.abs(left))} ${over ? 'over' : 'left'}`;
+  const toGo = daysLeft === 1 ? 'last day today' : `${daysLeft} days to go`;
   const note =
-    everyday.budget <= 0
+    everyday.budget < 0
       ? 'Your fixed costs are more than the budget'
-      : everyday.ranOut
-        ? // The jar has the day beside it.
-          view === 'jar'
-          ? null
-          : `It ran out on ${formatDay(everyday.ranOut)}`
-        : everyday.lastsUntil === null
-          ? null
-          : everyday.lastsUntil === month.end
-            ? 'At this pace it lasts the month'
-            : `At this pace it lasts until ${formatDay(everyday.lastsUntil)}`;
+      : left === 0
+        ? 'All spent'
+      : byDay || everyday.lastsUntil === null
+        ? null
+        : everyday.lastsUntil === month.end
+          ? 'At this pace it lasts the month'
+          : `At this pace it lasts until about ${formatDay(everyday.lastsUntil)}`;
   return (
     <Tile className="gap-3 rounded-3xl p-4">
       <View>
         <Text
           accessibilityLiveRegion="polite"
-          className={`font-display text-[30px] leading-9 ${over ? 'text-alert' : 'text-foreground'}`}
+          className={`font-display text-[30px] leading-9 ${over && !byDay ? 'text-alert' : 'text-foreground'}`}
         >
-          {formatRupees(Math.abs(left))} {over ? 'over' : 'left'}
+          {byDay ? `${formatRupees(spent)} spent` : rest}
         </Text>
         <Text className="text-body text-muted">
-          {daysLeft === 1
-            ? 'Today is the last day'
-            : over
-              ? `${daysLeft} days to go, until ${formatDay(month.end)}`
-              : `About ${formatRupees(Math.floor(perDay / 1000) * 1000)} a day until ${formatDay(month.end)}`}
+          {byDay
+            ? `${rest}, ${toGo}`
+            : daysLeft === 1
+              ? 'Today is the last day'
+              : `${toGo}, until ${formatDay(month.end)}`}
         </Text>
       </View>
-      {view === 'jar' ? (
-        <Jar summary={summary} />
-      ) : (
-        <MonthDays summary={summary} today={today} />
-      )}
+      {byDay ? <MonthDays summary={summary} today={today} /> : <Jar summary={summary} />}
       {note && <Text className="font-semibold text-body text-foreground">{note}</Text>}
       {carried > 0 && (
         <Text className="text-sub text-muted">
-          With {formatRupees(carried)} left over from before
+          With {formatRupees(carried)} left over from {before}
         </Text>
       )}
     </Tile>

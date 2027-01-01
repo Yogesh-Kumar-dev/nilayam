@@ -8,9 +8,8 @@ import {
   getSpent,
   getSummary,
   saveExpense,
-  setBudget,
-} from '@/features/money/money';
-import { changeMoneySettings, getMoneySettings, monthAfter, monthBefore, monthOf } from '@/features/money/months';
+  setBudget, getClosing } from '@/features/money/money';
+import { answerLeftover, changeMoneySettings, getMoneySettings, monthAfter, monthBefore, monthOf } from '@/features/money/months';
 import {
   couldChangePast,
   daysOf,
@@ -28,6 +27,8 @@ import {
 import { planReminders } from '@/features/reminders/plan';
 import { timeOn } from '@/shared/lib/dates';
 import { formatShort, parseRupees, toRupeeText } from '@/shared/lib/money';
+
+import { setValue } from '@/shared/db/values';
 
 import { createTestDb } from './db';
 
@@ -99,7 +100,6 @@ describe('the budget', () => {
     expect(s.kept).toBe(19 * 6000 + 99_900);
     expect(s.left).toBe(2_500_000 - s.spent - s.kept);
     expect(s.daysLeft).toBe(20);
-    expect(s.perDay).toBe(Math.floor(s.left / 20));
     expect(s.kinds).toEqual([
       { kind: 'eating', amount: 85_000 },
       { kind: 'groceries', amount: 72_000 },
@@ -134,11 +134,56 @@ describe('the budget', () => {
     spend(300, '2026-11-20');
     spend(1500, '2026-12-05');
     expect(getSummary(db, TODAY).carried).toBe(0);
-    changeMoneySettings(db, { carry: true });
+    changeMoneySettings(db, { leftover: 'carry' });
     // November leaves 700, so December has 1700 and leaves 200.
     expect(getSummary(db, TODAY)).toMatchObject({ carried: 200, left: 1200 });
     spend(9000, '2026-12-06');
     expect(getSummary(db, TODAY).carried).toBe(0);
+  });
+
+  it('asks about what last month left, and takes the answer', () => {
+    const dec = monthBefore(JAN, 1);
+    setBudget(db, dec, 1000, false);
+    spend(300, '2026-12-05');
+    const closing = () => getClosing(db, TODAY);
+    expect(closing()).toEqual({ month: dec, left: 700, choice: 'ask', unknown: [], recorded: true });
+    // Until then the month starts fresh.
+    expect(getSummary(db, TODAY)).toMatchObject({ carried: 0, left: 1000 });
+    answerLeftover(db, dec, 'carry');
+    expect(closing()?.choice).toBe('carry');
+    expect(getSummary(db, TODAY)).toMatchObject({ carried: 700, left: 1700 });
+    // One found later still counts.
+    spend(200, '2026-12-30');
+    expect(getSummary(db, TODAY).carried).toBe(500);
+    answerLeftover(db, dec, 'fresh');
+    expect(getSummary(db, TODAY).carried).toBe(0);
+    // It is only for that month.
+    expect(getClosing(db, '2027-02-03')).toMatchObject({ month: JAN, left: 1000, choice: 'ask' });
+    spend(5000, '2026-12-31');
+    expect(closing()).toBeNull();
+  });
+
+  it('says when what was left can’t be trusted', () => {
+    setBudget(db, monthBefore(JAN, 1), 100_000, false);
+    saveRegular(
+      db,
+      regular({ name: 'Electricity', unit: 'month', startsOn: '2026-12-10', fixed: false }),
+      '2026-12-01',
+    );
+    expect(getClosing(db, TODAY)).toMatchObject({ unknown: ['Electricity'], recorded: false });
+  });
+
+  it('has nothing to ask in the first month, or without a budget', () => {
+    expect(getClosing(db, TODAY)).toBeNull();
+    setBudget(db, JAN, 1000, false);
+    expect(getClosing(db, TODAY)).toBeNull();
+  });
+
+  it('keeps adding on for someone who chose that before it could ask', () => {
+    setValue(db, 'money', { startDay: 1, carry: true });
+    expect(getMoneySettings(db).leftover).toBe('carry');
+    setValue(db, 'money', { startDay: 1, carry: false });
+    expect(getMoneySettings(db)).toMatchObject({ leftover: 'ask', remind: true, remindAt: 1260 });
   });
 
   it('has nothing to say without one', () => {
@@ -171,21 +216,27 @@ describe('everyday money', () => {
     expect(everyday.budget).toBe(6_000_000 - fixed.total);
     expect(everyday.budget - everyday.spent).toBe(left);
     expect(everyday.kinds).toEqual([{ kind: 'eating', amount: 500_000 }]);
-    expect(everyday.days).toHaveLength(31);
-    expect(everyday.days[2]).toMatchObject({ day: '2027-01-03', amount: 500_000 });
-    expect(everyday.evenPace).toBeCloseTo(19 / 31);
-    expect(everyday.daily).toBe(Math.floor(everyday.budget / 31));
+    // Each day has everything, with the rent and the milk.
+    const { days, spent } = of();
+    expect(days).toHaveLength(31);
+    expect(days[0]).toMatchObject({ day: '2027-01-01', amount: 2_506_000 });
+    expect(days[2]).toMatchObject({ day: '2027-01-03', amount: 506_000 });
+    expect(days.reduce((sum, d) => sum + d.amount, 0)).toBe(spent);
   });
 
   it('says how long it lasts, once there is enough to go by', () => {
     setBudget(db, JAN, 2_000_000, false);
-    expect(of().everyday.lastsUntil).toBe(JAN.end);
+    // Nothing written down says nothing.
+    expect(of().everyday.lastsUntil).toBeNull();
     spend(400_000, '2027-01-02');
     expect(of('2027-01-04').everyday.lastsUntil).toBeNull();
     expect(of().everyday.lastsUntil).toBe(JAN.end);
     spend(800_000, '2027-01-12');
     // 1000 a day, with 8000 left.
     expect(of().everyday.lastsUntil).toBe('2027-01-20');
+    // All of it, and no more.
+    spend(800_000, '2027-01-12');
+    expect(of()).toMatchObject({ left: 0, everyday: { lastsUntil: null, ranOut: null } });
   });
 
   it('knows the day it ran out', () => {
@@ -200,14 +251,13 @@ describe('everyday money', () => {
     plan();
     setBudget(db, JAN, 1_000_000, false);
     expect(of().everyday.budget).toBeLessThan(0);
-    expect(of().everyday.daily).toBe(0);
   });
 
   it('remembers how it was shown', () => {
     expect(getMoneySettings(db).view).toBe('jar');
-    changeMoneySettings(db, { carry: true });
+    changeMoneySettings(db, { leftover: 'carry' });
     changeMoneySettings(db, { view: 'days' });
-    expect(getMoneySettings(db)).toEqual({ startDay: 1, carry: true, view: 'days' });
+    expect(getMoneySettings(db)).toMatchObject({ startDay: 1, leftover: 'carry', view: 'days' });
   });
 });
 

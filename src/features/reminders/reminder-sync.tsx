@@ -39,6 +39,8 @@ export function ReminderSync() {
         router.navigate({ pathname: '/household', params: { tab, from: response.id } });
       } else if (response.id.startsWith('paper:')) {
         router.navigate({ pathname: '/digital', params: { tab: 'passwords', from: response.id } });
+      } else if (response.id.startsWith('expenses:')) {
+        router.navigate('/expense');
       } else if (response.id.startsWith('bill:')) {
         router.navigate({ pathname: '/money', params: { tab: 'month', from: response.id } });
       } else {
