@@ -12,6 +12,8 @@ const colors = {
   alert: '#9A2A12',
   /** Behind a warning to read first. */
   caution: '#FCEBC3',
+  /** Money that went over, always beside words that say so. */
+  over: '#F0958E',
   /** A window with its light on. */
   lit: '#F6BE4B',
   /** Light from an open door. */

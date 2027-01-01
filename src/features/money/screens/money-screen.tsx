@@ -19,6 +19,7 @@ export function MoneyScreen() {
   const [tab, setTab] = useState<Tab>('month');
   /** Set by tapping where the money went. */
   const [kind, setKind] = useState<MoneyKind | null>(null);
+  const [everyday, setEveryday] = useState(false);
 
   // Tapping "How much was it?" opens this month, where it is asked.
   const [handled, setHandled] = useState(from);
@@ -47,13 +48,23 @@ export function MoneyScreen() {
         <MonthTab
           key={today}
           today={today}
-          onKind={(chosen) => {
+          onRegulars={() => setTab('regulars')}
+          onKind={(chosen, withoutRegulars) => {
             setKind(chosen);
+            setEveryday(withoutRegulars);
             setTab('expenses');
           }}
         />
       )}
-      {tab === 'expenses' && <ExpensesTab key={today} today={today} kind={kind} onKind={setKind} />}
+      {tab === 'expenses' && (
+        <ExpensesTab
+          key={today}
+          today={today}
+          kind={kind}
+          everyday={everyday}
+          onKind={setKind}
+        />
+      )}
       {tab === 'regulars' && <RegularsTab key={today} today={today} />}
     </RoomsScreen>
   );

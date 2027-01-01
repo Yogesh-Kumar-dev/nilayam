@@ -1,43 +1,51 @@
 import { router } from 'expo-router';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { View } from 'react-native';
 
+import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { addDays, formatDay } from '@/shared/lib/dates';
 import { formatRupees } from '@/shared/lib/money';
-import { colors } from '@/shared/theme/colors';
-import { useRoom } from '@/shared/theme/room';
 import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
-import { IconDoor } from '@/shared/ui/icon-door';
+import { Choices } from '@/shared/ui/form';
 import { Text } from '@/shared/ui/text';
 import { GroupTitle, Lines, LinkRow, Tile } from '@/shared/ui/tile';
-import { Windows } from '@/shared/ui/windows';
 
+import { Jar } from '../components/jar';
+import { KindDoors } from '../components/kind-doors';
+import { MonthDays } from '../components/month-days';
 import { Payment } from '../components/payment';
 import type { MoneyKind } from '../constants';
 import { kinds } from '../kinds';
 import { getGrowth, getSummary, type Summary } from '../money';
+import { changeMoneySettings, getMoneySettings, type BudgetView } from '../months';
 
-const PANES = 20;
-const GAP = 7;
-/** What is around the windows: the page's edges and the tile's. */
-const EDGES = 64;
-const MAX_WIDTH = 480;
+const VIEWS: readonly { value: BudgetView; label: string }[] = [
+  { value: 'jar', label: 'Jar' },
+  { value: 'days', label: 'Day by day' },
+];
 const FEW = 3;
 const addExpense = () => router.push('/expense');
 
-type Props = { today: string; onKind: (kind: MoneyKind) => void };
+type Props = {
+  today: string;
+  /** Shows what it was. `everyday` leaves regulars out, as the doors do. */
+  onKind: (kind: MoneyKind, everyday: boolean) => void;
+  onRegulars: () => void;
+};
 
-export function MonthTab({ today, onKind }: Props) {
-  const { summary, growth } = useQuery((d) => {
+export function MonthTab({ today, onKind, onRegulars }: Props) {
+  const db = useDb();
+  const { summary, growth, view } = useQuery((d) => {
     const found = getSummary(d, today);
     return {
       summary: found,
+      view: getMoneySettings(d).view,
       // Only worth asking when there is something to explain.
       growth: found.budget !== null && found.left < 0 ? getGrowth(d, today) : null,
     };
   });
-  const { budget, left, kinds: spent, unknown, coming } = summary;
+  const { budget, left, kinds: spent, unknown, coming, fixed, everyday } = summary;
 
   if (budget === null && spent.length === 0 && unknown.length + coming.length === 0) {
     return (
@@ -57,10 +65,34 @@ export function MonthTab({ today, onKind }: Props) {
     );
   }
 
-  const most = spent[0]?.amount ?? 1;
+  const doors = budget === null ? spent : everyday.kinds;
   return (
     <>
-      <Hero summary={summary} />
+      {budget !== null && (
+        <Choices
+          label="Show the budget as"
+          options={VIEWS}
+          value={view}
+          onChange={(next) => changeMoneySettings(db, { view: next })}
+          wide
+        />
+      )}
+      <Hero summary={summary} view={view} today={today} />
+      {budget !== null && fixed.total > 0 && (
+        <Tile onPress={onRegulars} accessibilityHint="Shows your regulars">
+          <Lines
+            title="Fixed this month"
+            lines={[
+              fixed.coming > 0
+                ? `${formatRupees(fixed.paid)} paid, ${formatRupees(fixed.coming)} to come`
+                : 'All paid',
+            ]}
+          />
+          <Text className="font-semibold text-title text-foreground">
+            {formatRupees(fixed.total)}
+          </Text>
+        </Tile>
+      )}
       {unknown.map(({ regular, day, amount }) => (
         <Payment
           key={`${regular.id}:${day}`}
@@ -89,7 +121,7 @@ export function MonthTab({ today, onKind }: Props) {
       {budget !== null && left < 0 && (
         <>
           {growth && (
-            <Tile onPress={() => onKind(growth.kind)}>
+            <Tile onPress={() => onKind(growth.kind, false)}>
               <Lines
                 title="What changed most?"
                 lines={[
@@ -113,16 +145,12 @@ export function MonthTab({ today, onKind }: Props) {
         </>
       )}
 
-      {spent.length > 0 && <GroupTitle label="Where it went" />}
-      {spent.map(({ kind, amount }) => (
-        <KindBar
-          key={kind}
-          kind={kind}
-          amount={amount}
-          share={amount / most}
-          onPress={() => onKind(kind)}
-        />
-      ))}
+      {doors.length > 0 && (
+        <>
+          <GroupTitle label={budget === null ? 'Where it went' : 'Everyday spending'} />
+          <KindDoors items={doors} onPress={(kind) => onKind(kind, budget !== null)} />
+        </>
+      )}
 
       {coming.length > 0 && <GroupTitle label="Coming up" />}
       {coming.slice(0, FEW).map(({ regular, day, amount }) => (
@@ -147,9 +175,10 @@ export function MonthTab({ today, onKind }: Props) {
   );
 }
 
-function Hero({ summary }: { summary: Summary }) {
-  const { month, budget, carried, spent, kept, left, daysLeft, perDay } = summary;
-  const room = Math.min(useWindowDimensions().width, MAX_WIDTH) - EDGES;
+type HeroProps = { summary: Summary; view: BudgetView; today: string };
+
+function Hero({ summary, view, today }: HeroProps) {
+  const { month, budget, carried, spent, left, daysLeft, perDay, everyday } = summary;
   if (budget === null) {
     return (
       <Tile className="gap-3 rounded-3xl p-4">
@@ -163,10 +192,20 @@ function Hero({ summary }: { summary: Summary }) {
       </Tile>
     );
   }
-  const whole = budget + carried;
-  // The last light stays on until it is really gone.
-  const lit = left <= 0 ? 0 : Math.max(1, Math.round((left / whole) * PANES));
   const over = left < 0;
+  const note =
+    everyday.budget <= 0
+      ? 'Your fixed costs are more than the budget'
+      : everyday.ranOut
+        ? // The jar has the day beside it.
+          view === 'jar'
+          ? null
+          : `It ran out on ${formatDay(everyday.ranOut)}`
+        : everyday.lastsUntil === null
+          ? null
+          : everyday.lastsUntil === month.end
+            ? 'At this pace it lasts the month'
+            : `At this pace it lasts until ${formatDay(everyday.lastsUntil)}`;
   return (
     <Tile className="gap-3 rounded-3xl p-4">
       <View>
@@ -184,70 +223,17 @@ function Hero({ summary }: { summary: Summary }) {
               : `About ${formatRupees(Math.floor(perDay / 1000) * 1000)} a day until ${formatDay(month.end)}`}
         </Text>
       </View>
-      <View aria-hidden className="gap-1.5">
-        {[0, PANES / 2].map((from) => (
-          <Windows
-            key={from}
-            count={PANES / 2}
-            lit={Math.max(0, lit - from)}
-            width={(room - GAP * (PANES / 2 - 1)) / (PANES / 2)}
-            height={32}
-            gap={GAP}
-          />
-        ))}
-      </View>
-      <View>
-        <Sum label="Budget" amount={formatRupees(budget)} />
-        {carried > 0 && <Sum label="Left over from before" amount={`+ ${formatRupees(carried)}`} />}
-        <Sum label="Spent so far" amount={`− ${formatRupees(spent)}`} />
-        {kept > 0 && <Sum label="Kept for regulars" amount={`− ${formatRupees(kept)}`} />}
-      </View>
+      {view === 'jar' ? (
+        <Jar summary={summary} />
+      ) : (
+        <MonthDays summary={summary} today={today} />
+      )}
+      {note && <Text className="font-semibold text-body text-foreground">{note}</Text>}
+      {carried > 0 && (
+        <Text className="text-sub text-muted">
+          With {formatRupees(carried)} left over from before
+        </Text>
+      )}
     </Tile>
-  );
-}
-
-const Sum = ({ label, amount }: { label: string; amount: string }) => (
-  <View className="flex-row justify-between">
-    <Text className="text-body text-foreground">{label}</Text>
-    <Text className="text-body text-foreground">{amount}</Text>
-  </View>
-);
-
-type BarProps = {
-  kind: MoneyKind;
-  amount: number;
-  share: number;
-  onPress: () => void;
-};
-
-function KindBar({ kind, amount, share, onPress }: BarProps) {
-  const { accent, tint } = useRoom();
-  const { label, icon, color } = kinds[kind];
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${formatRupees(amount)}`}
-      accessibilityHint="Lists what it was"
-      onPress={onPress}
-      className="min-h-12 flex-row items-center gap-3 active:opacity-60"
-    >
-      <IconDoor icon={icon} color={color} size={38} />
-      <View className="flex-1 gap-1">
-        <View className="flex-row justify-between">
-          <Text className="font-semibold text-body text-foreground">{label}</Text>
-          <Text className="text-body text-foreground">{formatRupees(amount)}</Text>
-        </View>
-        <View className="h-[9px] overflow-hidden rounded-full" style={{ backgroundColor: tint }}>
-          <View
-            className="h-full rounded-full"
-            style={{
-              width: `${Math.max(3, share * 100)}%`,
-              backgroundColor: accent,
-              borderColor: colors.foreground,
-            }}
-          />
-        </View>
-      </View>
-    </Pressable>
   );
 }

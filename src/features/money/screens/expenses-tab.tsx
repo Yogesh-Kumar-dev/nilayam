@@ -37,10 +37,12 @@ function dayName(day: string, today: string): string {
 type Props = {
   today: string;
   kind: MoneyKind | null;
+  /** With a kind, leaves regulars out. */
+  everyday: boolean;
   onKind: (kind: MoneyKind | null) => void;
 };
 
-export function ExpensesTab({ today, kind, onKind }: Props) {
+export function ExpensesTab({ today, kind, everyday, onKind }: Props) {
   const [anchor, setAnchor] = useState(today);
   // A new month is a new list: a query only runs again when the data changes.
   return (
@@ -50,6 +52,7 @@ export function ExpensesTab({ today, kind, onKind }: Props) {
       onMove={setAnchor}
       today={today}
       kind={kind}
+      everyday={everyday}
       onKind={onKind}
     />
   );
@@ -57,7 +60,7 @@ export function ExpensesTab({ today, kind, onKind }: Props) {
 
 type MonthProps = Props & { anchor: string; onMove: (day: string) => void };
 
-function Month({ anchor, onMove, today, kind, onKind }: MonthProps) {
+function Month({ anchor, onMove, today, kind, everyday, onKind }: MonthProps) {
   const { month, startDay, all } = useQuery((d) => {
     const settings = getMoneySettings(d);
     const found = monthOf(anchor, settings.startDay);
@@ -68,7 +71,9 @@ function Month({ anchor, onMove, today, kind, onKind }: MonthProps) {
       all: getSpent(d, found.start, to),
     };
   });
-  const items = kind ? all.filter((i) => i.kind === kind) : all;
+  const items = kind
+    ? all.filter((i) => i.kind === kind && !(everyday && i.from === 'regular'))
+    : all;
   const title =
     startDay === 1
       ? formatMonth(month.start)
@@ -100,7 +105,7 @@ function Month({ anchor, onMove, today, kind, onKind }: MonthProps) {
       {kind && (
         <View className="flex-row">
           <Chip
-            label={`Only ${kinds[kind].label.toLowerCase()}`}
+            label={`Only ${kinds[kind].label.toLowerCase()}${everyday ? ', without regulars' : ''}`}
             on
             role="checkbox"
             onPress={() => onKind(null)}
