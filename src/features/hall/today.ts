@@ -4,6 +4,7 @@ import { getDoses } from '@/features/health/medicines';
 import { getChores, type ChoreNow } from '@/features/household/chores';
 import { describeYears, getUpcoming } from '@/features/household/dates';
 import { getAllDues, whenDue, willRenew } from '@/features/household/things';
+import { isTimeToSend } from '@/features/meals/plan/menu';
 import { getWeek, type PlannedPlace } from '@/features/meals/plan/plans';
 import { getNotes, getTable, type Table } from '@/features/meals/table';
 import { daysOf, getRegulars } from '@/features/money/regulars';
@@ -20,6 +21,7 @@ import {
   timeOn,
   weekdayOf,
 } from '@/shared/lib/dates';
+import { getCooks } from '@/shared/profile/cook';
 import { getDiet } from '@/shared/profile/diet';
 import type { RoomName } from '@/shared/theme/colors';
 import type { IconName } from '@/shared/ui/icon';
@@ -60,8 +62,10 @@ export type Soon = {
     | { pathname: '/digital' };
 };
 export type Hall = {
-  /** `none` while no week is planned. Null when there is nothing left to eat until tomorrow night. */
+  /** `none` while no week is planned. Null for someone who doesn't cook, and when there is nothing left to eat until tomorrow night. */
   meal: NextMeal | 'none' | null;
+  /** Today's meals are planned, and the family hasn't been told yet. */
+  send: boolean;
   medicines: Medicines | null;
   chores: ChoreNow[];
   water: boolean;
@@ -221,8 +225,11 @@ export function describeAway(days: number, today: string): string {
  */
 export function getHall(db: SyncDb, now: number): Hall {
   const today = dayKey(new Date(now));
+  const cooks = getCooks(db);
+  const table = getTable(db, getDiet(db));
   return {
-    meal: nextMeal(db, today, minuteOf(now)),
+    meal: cooks ? nextMeal(db, today, minuteOf(now), table) : null,
+    send: cooks && isTimeToSend(db, today, minuteOf(now), table),
     medicines: nextMedicines(db, today, now),
     chores: getChores(db, now).filter((c) => ['doing', 'late', 'due'].includes(c.state)),
     // Only for those who use it.

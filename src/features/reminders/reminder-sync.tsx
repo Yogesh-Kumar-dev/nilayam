@@ -20,10 +20,12 @@ export function ReminderSync() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const sync = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => void syncReminders(db).catch(() => {}), WAIT_MS);
+      timer = setTimeout(() => {
+        void syncReminders(db).catch(() => {});
+        void setUpShortcuts(db).catch(() => {});
+      }, WAIT_MS);
     };
     sync();
-    void setUpShortcuts().catch(() => {});
     const changes = addDatabaseChangeListener(sync);
     const appState = AppState.addEventListener('change', (state) => state === 'active' && sync());
     const stopAnswers = onAnswer(() => void syncReminders(db).catch(() => {}));
@@ -41,6 +43,8 @@ export function ReminderSync() {
         router.navigate({ pathname: '/digital', params: { tab: 'passwords', from: response.id } });
       } else if (response.id.startsWith('expenses:')) {
         router.navigate('/expense');
+      } else if (response.id.startsWith('meals:')) {
+        router.navigate('/send-meals');
       } else if (response.id.startsWith('bill:')) {
         router.navigate({ pathname: '/money', params: { tab: 'month', from: response.id } });
       } else {

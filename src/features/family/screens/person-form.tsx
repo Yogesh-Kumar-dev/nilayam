@@ -14,6 +14,7 @@ import { useDb } from '@/shared/db/provider';
 import { readDay, typeDay } from '@/shared/lib/typed-date';
 import { useToday } from '@/shared/lib/use-today';
 import { askToNotify } from '@/shared/notifications/device';
+import { getCooks } from '@/shared/profile/cook';
 import { Button } from '@/shared/ui/button';
 import { Chip } from '@/shared/ui/chip';
 import { DayField } from '@/shared/ui/day-field';
@@ -82,6 +83,7 @@ export function PersonForm({ id, contact }: Props) {
   const birth = dates.find((d) => d.kind === 'birthday');
   const [born, setBorn] = useState(birth ? typeDay(birth) : '');
   const [eater] = useState(() => (existing === undefined ? undefined : getEater(db, existing)));
+  const [cooks] = useState(() => getCooks(db));
   const [atHome, setAtHome] = useState(eater?.atHome ?? false);
   const [visits, setVisits] = useState(eater?.visits ?? false);
   const [away, setAway] = useState(eater?.away ?? false);
@@ -384,8 +386,9 @@ export function PersonForm({ id, contact }: Props) {
         onChange={setBorn}
         years={years}
       />
-      {me && tiffinRow}
-      {!me && !passed && (
+      {/* Who eats what is only for who cooks. */}
+      {me && cooks && tiffinRow}
+      {!me && !passed && cooks && (
         <ToggleRow
           label="Lives with us"
           detail={
@@ -395,7 +398,7 @@ export function PersonForm({ id, contact }: Props) {
           onChange={setAtHome}
         />
       )}
-      {!me && !passed && atHome && (
+      {!me && !passed && cooks && atHome && (
         <>
           <Section label={`What ${they === 'they' ? 'do' : 'does'} ${they} eat?`}>
             <Wrap>

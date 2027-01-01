@@ -9,6 +9,7 @@ import { Platform } from 'react-native';
 import { seedMeals } from '@/features/meals/seed';
 
 import { finishRestore } from '@/shared/backup/restored';
+import { startWelcome } from '@/shared/profile/welcome';
 
 import migrations from '../../../drizzle/migrations';
 import * as schema from './schema';
@@ -63,7 +64,10 @@ async function prepare(): Promise<Db> {
   client.execSync('PRAGMA journal_mode = WAL');
   client.execSync('PRAGMA foreign_keys = ON');
   const db = createDb(client);
+  // Before the tables are made, a new database has none.
+  const fresh = !client.getFirstSync("SELECT 1 FROM sqlite_master WHERE name = 'app_meta'");
   await migrate(db, migrations);
+  if (fresh) startWelcome(db);
   seedMeals(db);
   return db;
 }

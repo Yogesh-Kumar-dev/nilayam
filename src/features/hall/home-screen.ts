@@ -8,6 +8,7 @@ import type { SyncDb } from '@/shared/db/types';
 import { isWidgetUsed, setShortcuts, setWidget } from '@/shared/home/device';
 import type { Shortcut, WidgetView } from '@/shared/home/types';
 import { addDays, dayKey, formatTime, minuteOf, timeOn } from '@/shared/lib/dates';
+import { getCooks } from '@/shared/profile/cook';
 import { getDiet } from '@/shared/profile/diet';
 import { colors, rooms } from '@/shared/theme/colors';
 import { iconPaths } from '@/shared/ui/icon-paths';
@@ -47,6 +48,7 @@ const shortcuts: Shortcut[] = [
  * the phone can see it, so it has meals and water only, and never medicines or money.
  */
 export function planWidget(db: SyncDb, now: number): WidgetView[] {
+  const cooks = getCooks(db);
   const table = getTable(db, getDiet(db));
   const names = getNames(db);
   const water = getWaterSettings(db);
@@ -72,9 +74,11 @@ export function planWidget(db: SyncDb, now: number): WidgetView[] {
     );
     return {
       from: at,
-      url: 'nilayam://meals',
+      url: cooks ? 'nilayam://meals' : 'nilayam://',
       back: rooms.meals.tint,
-      lines: wordsFor(nextMeal(db, day, minuteOf(at), table), names),
+      lines: cooks
+        ? wordsFor(nextMeal(db, day, minuteOf(at), table), names)
+        : [title('Nilayam'), { text: 'Tap to see what’s next' }],
       // Only for those who use it.
       ...((water.remind || countGlasses(db, today) > 0) && {
         foot: { counts, button: 'I drank one', id: `water:widget:${day}`, answer: 'drank' },
@@ -107,7 +111,14 @@ function wordsFor(meal: ReturnType<typeof nextMeal>, names: ReturnType<typeof ge
   return [{ text: when }, title(instead.title), { text: instead.detail ?? '' }];
 }
 
-export const setUpShortcuts = () => setShortcuts(shortcuts);
+let hadMeals: boolean | undefined;
+/** Meals is only there for someone who cooks. Does nothing until that changes. */
+export async function setUpShortcuts(db: SyncDb) {
+  const cooks = getCooks(db);
+  if (cooks === hadMeals) return;
+  hadMeals = cooks;
+  await setShortcuts(shortcuts.filter((s) => s.id !== 'meals' || cooks));
+}
 
 /** Does nothing while the widget isn't on the home screen. */
 export async function syncWidget(db: SyncDb) {

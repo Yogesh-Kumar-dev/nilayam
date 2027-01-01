@@ -12,6 +12,8 @@ import { getChores, nextAfter, type Chore } from '@/features/household/chores';
 import { DUE_NOTICES, NOTICES } from '@/features/household/constants';
 import { describeYears, getShownDates, nextOn } from '@/features/household/dates';
 import { getAllDues, willRenew } from '@/features/household/things';
+import { getMenu, getSendSettings, isSent } from '@/features/meals/plan/menu';
+import { getTable } from '@/features/meals/table';
 import { getSetBudget } from '@/features/money/money';
 import { getMoneySettings, monthOf } from '@/features/money/months';
 import { daysOf, getRegulars } from '@/features/money/regulars';
@@ -20,6 +22,8 @@ import type { SyncDb } from '@/shared/db/types';
 import type { AlarmButton, AlarmKind, AlarmPlan, RingMode } from '@/shared/alarms/types';
 import { addDays, dayKey, formatSpan, formatTime, minuteOf, timeOn } from '@/shared/lib/dates';
 import type { Reminder } from '@/shared/notifications/types';
+import { getCooks } from '@/shared/profile/cook';
+import { getDiet } from '@/shared/profile/diet';
 
 import type { Ring } from './constants';
 import { getReminderSettings, getWaterSettings, type ReminderSettings } from './settings';
@@ -37,6 +41,7 @@ const DUE_MINUTE = 9 * 60;
 const BILL_DAYS = 60;
 const MAX_BILL_REMINDERS = 30;
 const EXPENSE_DAYS = 30;
+const MEAL_DAYS = 14;
 const READING_DAYS = 14;
 const GIFT_DAYS = 14;
 const CHORE_DAYS = 60;
@@ -304,6 +309,25 @@ function planExpenses(db: SyncDb, now: number): Reminder[] {
     .filter((r) => r.at > now);
 }
 
+/** For the cook, on mornings with something planned that hasn't been sent yet. */
+function planMeals(db: SyncDb, now: number): Reminder[] {
+  const { remind, remindAt } = getSendSettings(db);
+  if (!remind || !getCooks(db)) return [];
+  const today = dayKey(new Date(now));
+  const table = getTable(db, getDiet(db));
+  return Array.from({ length: MEAL_DAYS }, (_, i) => addDays(today, i))
+    .filter((day) => timeOn(day, remindAt) > now && !isSent(db, day))
+    .filter((day) => getMenu(db, day, table).meals.length > 0)
+    .map((day): Reminder => ({
+      id: `meals:${day}`,
+      at: timeOn(day, remindAt),
+      title: 'Send today’s meals to your family',
+      body: 'The picture is ready',
+      category: 'plain',
+      urgent: false,
+    }));
+}
+
 /** Readings at the same time share one. What someone prays is private, so no names. */
 function planReadings(db: SyncDb, now: number): Reminder[] {
   const settings = getReminderSettings(db);
@@ -463,6 +487,7 @@ function planAll(db: SyncDb, now: number, canRing: boolean): Reminder[] {
     ...planPapers(db, now),
     ...planBills(db, now),
     ...planExpenses(db, now),
+    ...planMeals(db, now),
     ...planReadings(db, now),
     ...planOccasions(db, now),
     ...planWater(db, now, canRing),

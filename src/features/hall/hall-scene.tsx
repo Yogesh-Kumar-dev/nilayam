@@ -39,7 +39,7 @@ const Niche = () => (
   </G>
 );
 
-type Props = { name: string; deity: DeityName; width: number; top: number };
+type Props = { /** Empty until the house has one. */ name: string; deity: DeityName; width: number; top: number };
 
 /** Where you come in, seen from the front door. */
 export function HallScene({ name, deity, width, top }: Props) {
@@ -49,8 +49,9 @@ export function HallScene({ name, deity, width, top }: Props) {
   return (
     <View className="overflow-hidden bg-background" style={{ height: GRID.height * scale + top }}>
       <Scene
-        module="Nilayam"
-        names={[name]}
+        // Once the house has a name, it says Nilayam itself.
+        module={name ? 'Home' : 'Nilayam'}
+        names={[name || 'Home']}
         index={0}
         object={<Niche />}
         width={width}
