@@ -108,11 +108,11 @@ describe('the family', () => {
   it('has one name for the house', () => {
     expect(callFamily(getFamilyName(db))).toBe('The family house');
     setFamilyName(db, '  Rao ');
-    expect(callFamily(getFamilyName(db))).toBe('Rao family');
+    expect(callFamily(getFamilyName(db))).toBe('Rao Nilayam');
     expect(['Rao Family', 'Sri Nilayam', 'రావు'].map(callFamily)).toEqual([
       'Rao Family',
       'Sri Nilayam',
-      'రావు family',
+      'రావు నిలయం',
     ]);
     setFamilyName(db, '');
     expect(getFamilyName(db)).toBe('');

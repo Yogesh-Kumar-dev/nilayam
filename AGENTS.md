@@ -3,6 +3,8 @@
 - Each module lives in `src/features/<name>` with its own tables, queries, seed and screens. `src/app` holds routes only.
 - Nilayam means home, and each module is a room. The bottom bar holds modules only. The app opens in the hall (`features/hall`, the `/` route), which has no tab: the small lavender door in every room's corner (`HallDoor`) leads back to it and is never shown open, and Settings is in there. A module's parts are the rooms inside its `RoomsScreen`: side doors at the top, a slim row of doors once scrolled. Focused tasks and forms are routes of their own on a `TaskScreen`, without either.
 - The hall shows only what needs someone now or this week, read from the modules by `getHall`. It has no tables, no charts, no totals and no shortcuts to modules. Medicines, papers and readings are never named there.
+- A new home starts at `/welcome`: a name, a family name and whether they cook. Ask nothing else there. Only a new database is asked (`startWelcome`), never someone who has used Nilayam or restored a backup.
+- Every module is there for everyone but Meals, which is for who cooks (`getCooks`). Turning it off hides it and deletes nothing. Anything that leads to Meals from outside it checks that first.
 - `RoomsScreen` does the scrolling, so a tab returns its parts without a `ScrollView`.
 - Colours come from `src/shared/theme/colors.js`. Never hard-code one in a screen. Food and wall drawings are the exception. Take a room's own colours from `useRoom`.
 - The look: coloured walls, white floor, things on pale `Tile`s, one dark main `Button` for each task, arches for doors, days and dates. `Windows` light up for progress, always beside words that say the same.
@@ -23,7 +25,7 @@
 - Alarms are reminders with an `alarm` in the plan. `modules/alarm` rings them with Nilayam closed, repeats them and asks the check-back. Its choices live in `AlarmRules.kt`, which has its own tests. An alarm can carry the path of its own `sound`, `picture` and vibration `pattern`, so those can change without a build.
 - `modules/home` draws the home screen widget and the shortcuts on the app's icon. Everything they say or show comes from `hall/home-screen.ts`, so change them there and not in Kotlin. Anyone who picks up the phone can see the widget, so it never has medicines, money or papers.
 - Another app can share photos and PDFs here. `expo-sharing` opens `/expo-sharing`, which asks where the paper goes.
-- `expo-audio`, `expo-speech`, `expo-localization` and `react-native-view-shot` are installed for later, so using them doesn't need a build. Recording is off, and so is the microphone permission.
+- `expo-audio`, `expo-speech` and `expo-localization` are installed for later, so using them doesn't need a build. Recording is off, and so is the microphone permission.
 - Answers to an alarm wait on the phone until `applyAnswer` writes them down, at the time they were given. The same one can come twice, so it must change nothing the second time.
 - Everything an alarm needs must be in the plan already. JavaScript doesn't run until someone answers.
 - The alarm screen can show over a locked phone, and nothing else may. Leave it through `closeIfLocked`, and never put a name on it that `showNames` hides.
@@ -69,6 +71,7 @@
 - A meal leads with one dish, and `more` has what else is cooked, up to `MAX_DISHES`. Go through `dishesOf` for all of them: `mealKey` is only the first. Filling plans one, and the person adds the rest. Every dish and side is always drawn: `thaliParts` makes the bowls smaller until they all fit, and never leaves one off.
 - Dinner is the same as lunch unless someone chooses another. That isn't written down: `readWeek` gives an empty dinner the lunch of that day, with `sameAsLunch`, so it follows when lunch changes. Filling leaves those alone. It doesn't apply when everyone has tiffin at night.
 - A mealtime without a dish is one of two things. With no entry it isn't decided, and filling can use it. With `off` nobody is cooking: that is a decision, so nothing fills it or offers a swap. Never ask why.
+- A day's meals go to the family as a picture, `MenuPicture`, through `sendPicture`. It ends up in a group, so allergies, who doesn't eat what and fasting are never on it, and a meal not decided yet is left out. `plan/menu.ts` keeps which days were sent, so the hall and the morning reminder stop asking.
 - Nothing changes a planned meal by itself, and offers to swap start from today. A past day can still be put right by hand.
 - Meals reminds and the cook decides. Say who a dish isn't for and who is allergic, but never pick a dish for someone, block a swap or ask why. A dish one person can't have stays for the others, with a note.
 - Socials are what someone typed. Nilayam opens the page and never signs in or fetches it. Use our own plain icons, not the companies' logos.

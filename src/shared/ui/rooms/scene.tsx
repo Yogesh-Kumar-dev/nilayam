@@ -130,7 +130,8 @@ export function Scene({
       </View>
       <View
         pointerEvents="none"
-        className="absolute items-center"
+        // Clear of what is in the corners.
+        className="absolute items-center px-14"
         style={{ top: top + 18 * scale, left: 0, right: 0 }}
       >
         <Text maxFontSizeMultiplier={1.1} className="font-semibold text-sub text-foreground">
@@ -140,7 +141,7 @@ export function Scene({
           accessibilityRole="header"
           maxFontSizeMultiplier={1.1}
           numberOfLines={1}
-          className={`font-display text-foreground ${names[index].length < 9 ? 'text-display' : 'text-name'}`}
+          className={`font-display text-foreground ${names[index].length < 9 ? 'text-display' : names[index].length < 13 ? 'text-name' : 'text-heading'}`}
         >
           {names[index]}
         </Text>

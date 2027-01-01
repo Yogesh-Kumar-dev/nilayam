@@ -38,7 +38,7 @@ const mealAt = (hour: number) => {
 describe('the hall', () => {
   it('is quiet in a new home', () => {
     const hall = getHall(db, at(10));
-    expect(hall).toEqual({ meal: 'none', medicines: null, chores: [], water: false, soon: [] });
+    expect(hall).toEqual({ meal: 'none', send: false, medicines: null, chores: [], water: false, soon: [] });
     expect(isQuiet(hall)).toBe(true);
   });
 

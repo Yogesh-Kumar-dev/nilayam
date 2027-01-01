@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { wordsFor } from '@/features/family/people';
@@ -91,10 +92,29 @@ export function ThisWeek({ today, onBefore, onNext, onDishes }: Props) {
       </>
     );
   }
+  const fillable = canFill(
+    places.filter((p) => p.weekday >= from),
+    choices,
+  );
+  const ahead = day - from;
   return (
     <>
       <WeekTitle title="This week" onBefore={onBefore} onAfter={onNext} />
       <DayPicker week={week} today={weekdayOf(today)} value={day} onChange={setDay} />
+      {/* Only what is next. Nobody needs telling about Friday on a Monday. */}
+      {(ahead === 0 || ahead === 1) && meals.some((m) => m.meal || m.off) && (
+        <Button
+          label={ahead === 0 ? 'Send today’s meals' : 'Send tomorrow’s meals'}
+          icon="send"
+          main={!fillable}
+          onPress={() =>
+            router.push({
+              pathname: '/send-meals',
+              params: { when: ahead === 0 ? 'today' : 'tomorrow' },
+            })
+          }
+        />
+      )}
       {visitors.map(({ id, name, gender, home }) => (
         <ToggleRow
           key={id}
@@ -133,10 +153,7 @@ export function ThisWeek({ today, onBefore, onNext, onDishes }: Props) {
           No meal times on {WEEKDAYS[day]}.
         </Text>
       )}
-      {canFill(
-        places.filter((p) => p.weekday >= from),
-        choices,
-      ) && (
+      {fillable && (
         <Button label="Fill the empty meals" main onPress={() => fillGaps(db, week, diet, from)} />
       )}
       <ToggleRow

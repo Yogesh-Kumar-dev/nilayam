@@ -16,6 +16,7 @@ import { dayKey, formatDay, formatTime, minuteOf, WEEKDAYS, weekdayOf } from '@/
 import { useMinute } from '@/shared/lib/use-minute';
 import { rooms, type RoomName } from '@/shared/theme/colors';
 import { RoomContext } from '@/shared/theme/room';
+import { Button } from '@/shared/ui/button';
 import { Icon, type IconName } from '@/shared/ui/icon';
 import { SettingsButton } from '@/shared/ui/rooms/settings-button';
 import { Text } from '@/shared/ui/text';
@@ -51,7 +52,7 @@ export function HallScreen() {
           onScroll={(e) => setPast(e.nativeEvent.contentOffset.y > 8)}
         >
           <HallScene
-            name={family ? callFamily(family) : 'Home'}
+            name={family && callFamily(family)}
             deity={deity}
             width={width}
             top={top}
@@ -95,7 +96,7 @@ type WaitingProps = { now: number; today: string; all: boolean; onAll: () => voi
 
 function Waiting({ now, today, all, onAll }: WaitingProps) {
   const hall = useQuery((d) => getHall(d, now));
-  const { meal, medicines, chores, water, soon } = hall;
+  const { meal, send, medicines, chores, water, soon } = hall;
   const visit = (href: '/health' | '/household', tab?: string) =>
     // A new `from` each time, so the room opens at that part again.
     router.navigate({
@@ -117,6 +118,14 @@ function Waiting({ now, today, all, onAll }: WaitingProps) {
         />
       ) : (
         meal && <MealItem meal={meal} />
+      )}
+      {send && (
+        <Button
+          label="Send today’s meals"
+          icon="send"
+          main
+          onPress={() => router.push('/send-meals')}
+        />
       )}
       {medicines && (
         <Item

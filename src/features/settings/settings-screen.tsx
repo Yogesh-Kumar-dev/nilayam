@@ -12,17 +12,20 @@ import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import { addWidget, isSupported } from '@/shared/home/device';
 import { dayKey, formatDay, formatTime, minuteOf } from '@/shared/lib/dates';
+import { getCooks, setCooks } from '@/shared/profile/cook';
 import { Section } from '@/shared/ui/form';
 import { Icon } from '@/shared/ui/icon';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 import { Lines, Row, Tile } from '@/shared/ui/tile';
+import { ToggleRow } from '@/shared/ui/toggle';
 
 export function SettingsScreen() {
   const db = useDb();
   const [help, setHelp] = useState(false);
   const you = useQuery(getFamily).you;
   const familyName = useQuery(getFamilyName);
+  const cooks = useQuery(getCooks);
   const { at: backupAt } = useQuery(getLastBackup);
 
   return (
@@ -46,6 +49,12 @@ export function SettingsScreen() {
         lines={[familyName || 'One name for the whole house']}
         onPress={() => router.push('/family-name')}
       />
+      <ToggleRow
+        label="Meals"
+        detail={cooks ? 'On, as you cook' : 'Off. Turn it on if you cook'}
+        value={cooks}
+        onChange={(on) => setCooks(db, on)}
+      />
       <Row
         title="Reminders"
         lines={['Medicines, chores, water and dates']}
@@ -54,7 +63,7 @@ export function SettingsScreen() {
       {isSupported && (
         <Row
           title="Home screen widget"
-          lines={['The next meal, and a button for water']}
+          lines={[cooks ? 'The next meal, and a button for water' : 'A button for water']}
           onPress={() => {
             if (!addWidget()) setHelp(true);
           }}

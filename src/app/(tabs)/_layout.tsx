@@ -1,7 +1,11 @@
+import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useQuery } from '@/shared/db/use-query';
+import { getCooks } from '@/shared/profile/cook';
+import { isNew } from '@/shared/profile/welcome';
 import { colors, rooms, type RoomName } from '@/shared/theme/colors';
 import { Icon, type IconName } from '@/shared/ui/icon';
 
@@ -17,9 +21,12 @@ const MODULES: { name: string; title: string; room: RoomName; icon: IconName }[]
 export default function TabsLayout() {
   const { bottom } = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
+  const { cooks, waiting } = useQuery((d) => ({ cooks: getCooks(d), waiting: isNew(d) }));
+  const shown = MODULES.filter((m) => m.name !== 'meals' || cooks);
   // Five names have to fit side by side, so they shrink before they're cut. 14 is
   // the space around each, and "Household" is 4.8 times as wide as its size.
-  const fontSize = Math.min(13, (width / MODULES.length - 14) / 4.8 / fontScale);
+  const fontSize = Math.min(13, (width / shown.length - 14) / 4.8 / fontScale);
+  if (waiting) return <Redirect href="/welcome" />;
   return (
     <Tabs
       screenOptions={{
@@ -47,6 +54,8 @@ export default function TabsLayout() {
           name={name}
           options={{
             title,
+            // Without this its tab would still be there.
+            ...(name === 'meals' && !cooks && { href: null }),
             tabBarIcon: ({ focused, color }) => (
               <View
                 style={{ backgroundColor: focused ? rooms[room].accent : 'transparent' }}

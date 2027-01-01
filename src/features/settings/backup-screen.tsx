@@ -10,6 +10,7 @@ import { colors, rooms } from '@/shared/theme/colors';
 import { Button } from '@/shared/ui/button';
 import { Field } from '@/shared/ui/form';
 import { Doorway, IconButton } from '@/shared/ui/icon-button';
+import { goBack } from '@/shared/ui/screen-header';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 import { Lines, LinkRow, Tile } from '@/shared/ui/tile';
@@ -23,15 +24,17 @@ const problems = {
   failed: 'That didn’t work. Nothing on this phone has changed.',
 };
 
-export function BackupScreen() {
-  const [file, setFile] = useState<{ name: string; uri: string } | null>(null);
-  return file ? <Restore file={file} onStop={() => setFile(null)} /> : <Save onRestore={setFile} />;
+type BackupFile = { name: string; uri: string };
+
+export function BackupScreen({ chosen }: { chosen?: BackupFile }) {
+  const [file, setFile] = useState<BackupFile | null>(chosen ?? null);
+  return file ? <Restore file={file} onStop={() => (chosen ? goBack() : setFile(null))} /> : <Save onRestore={setFile} />;
 }
 
 /** A file made without this would let anyone holding the phone read the passwords. */
 const isOwner = async (message: string) => !(await hasPhoneLock()) || authenticate(message);
 
-function Save({ onRestore }: { onRestore: (file: { name: string; uri: string }) => void }) {
+function Save({ onRestore }: { onRestore: (file: BackupFile) => void }) {
   const db = useDb();
   const { at } = useQuery(getLastBackup);
   const [password, setPassword] = useState('');
@@ -180,7 +183,7 @@ function Save({ onRestore }: { onRestore: (file: { name: string; uri: string }) 
   );
 }
 
-function Restore({ file, onStop }: { file: { name: string; uri: string }; onStop: () => void }) {
+function Restore({ file, onStop }: { file: BackupFile; onStop: () => void }) {
   const db = useDb();
   const [password, setPassword] = useState('');
   const [hidden, setHidden] = useState(true);
