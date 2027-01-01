@@ -71,27 +71,33 @@ function bowlSpots(dishIds: readonly string[], count: number): readonly Spot[] {
     : [[136, 128, 29]];
 }
 
+export const dishLayers = (dishIds: readonly string[]): Layer[] =>
+  dishIds.length > 1 ? [...riceAndRoti] : dishIds.flatMap((id) => dishArt[id] ?? []);
+
+export function bowlLayers(id: string, { x, y, r }: { x: number; y: number; r: number }): Layer[] {
+  const art = pairingArt[id];
+  if (!art) return [];
+  // Appadam lies on the plate itself, so it has a crisp edge and no bowl.
+  const flat = id === 'appadam';
+  return [
+    [circle(x, y, r), flat ? art.bits : '#93A3A6'],
+    [circle(x, y, r * (flat ? 0.94 : 0.87)), art.fill],
+    [scatter(art.count, x, y, r * 0.56, r * art.size), art.bits],
+  ];
+}
+
 /**
- * Builds the plate for any meal: one drawing per dish, one per pairing, with the
+ * Builds the plate for a meal with one dish: one drawing per dish, one per pairing, with the
  * curry first. Pass no dish to draw a pairing on its own.
  */
 export function plateLayers(dishIds: readonly string[], pairingIds: readonly string[]): Layer[] {
-  const layers: Layer[] =
-    dishIds.length > 1 ? [...riceAndRoti] : dishIds.flatMap((id) => dishArt[id] ?? []);
-
   const drawn = pairingIds.filter((id) => id in pairingArt);
   const spots = bowlSpots(dishIds, drawn.length);
-
-  drawn.slice(0, spots.length).forEach((id, i) => {
-    const [x, y, r] = spots[i];
-    const art = pairingArt[id];
-    layers.push(
-      // Appadam lies on the plate itself, so it has a crisp edge and no bowl.
-      [circle(x, y, r), id === 'appadam' ? art.bits : '#93A3A6'],
-      [circle(x, y, r * (id === 'appadam' ? 0.94 : 0.87)), art.fill],
-      [scatter(art.count, x, y, r * 0.56, r * art.size), art.bits],
-    );
-  });
-
-  return layers;
+  return [
+    ...dishLayers(dishIds),
+    ...drawn.slice(0, spots.length).flatMap((id, i) => {
+      const [x, y, r] = spots[i];
+      return bowlLayers(id, { x, y, r });
+    }),
+  ];
 }

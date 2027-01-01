@@ -32,7 +32,7 @@ import {
   setKept,
 } from '../plan/plans';
 import { getSlots } from '../plan/slots';
-import { getNotes, getTable } from '../table';
+import { choicesAt, getNotes, getTable } from '../table';
 
 export function NextWeek({ week, onBack }: { week: string; onBack: () => void }) {
   const db = useDb();
@@ -63,7 +63,7 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
   const special = plan?.startsOn === week;
 
   const title = (
-    <WeekTitle title="Next week" week={week} action={{ label: 'This week', onPress: onBack }} />
+    <WeekTitle title="Next week" week={week} onBefore={onBack} />
   );
   if (!plan) {
     return (
@@ -132,7 +132,7 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
                       : instead
                         ? [instead.title, instead.detail].filter(Boolean).join(', ').toLowerCase()
                         : 'nothing planned'
-                  }${changed ? ', changed' : ''}`}
+                  }${place.sameAsLunch ? ', same as lunch' : ''}${changed ? ', changed' : ''}`}
                   onPress={() =>
                     router.push({
                       pathname: '/edit-meal',
@@ -178,7 +178,7 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
         />
       )}
       {better.length > 0 && <BetterTile week={week} better={better} />}
-      {canFill(places, picks) && (
+      {canFill(places, choicesAt(table)) && (
         <Button label="Fill the empty meals" main onPress={() => fillGaps(db, week, diet)} />
       )}
       <Button label="Mix up next week" onPress={() => planWeek(db, week, diet)} />

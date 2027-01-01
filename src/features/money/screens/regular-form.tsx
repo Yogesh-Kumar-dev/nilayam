@@ -27,7 +27,14 @@ import { AmountField } from '../components/amount-field';
 import { KindPicker } from '../components/kind-picker';
 import type { MoneyKind } from '../constants';
 import { guessKind } from '../kinds';
-import { deleteRegular, describeRegular, getRegular, priceOn, saveRegular } from '../regulars';
+import {
+  couldChangePast,
+  deleteRegular,
+  describeRegular,
+  getRegular,
+  priceOn,
+  saveRegular,
+} from '../regulars';
 
 type How = 'daily' | 'some' | 'week' | 'month' | 'other';
 const HOW: { value: How; label: string }[] = [
@@ -40,6 +47,10 @@ const HOW: { value: How; label: string }[] = [
 const SAME = [
   { value: 'yes', label: 'Yes, add it' },
   { value: 'no', label: 'No, ask me' },
+] as const;
+const PAST = [
+  { value: 'today', label: 'From today' },
+  { value: 'past', label: 'The past too' },
 ] as const;
 const MOST = 24;
 
@@ -62,6 +73,7 @@ export function RegularForm({ id }: { id?: number }) {
     return saved.unit;
   });
   const [otherUnit, setOtherUnit] = useState<'day' | 'week' | 'month'>(saved?.unit ?? 'month');
+  const [when, setWhen] = useState<'today' | 'past' | null>(null);
   const [open, setOpen] = useState(false);
   if (id !== undefined && !saved) return <Redirect href="/money" />;
 
@@ -69,6 +81,11 @@ export function RegularForm({ id }: { id?: number }) {
   const times = how === 'other' ? Math.max(2, every) : 1;
   const mask = how === 'some' ? daysMask : EVERY_DAY;
   const paise = parseRupees(amount);
+  const asks =
+    saved !== undefined &&
+    paise !== null &&
+    mask !== 0 &&
+    couldChangePast(saved, { amount: paise, startsOn, unit, every: times, daysMask: mask }, today);
   const save = async () => {
     if (paise === null) return;
     if (!fixed) await askToNotify();
@@ -86,6 +103,7 @@ export function RegularForm({ id }: { id?: number }) {
       },
       today,
       id,
+      asks && when === 'past',
     );
     if (id === undefined)
       router.replace({
@@ -107,7 +125,9 @@ export function RegularForm({ id }: { id?: number }) {
             ? 'Type how much it is.'
             : mask === 0
               ? 'Choose at least one day.'
-              : null
+              : asks && when === null
+                ? 'Say from when this counts.'
+                : null
       }
       onSave={save}
     >
@@ -198,11 +218,28 @@ export function RegularForm({ id }: { id?: number }) {
           }}
         />
       </Section>
+      {asks && (
+        <Section
+          label="From when does this count?"
+          hint={
+            when === 'past'
+              ? 'Every day so far is changed too, except skipped days and ones with their own amount.'
+              : 'From today keeps the past as it was. To put a mistake right, change the past too.'
+          }
+        >
+          <Choices
+            label="From when does this count?"
+            options={PAST}
+            value={when}
+            onChange={setWhen}
+            wide
+          />
+        </Section>
+      )}
       {id !== undefined && (
         <View className="gap-2.5 pt-3">
           <Text className="px-1 text-sub text-muted">
-            A new amount counts from today. Deleting also takes away what it has already cost. To
-            keep that, stop it instead.
+            Deleting also takes away what it has already cost. To keep that, stop it instead.
           </Text>
           <DeleteButton
             label="Delete with its past"

@@ -1,7 +1,7 @@
 import type { SyncDb } from '@/shared/db/types';
 
 import type { Diet } from './constants';
-import type { Meal } from './plan/fill';
+import { keepDishes, type Meal } from './plan/fill';
 import type { MealCard } from './queries';
 import { dishes, pairings } from './schema';
 
@@ -50,8 +50,9 @@ export function suiting(allows: Allows) {
 
   const cards = (all: readonly MealCard[]) => all.flatMap((c) => card(c) ?? []);
 
-  const meal = (m: Meal): Meal | null => {
-    if (m.mainId && !allows('pairing', m.mainId)) return null;
+  const meal = (given: Meal): Meal | null => {
+    const m = keepDishes(given, (d) => allows(d.kind === 'curry' ? 'pairing' : 'dish', d.id));
+    if (!m) return null;
     const dishIds = m.dishIds.filter((id) => allows('dish', id));
     if (dishIds.length === 0) return null;
     return { ...m, dishIds, extraIds: m.extraIds.filter((id) => allows('pairing', id)) };

@@ -27,6 +27,12 @@ export const LIKE_CHAARU: ReadonlySet<string> = new Set([
   'chepala-pulusu',
 ]);
 
+/** Eaten under a curry. Never what a meal is called. */
+export const BASES = ['rice', 'roti'] as const;
+export const isBase = (id: string) => (BASES as readonly string[]).includes(id);
+/** How many dishes one meal can have, besides rice, roti and sides. A feast has a few. */
+export const MAX_DISHES = 6;
+
 /** A meal nobody is cooking, and what is happening instead if they said. */
 export const OFFS = ['off', 'out', 'order', 'leftovers', 'fasting'] as const;
 export type Off = (typeof OFFS)[number];

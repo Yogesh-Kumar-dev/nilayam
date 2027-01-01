@@ -31,7 +31,6 @@ import {
   resumeRegular,
   skipDay,
   stopRegular,
-  type Regular,
   type RegularDay,
 } from '../regulars';
 
@@ -78,7 +77,7 @@ export function RegularScreen({ id = 0 }: { id?: number }) {
         endedOn === null ? (
           <Button label="Stop it from today" onPress={() => stopRegular(db, id, today)} />
         ) : (
-          <Button label="Start it again" main onPress={() => resumeRegular(db, id)} />
+          <Button label="Start it again" main onPress={() => resumeRegular(db, id, today)} />
         )
       }
     >
@@ -98,12 +97,11 @@ export function RegularScreen({ id = 0 }: { id?: number }) {
         />
       </View>
       <Calendar
-        regular={regular}
         month={month}
         days={days}
         today={today}
         onPress={(d) =>
-          fixed || d.skipped || d.day > today
+          d.skipped || d.day > today
             ? skipDay(db, id, d.day, !d.skipped)
             : router.push({
                 pathname: '/bill',
@@ -115,7 +113,7 @@ export function RegularScreen({ id = 0 }: { id?: number }) {
         {days.length === 0
           ? 'It doesn’t come in this month.'
           : fixed
-            ? 'Tap a day you didn’t have it. A skipped day costs nothing.'
+            ? 'Tap a day to change what it cost or skip it. One still to come is skipped right away.'
             : 'Tap a day to say how much it was.'}
       </Text>
     </TaskScreen>
@@ -123,7 +121,6 @@ export function RegularScreen({ id = 0 }: { id?: number }) {
 }
 
 type CalendarProps = {
-  regular: Regular;
   month: string;
   days: RegularDay[];
   today: string;
@@ -131,7 +128,7 @@ type CalendarProps = {
 };
 
 /** Its days stand out in the month. A skipped one is an empty doorway. */
-function Calendar({ regular, month, days, today, onPress }: CalendarProps) {
+function Calendar({ month, days, today, onPress }: CalendarProps) {
   const { accent, tint } = useRoom();
   const blanks = weekdayOf(month);
   const count = dayOfMonth(addDays(addMonths(month, 1), -1));
@@ -167,7 +164,9 @@ function Calendar({ regular, month, days, today, onPress }: CalendarProps) {
                 accessibilityRole="button"
                 accessibilityLabel={`${formatDay(day)}, ${skipped ? 'skipped' : unknown && past ? 'how much was it?' : formatRupees(found.amount)}`}
                 accessibilityState={{ selected: !skipped }}
-                accessibilityHint={regular.fixed ? 'Skips it or puts it back' : undefined}
+                accessibilityHint={
+                  skipped ? 'Puts it back' : day > today ? 'Skips it' : 'Changes what it cost'
+                }
                 onPress={() => onPress(found)}
                 className={`h-12 flex-1 items-center justify-center rounded-b-md pt-1 active:opacity-60 ${skipped ? 'border-2 border-dashed border-off' : ''}`}
                 style={{

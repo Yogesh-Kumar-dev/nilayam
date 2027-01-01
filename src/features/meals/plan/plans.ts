@@ -1,15 +1,25 @@
-import { and, desc, eq, gt, like, lt, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, like, lt, lte } from 'drizzle-orm';
 
 import { appMeta } from '@/shared/db/schema';
 import type { SyncDb } from '@/shared/db/types';
 import { addDays, hasDay } from '@/shared/lib/dates';
 
 import { ALONG, type Diet } from '../constants';
-import { planEntries, planEntryDishes, planEntryPairings, weekPlans } from '../schema';
-import type { CardRef } from '../preferences';
+import { planEntries, planEntryDishes, planEntryMore, planEntryPairings, weekPlans } from '../schema';
+import { keyOf } from '../preferences';
 import { getNotCooked } from '../queries';
 import { forPlan, getTable, type Table } from '../table';
-import { fillPlaces, mealKey, sameChoice, type Choice, type Meal, type Place } from './fill';
+import {
+  dishesOf,
+  fillPlaces,
+  keepDishes,
+  lunchFor,
+  sameChoice,
+  type Choice,
+  type Meal,
+  type Place,
+} from './fill';
+import { correctPast, readPast } from './past';
 import { getSlots, type Slot } from './slots';
 
 type Plan = typeof weekPlans.$inferSelect;
@@ -25,9 +35,9 @@ const placeOf = (key: string) => {
   const split = key.indexOf(':');
   return { weekday: Number(key.slice(0, split)), slotId: key.slice(split + 1) };
 };
-const cardOf = (meal: Meal): CardRef =>
-  meal.mainId ? { kind: 'curry', id: meal.mainId } : { kind: 'dish', id: meal.dishIds[0] };
 const choiceOf = ({ meal, off }: Place): Choice | null => (meal ? { meal } : off ? { off } : null);
+/** What was chosen for it. A dinner that follows lunch has nothing of its own. */
+const ownChoice = (place: Place) => (place.sameAsLunch ? null : choiceOf(place));
 const nextMonday = (week: string) => addDays(week, 7);
 
 // ------------------------------------------------------------ Finding a plan
@@ -89,6 +99,16 @@ function readChoices(db: SyncDb, planId: number): Map<string, Choice> {
     if (row.role === 'main') meal.mainId = row.pairingId;
     else meal.extraIds.push(row.pairingId);
   }
+  for (const { row } of db
+    .select({ row: planEntryMore })
+    .from(planEntryMore)
+    .innerJoin(planEntries, eq(planEntries.id, planEntryMore.entryId))
+    .where(eq(planEntries.planId, planId))
+    .orderBy(asc(planEntryMore.position))
+    .all()) {
+    const meal = byEntry.get(row.entryId);
+    if (meal) (meal.more ??= []).push({ kind: row.kind, id: row.itemId });
+  }
   // In the order they are offered, with any others first.
   for (const meal of byEntry.values()) {
     meal.extraIds.sort((a, b) => ALONG.indexOf(a) - ALONG.indexOf(b));
@@ -97,10 +117,13 @@ function readChoices(db: SyncDb, planId: number): Map<string, Choice> {
 }
 
 /**
- * A meal that nobody at home eats reads as empty: swiped away as "never", outside
+ * A dish that nobody at home eats is left out, and a meal without any reads as empty: swiped away as "never", outside
  * the diet, or left out for a health issue. So does one the cook doesn't make. One that suits someone stays. Sides
  * that suit nobody are dropped from the plate. The rows stay, so changing any of
  * those brings the meal back.
+ *
+ * A dinner left empty is the same as lunch. It isn't written down, so it follows lunch
+ * until someone chooses another. Not when everyone has tiffin at night.
  */
 function readWeek(db: SyncDb, plan: Plan | null, table: Table): Week {
   const choices = plan ? readChoices(db, plan.id) : new Map<string, Choice>();
@@ -112,11 +135,11 @@ function readWeek(db: SyncDb, plan: Plan | null, table: Table): Week {
       .map((slot) => {
         const choice = choices.get(placeKey({ weekday, slotId: slot.id }));
         const saved = choice && 'meal' in choice ? choice.meal : null;
-        const main = saved && (saved.mainId ?? saved.dishIds[0]);
+        const cooked =
+          saved && keepDishes(saved, (d) => !off.has(d.id) && !table.isNever(keyOf(d)));
         const meal =
-          saved && main && !off.has(main) && !table.isNever(mealKey(saved))
-            ? table.fits.meal({ ...saved, extraIds: saved.extraIds.filter((id) => !off.has(id)) })
-            : null;
+          cooked &&
+          table.fits.meal({ ...cooked, extraIds: cooked.extraIds.filter((id) => !off.has(id)) });
         return {
           weekday,
           slotId: slot.id,
@@ -127,7 +150,14 @@ function readWeek(db: SyncDb, plan: Plan | null, table: Table): Week {
         };
       }),
   );
-  return { plan, places };
+  if (table.allTiffin) return { plan, places };
+  return {
+    plan,
+    places: places.map((place) => {
+      const lunch = place.meal || place.off ? undefined : lunchFor(places, place);
+      return lunch ? { ...place, meal: lunch.meal, sameAsLunch: true } : place;
+    }),
+  };
 }
 
 export const getWeek = (
@@ -135,7 +165,13 @@ export const getWeek = (
   week: string,
   diet: Diet,
   table: Table = getTable(db, diet),
-): Week => readWeek(db, planFor(db, week), table);
+): Week => {
+  const { plan, places } = readWeek(db, planFor(db, week), table);
+  // Days that are over are read from what was written down, not from the plan.
+  const past = readPast(db, week, addDays(week, 6));
+  const over = new Set(past.map((p) => p.weekday));
+  return { plan, places: [...past, ...places.filter((p) => !over.has(p.weekday))] };
+};
 
 /** Whether anything is planned, without reading what. */
 export const hasPlan = (db: SyncDb, week: string) => planFor(db, week) !== null;
@@ -152,10 +188,10 @@ export function getChanges(
 ): Set<string> {
   const before = addDays(week, -7);
   const usual = readWeek(db, usualPlan(db, before) ?? planFor(db, before), table).places;
-  const usualChoices = new Map(usual.map((p) => [placeKey(p), choiceOf(p)]));
+  const usualChoices = new Map(usual.map((p) => [placeKey(p), ownChoice(p)]));
   return new Set(
     getWeek(db, week, diet, table)
-      .places.filter((p) => !sameChoice(choiceOf(p), usualChoices.get(placeKey(p))))
+      .places.filter((p) => !sameChoice(ownChoice(p), usualChoices.get(placeKey(p))))
       .map(placeKey),
   );
 }
@@ -201,6 +237,13 @@ function writeChoice(
     ...meal.extraIds.map((pairingId) => ({ entryId, pairingId, role: 'extra' as const })),
   ];
   if (served.length > 0) db.insert(planEntryPairings).values(served).run();
+  const more = (meal.more ?? []).map(({ kind, id }, position) => ({
+    entryId,
+    kind,
+    itemId: id,
+    position,
+  }));
+  if (more.length > 0) db.insert(planEntryMore).values(more).run();
 }
 
 /** Makes an empty plan, replacing one of the same kind that starts that week. */
@@ -227,7 +270,7 @@ function copyChoices(db: SyncDb, fromId: number, toId: number) {
 function fillPlan(db: SyncDb, plan: Plan, diet: Diet, random?: () => number) {
   const table = getTable(db, diet);
   const { places } = readWeek(db, plan, table);
-  for (const place of fillPlaces(places, forPlan(table), random)) {
+  for (const place of fillPlaces(places, forPlan(table), random, !table.allTiffin)) {
     writeChoice(db, plan.id, place, { meal: place.meal });
   }
 }
@@ -264,7 +307,8 @@ export function fillGaps(db: SyncDb, week: string, diet: Diet, from = 0, random?
     const usual = new Set(
       readWeek(tx, usualPlan(tx, week), table).places.filter(choiceOf).map(placeKey),
     );
-    for (const { weekday, slotId, meal } of fillPlaces(places, forPlan(table), random)) {
+    const filled = fillPlaces(places, forPlan(table), random, !table.allTiffin);
+    for (const { weekday, slotId, meal } of filled) {
       if (weekday < from) continue;
       const scope = usual.has(placeKey({ weekday, slotId })) ? 'week' : 'every';
       change(tx, { week, weekday, slotId, scope }, { meal });
@@ -294,13 +338,16 @@ export function getBetterMeals(
 ): Better[] {
   if (table.eaters.length < 2) return [];
   const { places } = getWeek(db, week, diet, table);
-  const leftOut = ({ meal, mealType }: Place) => {
-    if (!meal || mealType === 'snack') return [];
-    const card = cardOf(meal);
-    return table.eaters.filter((e) => {
-      const view = table.viewOf(e, card, mealType);
-      return view === 'not' || view === 'cant';
-    });
+  const leftOut = ({ meal, mealType, sameAsLunch }: Place) => {
+    // Swapping lunch swaps a dinner that follows it.
+    if (!meal || mealType === 'snack' || sameAsLunch) return [];
+    // One dish they eat is enough.
+    return table.eaters.filter((e) =>
+      dishesOf(meal).every((dish) => {
+        const view = table.viewOf(e, dish, mealType);
+        return view === 'not' || view === 'cant';
+      }),
+    );
   };
   const before = new Map(places.map((p) => [placeKey(p), leftOut(p)]));
   const open = places.map((p) =>
@@ -348,13 +395,27 @@ export function leaveAsIs(db: SyncDb, week: string, better: readonly Better[]) {
   });
 }
 
-/** Copies the week before, for this week only. */
-export function copyLastWeek(db: SyncDb, week: string) {
+/** Copies a week into another, for that week only. Days that are over are as they turned out. */
+export function copyWeek(db: SyncDb, from: string, to: string) {
   db.transaction((tx) => {
-    const from = planFor(tx, addDays(week, -7));
-    if (from) copyChoices(tx, from.id, newPlan(tx, week, false));
+    const plan = planFor(tx, from);
+    const choices = plan ? readChoices(tx, plan.id) : new Map<string, Choice>();
+    const slots = new Set(getSlots(tx).map((s) => s.id));
+    for (const place of readPast(tx, from, addDays(from, 6))) {
+      const choice = choiceOf(place);
+      if (!slots.has(place.slotId) || !choice) continue;
+      if (place.sameAsLunch) choices.delete(placeKey(place));
+      else choices.set(placeKey(place), choice);
+    }
+    if (!plan && choices.size === 0) return;
+    const id = newPlan(tx, to, false);
+    for (const [key, choice] of choices) writeChoice(tx, id, placeOf(key), choice);
   });
 }
+export const copyLastWeek = (db: SyncDb, week: string) => copyWeek(db, addDays(week, -7), week);
+
+/** Whether a week was changed just for itself, which copying into it would replace. */
+export const hasOwnPlan = (db: SyncDb, week: string) => planStarting(db, week, false) !== null;
 
 export type Scope = 'week' | 'every';
 type At = Pick<Place, 'weekday' | 'slotId'> & { week: string; scope: Scope };
@@ -367,6 +428,8 @@ export const saveChoice = (db: SyncDb, at: At, choice: Choice | null) =>
   db.transaction((tx) => change(tx, at, choice));
 
 function change(tx: SyncDb, { week, scope, ...at }: At, choice: Choice | null) {
+  // A day that is over is only put right, and no plan changes with it.
+  if (correctPast(tx, addDays(week, at.weekday), at.slotId, choice)) return;
   const oneOff = planStarting(tx, week, false);
   const usual = usualPlan(tx, week);
 

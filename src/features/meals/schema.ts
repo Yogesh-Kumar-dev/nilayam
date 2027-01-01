@@ -12,6 +12,7 @@ import {
 
 import { contacts } from '@/features/household/schema';
 
+import type { Meal } from './plan/fill';
 import {
   CARD_KINDS,
   DIETS,
@@ -323,6 +324,21 @@ export const planEntryDishes = sqliteTable(
   (t) => [primaryKey({ columns: [t.entryId, t.dishId] })],
 );
 
+/** Dishes cooked besides the first one, in the order they were added. */
+export const planEntryMore = sqliteTable(
+  'plan_entry_more',
+  {
+    entryId: integer('entry_id')
+      .notNull()
+      .references(() => planEntries.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: CARD_KINDS }).notNull(),
+    /** A dish, or a pairing for a curry. */
+    itemId: text('item_id').notNull(),
+    position: integer('position').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.entryId, t.kind, t.itemId] })],
+);
+
 export const planEntryPairings = sqliteTable(
   'plan_entry_pairings',
   {
@@ -335,4 +351,26 @@ export const planEntryPairings = sqliteTable(
     role: text('role', { enum: PAIRING_ROLES }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.entryId, t.pairingId] })],
+);
+
+/**
+ * Days gone by, as they were. Written once a day is over, so nothing changed later, such
+ * as a dish swiped away or a meal time turned off, can change what it says. The slot is
+ * written out for the same reason.
+ */
+export const pastMeals = sqliteTable(
+  'past_meals',
+  {
+    /** As YYYY-MM-DD in local time. */
+    day: text('day').notNull(),
+    slotId: text('slot_id').notNull(),
+    mealType: text('meal_type', { enum: MEAL_TYPES }).notNull(),
+    name: text('name').notNull(),
+    minuteOfDay: integer('minute_of_day').notNull(),
+    /** Null with no `off` when nothing was decided, or when dinner was lunch again. */
+    meal: text('meal', { mode: 'json' }).$type<Meal>(),
+    off: text('off', { enum: OFFS }),
+    sameAsLunch: integer('same_as_lunch', { mode: 'boolean' }).notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.slotId] })],
 );

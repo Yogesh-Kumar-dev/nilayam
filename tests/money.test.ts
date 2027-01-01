@@ -12,11 +12,14 @@ import {
 } from '@/features/money/money';
 import { changeMoneySettings, monthAfter, monthBefore, monthOf } from '@/features/money/months';
 import {
+  couldChangePast,
   daysOf,
   describeRegular,
   getRegular,
+  resumeRegular,
   saveRegular,
   setAmount,
+  setDayAmount,
   skipAway,
   skipDay,
   stopRegular,
@@ -175,6 +178,91 @@ describe('regulars', () => {
     expect(days(id).at(-1)?.day).toBe('2027-01-11');
     expect(describeRegular(regular({ daysMask: 31 }))).toBe('Monday to Friday');
     expect(describeRegular(regular({ unit: 'month' }))).toBe('Every month');
+  });
+
+  const dates = (id: number) => days(id).map((d) => Number(d.day.slice(-2)));
+  const costs = (id: number) => days(id).map((d) => d.amount);
+  const rent = (o: Partial<RegularInput> = {}) =>
+    regular({ name: 'Rent', kind: 'bills', unit: 'month', amount: 250_000, ...o });
+
+  it('can have a wrong amount put right in the past too', () => {
+    const id = saveRegular(db, rent(), TODAY);
+    saveRegular(db, rent({ amount: 2_500_000 }), TODAY, id);
+    expect(costs(id)).toEqual([250_000]);
+    saveRegular(db, rent({ amount: 2_600_000 }), TODAY, id, true);
+    expect(costs(id)).toEqual([2_600_000]);
+  });
+
+  it('can cost something else on one day', () => {
+    const id = saveRegular(db, regular({ unit: 'week' }), TODAY);
+    setDayAmount(db, days(id)[0], 9000);
+    setDayAmount(db, days(id)[1], 6000);
+    saveRegular(db, regular({ unit: 'week', amount: 7000 }), TODAY, id, true);
+    expect(costs(id)).toEqual([9000, 7000, 7000, 7000, 7000]);
+    setDayAmount(db, days(id)[0], 7000);
+    expect(getRegular(db, id)!.different).toEqual([]);
+  });
+
+  it('keep their old days when they come at other times', () => {
+    const id = saveRegular(db, regular(), TODAY);
+    saveRegular(db, regular({ daysMask: 31 }), TODAY, id);
+    // The 9th and 10th were a weekend, and so are the 16th and 17th.
+    expect(dates(id).slice(7, 16)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 18]);
+    saveRegular(db, regular({ daysMask: 127 }), TODAY, id);
+    expect(days(id)).toHaveLength(31);
+    saveRegular(db, regular({ daysMask: 31 }), TODAY, id, true);
+    expect(days(id)).toHaveLength(21);
+  });
+
+  it('keep the day they are due, and can move it without losing what was paid', () => {
+    const id = saveRegular(db, rent(), TODAY);
+    saveRegular(db, rent({ every: 2 }), TODAY, id);
+    const until = (to: string) => daysOf(getRegular(db, id)!, JAN.start, to).map((d) => d.day);
+    expect(until('2027-03-31')).toEqual(['2027-01-01', '2027-03-01']);
+    saveRegular(db, rent({ startsOn: '2027-02-05' }), TODAY, id);
+    expect(until('2027-03-31')).toEqual(['2027-01-01', '2027-02-05', '2027-03-05']);
+    // Set to an earlier day, it still adds nothing to the past.
+    saveRegular(db, rent({ startsOn: '2027-01-05' }), '2027-01-14', id);
+    expect(until('2027-02-28')).toEqual(['2027-01-01', '2027-02-05']);
+    saveRegular(db, rent({ startsOn: '2027-01-05' }), '2027-01-14', id, true);
+    expect(until('2027-02-28')).toEqual(['2027-01-01', '2027-02-05']);
+  });
+
+  it('leave the days they were stopped empty, even when the past is put right', () => {
+    const id = saveRegular(db, regular(), TODAY);
+    stopRegular(db, id, '2027-01-05');
+    resumeRegular(db, id, TODAY);
+    const gone = [5, 6, 7, 8, 9, 10, 11];
+    expect(days(id)).toHaveLength(31 - gone.length);
+    expect(dates(id).filter((d) => gone.includes(d))).toEqual([]);
+    saveRegular(db, regular({ every: 2, amount: 7000 }), TODAY, id, true);
+    expect(dates(id)).toEqual([1, 3, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31]);
+    expect(new Set(costs(id))).toEqual(new Set([7000]));
+    stopRegular(db, id, TODAY);
+    resumeRegular(db, id, TODAY);
+    expect(dates(id)).toHaveLength(12);
+  });
+
+  it('start to ask from today, without asking about the past', () => {
+    const id = saveRegular(db, regular(), TODAY);
+    saveRegular(db, regular({ fixed: false }), TODAY, id);
+    const unknown = days(id).filter((d) => d.unknown);
+    expect(unknown).toHaveLength(20);
+    expect(unknown[0].day).toBe(TODAY);
+  });
+
+  it('only ask about the past when there is one and it could change', () => {
+    const could = (id: number, o: Partial<RegularInput>) =>
+      couldChangePast(getRegular(db, id)!, regular(o), TODAY);
+    const id = saveRegular(db, regular(), TODAY);
+    expect([could(id, {}), could(id, { name: 'Curd', fixed: false })]).toEqual([false, false]);
+    expect([could(id, { amount: 1 }), could(id, { daysMask: 31 })]).toEqual([true, true]);
+    const later = saveRegular(db, regular({ startsOn: '2027-02-01' }), TODAY);
+    expect(could(later, { amount: 1 })).toBe(false);
+    // Nothing has been paid yet, so moving its start back fills in the days.
+    saveRegular(db, regular({ amount: 7000 }), TODAY, later);
+    expect([...new Set(costs(later))]).toEqual([7000]);
+    expect(days(later)).toHaveLength(31);
   });
 
   it('ask how much a changing bill was, then guess with that', () => {

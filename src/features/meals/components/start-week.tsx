@@ -42,6 +42,7 @@ function summary(picked: number, needed: number): string {
 export function StartWeek({ counts, table, fillLabel, onFill, onCopy }: Props) {
   const hasPicks = MEAL_TYPES.some((meal) => counts[meal].picked > 0 && counts[meal].needed > 0);
 
+  const lunchAgain = !table.allTiffin && counts.lunch.picked > 0 && counts.lunch.needed > 0;
   const together = table.eaters.length > 1;
   const reminders = table.eaters.flatMap(remindersOf);
 
@@ -49,6 +50,13 @@ export function StartWeek({ counts, table, fillLabel, onFill, onCopy }: Props) {
     <>
       {MEAL_TYPES.map((meal) => {
         const { picked, needed } = counts[meal];
+        if (meal === 'dinner' && needed > 0 && lunchAgain) {
+          return (
+            <Tile key={meal}>
+              <Lines title={mealLabels[meal]} lines={['Same as lunch. Change any day you like']} />
+            </Tile>
+          );
+        }
         return (
           <Tile key={meal}>
             <Lines

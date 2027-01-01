@@ -13,7 +13,7 @@ import {
   type MealType,
   type NeverReason,
 } from './constants';
-import { mealKey, type Meal, type PlanCard, type Picks } from './plan/fill';
+import { dishesOf, type Meal, type PlanCard, type Picks } from './plan/fill';
 import {
   getNeverKeys,
   getPicks,
@@ -332,6 +332,13 @@ export function getTable(db: SyncDb, diet: Diet): Table {
 
 // -------------------------------------------------------------- Planning with it
 
+/** What to choose from at a meal. Any lunch can be a dinner too, after the dinners you picked. */
+export function choicesAt({ cards, allTiffin }: Table): Table['cards'] {
+  if (allTiffin) return cards;
+  const dinners = new Set(cards.dinner.map(keyOf));
+  return { ...cards, dinner: [...cards.dinner, ...cards.lunch.filter((c) => !dinners.has(keyOf(c)))] };
+}
+
 /** What goes into a week by itself. The cook can still swap in anything. */
 export function forPlan(table: Table): Picks {
   const { eaters: all, cards, viewOf } = table;
@@ -353,7 +360,8 @@ export function forPlan(table: Table): Picks {
     breakfast: fair('breakfast'),
     lunch: fair('lunch'),
     snack: cards.snack,
-    dinner: fair('dinner'),
+    // Without dinners of their own, a day without lunch has one of the lunches.
+    dinner: fair(cards.dinner.length > 0 || table.allTiffin ? 'dinner' : 'lunch'),
   };
 }
 
@@ -449,6 +457,10 @@ export function lastAlongOf(eater: Eater): string[] {
   return last ? ALONG.filter((id) => last[1].sides.has(id)) : [];
 }
 
+/** Lunch is often had again at night, so one you like for lunch counts for dinner too. */
+export const viewAt = (table: Table, eater: Eater, card: CardRef, meal: MealType): View =>
+  table.viewOf(eater, card, meal) ?? (meal === 'dinner' ? table.viewOf(eater, card, 'lunch') : null);
+
 /** What everyone thinks of a meal. It reminds, and never says what to cook for whom. */
 export type Notes = {
   /** "You, Anitha and Arjun". Null when you eat alone. */
@@ -464,24 +476,45 @@ export type Notes = {
 export function getNotes(table: Table, meal: Meal, mealType: MealType): Notes {
   const notes: Notes = { eats: null, allergies: [], others: [], notFor: [] };
   if (table.eaters.length < 2) return notes;
-  const [kind, id] = mealKey(meal).split(':') as [CardRef['kind'], string];
+  const dishes = dishesOf(meal);
+  const several = dishes.length > 1;
+  const nameOf = (dish: CardRef) =>
+    [mealType, ...TABLE_MEALS]
+      .flatMap((m) => table.everyCard(m).find((c) => keyOf(c) === keyOf(dish)) ?? [])
+      .at(0)
+      ?.name.toLowerCase() ?? 'another dish';
   const eat: string[] = [];
   for (const eater of table.eaters) {
     const you = eater.id === null;
     const { name } = eater;
-    const view = table.viewOf(eater, { kind, id }, mealType);
-    if (view === 'tiffin') {
+    const views = dishes.map((dish) => ({ dish, view: viewAt(table, eater, dish, mealType) }));
+    if (views.every((v) => v.view === 'tiffin')) {
       notes.others.push(`${name} ${you ? 'have' : 'has'} tiffin`);
       continue;
     }
-    if (view === 'eats') eat.push(name);
-    else if (view === 'not' && eater.answers.get(`${kind}:${id}`)?.reason === 'allergy') {
-      notes.allergies.push(`${name} is allergic to this dish`);
-    } else if (view === 'not') {
-      notes.notFor.push(you ? 'you' : name);
-    } else if (view === 'cant' && eater.diet !== 'nonveg') {
-      notes.others.push(`${name} ${you ? 'eat' : 'eats'} ${eatsOnly[eater.diet]}`);
-    }
+    const eats = views.filter((v) => v.view === 'eats').map((v) => v.dish);
+    const not = views.filter((v) => v.view === 'not' || v.view === 'cant');
+    const allergic = not.filter(
+      (v) => v.view === 'not' && eater.answers.get(keyOf(v.dish))?.reason === 'allergy',
+    );
+    allergic.forEach((v) =>
+      notes.allergies.push(
+        `${name} is allergic to ${several ? nameOf(v.dish) : 'this dish'}`,
+      ),
+    );
+    if (not.length === 0) {
+      if (eats.length > 0) eat.push(name);
+    } else if (not.length < dishes.length) {
+      // Something else is cooked, so it only says which.
+      notes.others.push(
+        eats.length > 0
+          ? `${name}: only ${joinNames(eats.map(nameOf))}`
+          : `${name}: no ${joinNames(not.map((v) => nameOf(v.dish)))}`,
+      );
+    } else if (not.every((v) => v.view === 'cant')) {
+      if (eater.diet !== 'nonveg')
+        notes.others.push(`${name} ${you ? 'eat' : 'eats'} ${eatsOnly[eater.diet]}`);
+    } else if (allergic.length < not.length) notes.notFor.push(you ? 'you' : name);
   }
   // Snacks aren't asked about, so there is nothing to say on who likes them.
   if (isTableMeal(mealType) && eat.length > 0) notes.eats = joinNames(eat);
