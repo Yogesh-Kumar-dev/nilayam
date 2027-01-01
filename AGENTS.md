@@ -45,7 +45,7 @@
 - Paper pages are kept in the database, so they are encrypted and in the backup. Lists read only the small first page: never select a whole one for a list. Files made for the camera, a PDF or sending are cleared by `clearPapers`.
 - A paper that belongs to a thing or an issue is open. One that doesn't is the person's own and shows only while `useVault` is open.
 - Opening the camera or a picker leaves the app for a moment. Wrap it in `withoutLocking`, or the vault closes.
-- Money is counted in paise. A regular's days are worked out from its start, prices and exceptions, never written down one by one, so a change of price keeps the past.
+- Money is counted in paise. A regular's days are worked out from its start, prices and exceptions, never written down one by one. A change counts from today unless the person says to put the past right too: how it came round before is kept in `regular_stretches`, and so is the time before a stop.
 - What a thing costs lives in its history. `getSpent` reads it from there, so never save it as an expense too.
 - `useQuery` runs again when the data changes, not when its inputs do. Give the component a `key` for those.
 - Devotion is a room in Household with its own feature folder and colours. It suits any faith: nothing is filled in, and no text ships with it. Every household has its door, used or not.
@@ -62,6 +62,9 @@
 - Whoever lives here has a row in `eaters`. `getTable` puts everyone together, with you first. Your own likes stay in the preference tables; the others' answers are in `eater_answers`, one for a dish at any meal, with what they have with it in `eater_sides`. Those show beside their name and don't change what is on the plate, unless nobody else chose for that dish.
 - Someone who has breakfast dishes at night has `tiffinAtNight`. Their dinners are `getTiffins`, answered once with breakfast, and dinner is planned without them unless everyone does. Your own likes for those are kept under breakfast (`keptUnder`).
 - Someone in a hostel or PG has `visits`, and `away` says whether they are home now. It can change on any day, so its switch is on the week. What is swapped only for them is for that week, never the usual one.
+- A day that is over is written into `past_meals` by `keepPast`, and `getWeek` reads it from there. So nothing changed later can change the past, and putting a past meal right changes no plan. Never read old plans for history, and never ask whether something was eaten: it is what was planned, unless someone says otherwise. No charts or scores.
+- A meal leads with one dish, and `more` has what else is cooked, up to `MAX_DISHES`. Go through `dishesOf` for all of them: `mealKey` is only the first. Filling plans one, and the person adds the rest. Every dish and side is always drawn: `thaliParts` makes the bowls smaller until they all fit, and never leaves one off.
+- Dinner is the same as lunch unless someone chooses another. That isn't written down: `readWeek` gives an empty dinner the lunch of that day, with `sameAsLunch`, so it follows when lunch changes. Filling leaves those alone. It doesn't apply when everyone has tiffin at night.
 - A mealtime without a dish is one of two things. With no entry it isn't decided, and filling can use it. With `off` nobody is cooking: that is a decision, so nothing fills it or offers a swap. Never ask why.
 - Nothing changes a planned meal by itself, and offers to swap start from today. A past day can still be put right by hand.
 - Meals reminds and the cook decides. Say who a dish isn't for and who is allergic, but never pick a dish for someone, block a swap or ask why. A dish one person can't have stays for the others, with a note.

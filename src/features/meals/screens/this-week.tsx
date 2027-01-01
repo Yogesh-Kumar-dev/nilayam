@@ -1,27 +1,23 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
 
 import { wordsFor } from '@/features/family/people';
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
-import { addDays, dayOfMonth, formatTime, mondayOf, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
+import { addDays, mondayOf, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
 import { getDiet } from '@/shared/profile/diet';
-import { useRoom } from '@/shared/theme/room';
 import { Button } from '@/shared/ui/button';
 import { Text } from '@/shared/ui/text';
-import { Lines, Row, Tile } from '@/shared/ui/tile';
+import { Row } from '@/shared/ui/tile';
 import { ToggleRow } from '@/shared/ui/toggle';
 
 import { KeepInMind } from '../components/keep-in-mind';
-import { MealNotes } from '../components/meal-notes';
 import { BetterTile } from '../components/better-tile';
-import { MealPlate } from '../components/meal-plate';
-import { OffPlate } from '../components/off-plate';
+import { DayPicker } from '../components/day-picker';
+import { MealTile } from '../components/meal-tile';
 import { StartWeek } from '../components/start-week';
 import { WeekTitle } from '../components/week-title';
 import { canFill, countPicks } from '../plan/counts';
-import { describeMeal, getNames, type Names } from '../plan/describe';
+import { getNames } from '../plan/describe';
 import {
   copyLastWeek,
   fillGaps,
@@ -32,14 +28,25 @@ import {
   isRepeating,
   planWeek,
   setRepeating,
-  type PlannedPlace,
 } from '../plan/plans';
-import { describeOff } from '../labels';
-import { getNotes, getTable, getVisitors, joinNames, setHome, type Notes } from '../table';
+import {
+  choicesAt,
+  getNotes,
+  getTable,
+  getVisitors,
+  joinNames,
+  setHome,
+} from '../table';
 
-type Props = { today: string; onNext: () => void; onDishes: () => void };
+type Props = {
+  today: string;
+  /** Undefined when there is no week before this one. */
+  onBefore?: () => void;
+  onNext: () => void;
+  onDishes: () => void;
+};
 
-export function ThisWeek({ today, onNext, onDishes }: Props) {
+export function ThisWeek({ today, onBefore, onNext, onDishes }: Props) {
   const db = useDb();
   const week = mondayOf(today);
   // Days gone by are left as they were.
@@ -64,6 +71,7 @@ export function ThisWeek({ today, onNext, onDishes }: Props) {
     },
   );
   const picks = table.cards;
+  const choices = choicesAt(table);
   const silent = table.eaters
     .filter((e) => e.id !== null && e.answers.size === 0)
     .map((e) => e.name);
@@ -72,7 +80,7 @@ export function ThisWeek({ today, onNext, onDishes }: Props) {
   if (!plan) {
     return (
       <>
-        <WeekTitle title="Plan your week" week={week} />
+        <WeekTitle title="Plan your week" week={week} onBefore={onBefore} />
         <StartWeek
           counts={countPicks(places, picks)}
           table={table}
@@ -85,7 +93,7 @@ export function ThisWeek({ today, onNext, onDishes }: Props) {
   }
   return (
     <>
-      <WeekTitle title="This week" action={{ label: 'Next week', onPress: onNext }} />
+      <WeekTitle title="This week" onBefore={onBefore} onAfter={onNext} />
       <DayPicker week={week} today={weekdayOf(today)} value={day} onChange={setDay} />
       {visitors.map(({ id, name, gender, home }) => (
         <ToggleRow
@@ -117,7 +125,7 @@ export function ThisWeek({ today, onNext, onDishes }: Props) {
           past={day < from}
           names={names}
           notes={place.meal && day >= from ? getNotes(table, place.meal, place.mealType) : null}
-          hasPicks={picks[place.mealType].length > 0}
+          hasPicks={choices[place.mealType].length > 0}
         />
       ))}
       {meals.length === 0 && (
@@ -127,7 +135,7 @@ export function ThisWeek({ today, onNext, onDishes }: Props) {
       )}
       {canFill(
         places.filter((p) => p.weekday >= from),
-        picks,
+        choices,
       ) && (
         <Button label="Fill the empty meals" main onPress={() => fillGaps(db, week, diet, from)} />
       )}
@@ -144,111 +152,5 @@ export function ThisWeek({ today, onNext, onDishes }: Props) {
         onChange={(on) => setRepeating(db, week, on)}
       />
     </>
-  );
-}
-
-type DayPickerProps = {
-  week: string;
-  today: number;
-  value: number;
-  onChange: (weekday: number) => void;
-};
-
-function DayPicker({ week, today, value, onChange }: DayPickerProps) {
-  const { accent, tint } = useRoom();
-  return (
-    <View accessibilityRole="tablist" className="flex-row gap-[5px]">
-      {WEEKDAYS.map((name, i) => {
-        const selected = i === value;
-        return (
-          <Pressable
-            key={name}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            accessibilityLabel={`${name}${i === today ? ', today' : ''}`}
-            onPress={() => onChange(i)}
-            style={{
-              backgroundColor: selected ? accent : tint,
-              borderColor: i === today ? accent : tint,
-            }}
-            className="h-[66px] flex-1 items-center justify-center rounded-b-lg rounded-t-[26px] border-2 pt-2 active:opacity-70"
-          >
-            <Text maxFontSizeMultiplier={1.2} className="font-medium text-fine text-foreground">
-              {name.slice(0, 3)}
-            </Text>
-            <Text
-              maxFontSizeMultiplier={1.2}
-              className="font-display text-[18px] leading-[22px] text-foreground"
-            >
-              {dayOfMonth(addDays(week, i))}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-type MealTileProps = {
-  place: PlannedPlace;
-  week: string;
-  past: boolean;
-  names: Names;
-  notes: Notes | null;
-  hasPicks: boolean;
-};
-
-function MealTile({ place, week, past, names, notes, hasPicks }: MealTileProps) {
-  const { meal, off, slot, weekday } = place;
-  const instead = off ? describeOff(off, past) : null;
-  const text = instead
-    ? {
-        title: instead.title,
-        other: '',
-        detail: [slot.name, instead.detail?.toLowerCase()].filter(Boolean).join(', '),
-      }
-    : meal
-      ? describeMeal(meal, names)
-      : null;
-  const unpicked = !text && !hasPicks;
-  const time = formatTime(slot.minuteOfDay);
-  const said = [
-    notes?.eats && `For ${notes.eats}`,
-    ...(notes?.others ?? []),
-    ...(notes?.allergies ?? []),
-  ].filter(Boolean);
-  const open = () =>
-    router.push({
-      pathname: '/edit-meal',
-      params: { week, day: String(weekday), slot: slot.id },
-    });
-
-  return (
-    <Tile
-      accessibilityLabel={`${slot.name}, ${time}, ${text ? `${[text.title, text.other, text.detail].filter(Boolean).join(', ')}` : 'nothing planned'}${said.map((s) => `. ${s}`).join('')}`}
-      accessibilityHint="Changes this meal"
-      onPress={open}
-      className="gap-1.5 py-2 pl-2.5 pr-3.5"
-    >
-      <View className="flex-row items-center gap-3">
-        {meal ? (
-          <MealPlate meal={meal} size={54} />
-        ) : off ? (
-          <OffPlate size={54} />
-        ) : (
-          <View className="h-[54px] w-[54px] rounded-full border-2 border-dashed border-faint" />
-        )}
-        <Lines
-          title={text?.title ?? slot.name}
-          quiet={Boolean(off)}
-          lines={[
-            text?.other,
-            text?.detail ?? (unpicked ? 'No dishes picked yet' : 'Tap to choose'),
-          ]}
-        />
-        <Text className="text-sub text-muted">{time}</Text>
-      </View>
-      {notes && <MealNotes notes={notes} />}
-    </Tile>
   );
 }

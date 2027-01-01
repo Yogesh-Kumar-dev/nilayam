@@ -51,6 +51,8 @@ export const regulars = sqliteTable(
     fixed: integer('fixed', { mode: 'boolean' }).notNull(),
     /** Its last day, once stopped. Earlier days still count. */
     endedOn: text('ended_on'),
+    /** Days before this are in `regular_stretches`. Null while nothing has changed. */
+    countsFrom: text('counts_from'),
     createdAt: integer('created_at')
       .notNull()
       .default(sql`(unixepoch())`),
@@ -60,6 +62,26 @@ export const regulars = sqliteTable(
     check('regulars_every_ck', sql`${t.every} between 1 and 60`),
     check('regulars_days_ck', sql`${t.daysMask} between 1 and 127`),
   ],
+);
+
+/** How it came round before a change or a stop, so its old days stay as they were. */
+export const regularStretches = sqliteTable(
+  'regular_stretches',
+  {
+    regularId: integer('regular_id')
+      .notNull()
+      .references(() => regulars.id, { onDelete: 'cascade' }),
+    /** Null for the first one, which counts from the day it starts. */
+    countsFrom: text('counts_from'),
+    /** Its last day. */
+    endedOn: text('ended_on').notNull(),
+    startsOn: text('starts_on').notNull(),
+    unit: text('unit', { enum: REGULAR_UNITS }).notNull(),
+    every: integer('every').notNull(),
+    daysMask: integer('days_mask').notNull(),
+    fixed: integer('fixed', { mode: 'boolean' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.regularId, t.endedOn] })],
 );
 
 /** What it costs from a day on, so a new price leaves the past alone. */

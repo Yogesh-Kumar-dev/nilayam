@@ -107,8 +107,8 @@ export function BudgetForm({ onlyThis }: { onlyThis: boolean }) {
             />
           </Section>
           <Text className="px-1 text-sub text-muted">
-            Rent, EMIs and savings can stay out. Count only what you want to keep an eye on. It
-            counts from {startDay === 1 ? formatMonth(month.start) : formatDay(month.start)}.
+            Count everything you spend in a month, with rent, EMIs and bills. It counts from{' '}
+            {startDay === 1 ? formatMonth(month.start) : formatDay(month.start)}.
           </Text>
         </>
       )}

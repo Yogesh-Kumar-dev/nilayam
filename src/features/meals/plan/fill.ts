@@ -1,8 +1,19 @@
-import type { MealType, Off } from '../constants';
+import { isBase, type CardKind, type MealType, type Off } from '../constants';
 import type { MealCard } from '../queries';
 
-/** What is on the plate: a dish with sides, or a base with a curry and extras. */
-export type Meal = { dishIds: string[]; mainId: string | null; extraIds: string[] };
+/** One of the dishes cooked for a meal. */
+export type Cooked = { kind: CardKind; id: string };
+/**
+ * What is on the plate: a dish with sides, or a base with a curry and extras. `more` has
+ * what else is cooked, such as a fry besides the pappu. Rice or roti is in there only
+ * when a curry was added to a dish.
+ */
+export type Meal = {
+  dishIds: string[];
+  mainId: string | null;
+  extraIds: string[];
+  more?: Cooked[];
+};
 
 /** What was decided for a mealtime: a meal, or that nobody is cooking. */
 export type Choice = { meal: Meal } | { off: Off };
@@ -17,19 +28,74 @@ export type Place = {
   mealType: MealType;
   meal: Meal | null;
   off?: Off | null;
+  /** A dinner nobody chose, so it is what lunch was. It changes when lunch does. */
+  sameAsLunch?: boolean;
 };
+
+/** Lunch on the same day, if there is one to have again at night. */
+export const lunchFor = <T extends Place>(places: readonly T[], place: Place): T | undefined =>
+  place.mealType === 'dinner'
+    ? places.find((p) => p.mealType === 'lunch' && p.weekday === place.weekday && p.meal)
+    : undefined;
+
 /** A pick, with who at home it isn't for and how many haven't said. */
 export type PlanCard = MealCard & { against?: readonly string[]; unsure?: number };
 export type Picks = Record<MealType, readonly PlanCard[]>;
 
 export const mealKey = (meal: Meal) =>
   meal.mainId ? `curry:${meal.mainId}` : `dish:${meal.dishIds[0]}`;
-const cardKey = (card: MealCard) => `${card.kind}:${card.id}`;
+const cardKey = (card: Cooked) => `${card.kind}:${card.id}`;
+
+/** Every dish of a meal, the first one first. Without rice, roti and sides. */
+export const dishesOf = (meal: Meal): Cooked[] => [
+  meal.mainId ? { kind: 'curry', id: meal.mainId } : { kind: 'dish', id: meal.dishIds[0] },
+  ...(meal.more ?? []).filter((d) => !isBase(d.id)),
+];
+/** The rice or roti in a meal, wherever it is kept. */
+export const basesOf = ({ mainId, dishIds, more = [] }: Meal): string[] =>
+  mainId ? dishIds : more.map((d) => d.id).filter(isBase);
+const hasDish = (meal: Meal | null, key: string) =>
+  meal !== null && dishesOf(meal).some((d) => cardKey(d) === key);
+
+/**
+ * A meal from these dishes. The first one leads. A curry that leads needs something to
+ * go with, and with a dish leading, rice or roti is there only for a curry.
+ */
+export function mealOfDishes(
+  [first, ...rest]: readonly Cooked[],
+  bases: readonly string[],
+  extraIds: readonly string[],
+): Meal | null {
+  if (!first) return null;
+  const cooked = new Set([first, ...rest].map((d) => d.id));
+  const extras = [...new Set(extraIds)].filter((id) => !cooked.has(id));
+  const leads = first.kind === 'curry';
+  const beside = rest.some((d) => d.kind === 'curry') && !leads ? bases : [];
+  const more = [...rest, ...beside.map((id): Cooked => ({ kind: 'dish', id }))];
+  return {
+    dishIds: leads ? (bases.length > 0 ? [...bases] : ['rice']) : [first.id],
+    mainId: leads ? first.id : null,
+    extraIds: extras,
+    ...(more.length > 0 && { more }),
+  };
+}
+
+/** Only the dishes that pass. Null when none do. Without the first, the next one leads. */
+export function keepDishes(meal: Meal, keep: (dish: Cooked) => boolean): Meal | null {
+  const dishes = dishesOf(meal);
+  const kept = dishes.filter(keep);
+  return kept.length === dishes.length ? meal : mealOfDishes(kept, basesOf(meal), meal.extraIds);
+}
 
 export const sameMeal = (a: Meal | null | undefined, b: Meal | null | undefined) => {
   if (!a || !b) return !a && !b;
   const text = (m: Meal) =>
-    JSON.stringify([[...m.dishIds].sort(), m.mainId, [...m.extraIds].sort()]);
+    JSON.stringify([
+      [...m.dishIds].sort(),
+      m.mainId,
+      [...m.extraIds].sort(),
+      (m.more ?? []).map(cardKey).sort(),
+    ]);
   return text(a) === text(b);
 };
 
@@ -100,11 +166,14 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
  * someone, taking turns so it isn't always the same person. Repeats are kept as
  * far apart as they can be. Distance wraps around, because Sunday is followed by
  * the next Monday. Expects places in time order.
+ *
+ * With `lunchAgain`, dinner is left alone on a day with a lunch, as it is the same.
  */
 export function fillPlaces(
   places: readonly Place[],
   picks: Picks,
   random: () => number = Math.random,
+  lunchAgain = false,
 ): (Place & { meal: Meal })[] {
   const result = places.map((p) => ({ ...p }));
   const filled: (Place & { meal: Meal })[] = [];
@@ -124,16 +193,16 @@ export function fillPlaces(
   const leftOut = new Map<string, number>();
   const leaveOut = (key: string) =>
     againstOf.get(key)?.forEach((who) => leftOut.set(who, (leftOut.get(who) ?? 0) + 1));
-  result.forEach((p) => p.meal && leaveOut(mealKey(p.meal)));
+  result.forEach((p) => p.meal && dishesOf(p.meal).forEach((d) => leaveOut(cardKey(d))));
 
   for (const place of result) {
-    if (place.meal || place.off) continue;
+    if (place.meal || place.off || (lunchAgain && lunchFor(result, place))) continue;
     const sameType = result.filter((p) => p.mealType === place.mealType);
     const here = sameType.indexOf(place);
 
     const ranked = order[place.mealType].map((card, tie) => {
       const key = cardKey(card);
-      const uses = sameType.flatMap((p, i) => (p.meal && mealKey(p.meal) === key ? [i] : []));
+      const uses = sameType.flatMap((p, i) => (hasDish(p.meal, key) ? [i] : []));
       const gaps = uses.map((i) => {
         const gap = Math.abs(i - here);
         return Math.min(gap, sameType.length - gap);
@@ -143,14 +212,12 @@ export function fillPlaces(
         card,
         tie,
         uses: uses.length,
-        anywhere: result.filter((p) => p.meal && mealKey(p.meal) === key).length,
+        anywhere: result.filter((p) => hasDish(p.meal, key)).length,
         against: against.length,
         turns: Math.max(0, ...against.map((who) => leftOut.get(who) ?? 0)),
         unsure: card.unsure ?? 0,
         distance: Math.min(sameType.length, ...gaps),
-        today: result.some(
-          (p) => p.weekday === place.weekday && p.meal !== null && mealKey(p.meal) === key,
-        ),
+        today: result.some((p) => p.weekday === place.weekday && hasDish(p.meal, key)),
       };
     });
     ranked.sort(

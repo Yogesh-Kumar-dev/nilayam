@@ -11,9 +11,9 @@ import { goBack } from '@/shared/ui/screen-header';
 import { Text } from '@/shared/ui/text';
 
 import { AmountField } from '../components/amount-field';
-import { daysOf, getRegular, setAmount, skipDay } from '../regulars';
+import { daysOf, getRegular, setDayAmount, skipDay } from '../regulars';
 
-/** How much a bill that changes was this time. */
+/** How much a regular was on one day. */
 export function BillForm({ regular: regularId, day = '' }: { regular?: number; day?: string }) {
   const db = useDb();
   const [found] = useState(() => {
@@ -33,7 +33,7 @@ export function BillForm({ regular: regularId, day = '' }: { regular?: number; d
       missing={paise === null ? 'Type how much it was.' : null}
       onSave={() => {
         if (paise === null) return;
-        setAmount(db, regular.id, day, paise);
+        setDayAmount(db, found, paise);
         goBack();
       }}
     >

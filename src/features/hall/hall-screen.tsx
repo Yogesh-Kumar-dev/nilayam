@@ -207,7 +207,7 @@ function MealItem({ meal: { week, place, tomorrow, allergies } }: { meal: NextMe
         className="flex-row items-center gap-3.5 rounded-3xl p-3.5"
       >
         {meal ? (
-          <MealPlate meal={meal} size={84} />
+          <MealPlate meal={meal} size={84} upTo={116} />
         ) : off ? (
           <OffPlate size={84} />
         ) : (

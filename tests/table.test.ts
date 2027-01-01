@@ -114,6 +114,50 @@ describe('who eats at home', () => {
   });
 });
 
+describe('a meal with several dishes', () => {
+  const both: Meal = { ...onRice('rajma'), more: [curry('bendakaya-fry')] };
+
+  it('says what each person has of it', () => {
+    like('rajma', 'bendakaya-fry');
+    const arjun = add('Arjun');
+    const diya = add('Diya');
+    const anitha = add('Anitha');
+    saveAnswer(db, arjun, curry('rajma'), true);
+    saveAnswer(db, arjun, curry('bendakaya-fry'), false);
+    saveAnswer(db, diya, curry('bendakaya-fry'), false, { reason: 'allergy' });
+    saveAnswer(db, anitha, curry('rajma'), false);
+    saveAnswer(db, anitha, curry('bendakaya-fry'), false);
+    const nameOf = (id: string) =>
+      getMealCards(db, 'lunch').find((c) => c.id === id)!.name.toLowerCase();
+    expect(getNotes(table(), both, 'lunch')).toEqual({
+      eats: 'You',
+      others: [
+        'Not for Anitha',
+        `Arjun: only ${nameOf('rajma')}`,
+        `Diya: no ${nameOf('bendakaya-fry')}`,
+      ],
+      allergies: [`Diya is allergic to ${nameOf('bendakaya-fry')}`],
+      notFor: ['Anitha'],
+    });
+  });
+
+  it('is fine for someone who eats one of them', () => {
+    like('rajma', 'dal-tadka');
+    updateSlot(db, 'dinner', { enabled: false });
+    planWeek(db, WEEK, 'nonveg', () => 0.5);
+    for (const who of [add('Arjun'), add('Diya')]) {
+      saveAnswer(db, who, curry('rajma'), false);
+      saveAnswer(db, who, curry('dal-tadka'), true);
+    }
+    const count = () => getBetterMeals(db, WEEK, 'nonveg').filter((b) => b.weekday === 0).length;
+    const at = { week: WEEK, weekday: 0, slotId: 'lunch', scope: 'week' as const };
+    saveChoice(db, at, { meal: onRice('rajma') });
+    expect(count()).toBe(1);
+    saveChoice(db, at, { meal: { ...onRice('rajma'), more: [curry('dal-tadka')] } });
+    expect(count()).toBe(0);
+  });
+});
+
 describe('a turn', () => {
   it('shows every dish, starting with yours, even one you swiped away', () => {
     like('rajma', 'dal-tadka');

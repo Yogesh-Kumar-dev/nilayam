@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { LimitSync } from '@/features/digital/limit-sync';
 import { VaultLock } from '@/features/digital/vault-lock';
+import { PastKeeper } from '@/features/meals/past-keeper';
 import { ReminderSync } from '@/features/reminders/reminder-sync';
 import { DbProvider } from '@/shared/db/provider';
 import { colors } from '@/shared/theme/colors';
@@ -37,6 +38,7 @@ export default function RootLayout() {
           {/* Sliding in would show the rest of the app, even over a locked screen. */}
           <Stack.Screen name="alarm" options={{ animation: 'none' }} />
         </Stack>
+        <PastKeeper />
         <ReminderSync />
         <LimitSync />
         <VaultLock />

@@ -9,12 +9,20 @@ import { Icon } from '@/shared/ui/icon';
 import { Text } from '@/shared/ui/text';
 import { Lines, Tile } from '@/shared/ui/tile';
 
-import type { CardKind, MealType } from '../constants';
+import type { MealType } from '../constants';
 import { shortReasons } from '../labels';
 import { listBeside, type Names } from '../plan/describe';
-import { mealKey, type Meal } from '../plan/fill';
+import { dishesOf, type Cooked, type Meal } from '../plan/fill';
 import type { CardOption } from '../queries';
-import { isTableMeal, joinNames, saveAnswer, type Eater, type Notes, type Table } from '../table';
+import {
+  isTableMeal,
+  joinNames,
+  saveAnswer,
+  viewAt,
+  type Eater,
+  type Notes,
+  type Table,
+} from '../table';
 import { EaterFace } from './eater-face';
 
 type Props = {
@@ -31,9 +39,9 @@ type Props = {
 /** Who eats this meal. It reminds the cook and leaves the choice alone. */
 export function AtTheTable({ table, meal, names, mealType, notes, offers, onOffer }: Props) {
   const db = useDb();
-  const [kind, id] = mealKey(meal).split(':') as [CardKind, string];
+  const dishes = dishesOf(meal);
   /** "Rice, curd", or why not. */
-  const detailOf = (eater: Eater) => {
+  const detailOf = (eater: Eater, { kind, id }: Cooked) => {
     const answer = eater.answers.get(`${kind}:${id}`);
     if (!answer || table.viewOf(eater, { kind, id }, mealType) === 'tiffin') return null;
     if (!answer.eats) return answer.reason && shortReasons[answer.reason];
@@ -52,16 +60,25 @@ export function AtTheTable({ table, meal, names, mealType, notes, offers, onOffe
   return (
     <>
       {allergies}
-      <Section label="At the table" hint="Tap someone to change their answer.">
+      {dishes.map(({ kind, id }, i) => (
+      <Section
+        key={id}
+        label={
+          dishes.length > 1
+            ? ((kind === 'curry' ? names.pairings : names.dishes).get(id)?.name ?? id)
+            : 'At the table'
+        }
+        hint={i === 0 ? 'Tap someone to change their answer.' : undefined}
+      >
         <View>
           {table.eaters.map((eater) => {
-            const view = table.viewOf(eater, { kind, id }, mealType);
+            const view = viewAt(table, eater, { kind, id }, mealType);
             return (
               <EaterRow
                 key={eater.id ?? 0}
                 eater={eater}
                 view={view}
-                detail={detailOf(eater)}
+                detail={detailOf(eater, { kind, id })}
                 onChange={(eats) =>
                   eater.id !== null && saveAnswer(db, eater.id, { kind, id }, eats)
                 }
@@ -69,7 +86,7 @@ export function AtTheTable({ table, meal, names, mealType, notes, offers, onOffe
             );
           })}
         </View>
-        {notes.notFor.length > 0 && offers.length > 0 && (
+        {i === dishes.length - 1 && notes.notFor.length > 0 && offers.length > 0 && (
           <Tile className="gap-2.5 p-3.5">
             <Text className="text-body text-foreground">
               Something with the rice for {joinNames(notes.notFor)}, if you like
@@ -87,6 +104,7 @@ export function AtTheTable({ table, meal, names, mealType, notes, offers, onOffe
           </Tile>
         )}
       </Section>
+      ))}
     </>
   );
 }

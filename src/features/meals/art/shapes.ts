@@ -9,6 +9,32 @@ export const circle = (x: number, y: number, r: number) =>
 
 export const circles = (spots: readonly Spot[]) => spots.map((s) => circle(...s)).join('');
 
+/** The box around a drawing. Reads the circles above, and paths with absolute points. */
+export function boundsOf(layers: readonly Layer[]) {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const [path] of layers) {
+    const rest = path.replace(/M([\d.-]+) ([\d.-]+)a([\d.]+) [^Z]*Z/g, (_, x, y, r) => {
+      xs.push(Number(x), Number(x) + 2 * Number(r));
+      ys.push(Number(y) - Number(r), Number(y) + Number(r));
+      return '';
+    });
+    for (const [, command, text] of rest.matchAll(/([A-Z])([^A-Z]*)/gi)) {
+      const points = (text.match(/-?[\d.]+/g) ?? []).map(Number);
+      // An arc's own numbers come before where it ends.
+      const from = command === 'A' ? points.slice(-2) : points;
+      from.forEach((v, i) => (i % 2 === 0 ? xs : ys).push(v));
+    }
+  }
+  if (xs.length === 0) return { left: 0, top: 0, right: 200, bottom: 200 };
+  return {
+    left: Math.min(...xs),
+    top: Math.min(...ys),
+    right: Math.max(...xs),
+    bottom: Math.max(...ys),
+  };
+}
+
 /** Evenly spread dots in a circle, in the pattern of a sunflower head. */
 export const scatter = (count: number, x: number, y: number, spread: number, r: number) =>
   Array.from({ length: count }, (_, i) => {

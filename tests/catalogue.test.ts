@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { dishArt } from '@/features/meals/art/dishes';
 import { pairingArt } from '@/features/meals/art/pairings';
-import { plateLayers } from '@/features/meals/art/plate';
+import { dishLayers, plateLayers } from '@/features/meals/art/plate';
+import { boundsOf } from '@/features/meals/art/shapes';
+import { ringFor, thaliParts } from '@/features/meals/art/thali';
+import { MAX_DISHES } from '@/features/meals/constants';
 import { dishes } from '@/features/meals/seed/dishes';
 import { curries, sides } from '@/features/meals/seed/pairings';
 import { telugu } from '@/features/meals/seed/telugu';
@@ -45,6 +48,50 @@ describe('catalogue data', () => {
   it('has exactly one drawing for each dish and pairing', () => {
     expect(Object.keys(dishArt).sort()).toEqual(dishes.map((d) => d.id).sort());
     expect(Object.keys(pairingArt).sort()).toEqual([...pairingIds].sort());
+  });
+});
+
+describe('a plate with several dishes', () => {
+  const sides = ['rasam', 'curd', 'avakaya', 'vadiyalu', 'appadam', 'raita', 'kandi-podi'];
+
+  it('has room for every dish and side, with none on top of another', () => {
+    for (let d = 1; d <= MAX_DISHES + 2; d++) {
+      for (let s = 0; s <= sides.length; s++) {
+        const ring = ringFor(d, s);
+        expect(ring).toHaveLength(d + s);
+        ring.forEach((a, i) => {
+          expect(a.r).toBeGreaterThan(8);
+          expect(Math.hypot(a.x - 100, a.y - 100) + a.r).toBeLessThan(90);
+          ring.slice(i + 1).forEach((b) => {
+            expect(Math.hypot(a.x - b.x, a.y - b.y), `${d} and ${s}`).toBeGreaterThan(a.r + b.r);
+          });
+        });
+      }
+    }
+  });
+
+  it('draws each of them', () => {
+    const cooked = [
+      { kind: 'curry', id: 'tomato-pappu' },
+      { kind: 'curry', id: 'bendakaya-fry' },
+      { kind: 'dish', id: 'garelu' },
+    ] as const;
+    const parts = thaliParts(['rice'], cooked, sides);
+    // The middle, two bowls, a small plate with its food, and the sides.
+    expect(parts).toHaveLength(1 + 2 + 2 + sides.length);
+    expect(parts.every((p) => p.layers.length > 0 && p.scale > 0)).toBe(true);
+  });
+
+  it('knows how large each drawing is', () => {
+    for (const { id } of dishes) {
+      const box = boundsOf(dishLayers([id]));
+      expect(box.left, id).toBeGreaterThanOrEqual(0);
+      expect(box.top, id).toBeGreaterThanOrEqual(0);
+      expect(box.right, id).toBeLessThanOrEqual(200);
+      expect(box.bottom, id).toBeLessThanOrEqual(200);
+      expect(box.right - box.left, id).toBeGreaterThan(50);
+      expect(box.bottom - box.top, id).toBeGreaterThan(50);
+    }
   });
 });
 

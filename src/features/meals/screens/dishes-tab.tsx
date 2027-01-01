@@ -75,8 +75,16 @@ export function DishesTab() {
   });
   const people = table.eaters.length;
   const alone = people < 2;
+  // Dinner is the same as lunch, so it needs no picks of its own.
+  const lunchAgain = !table.allTiffin && table.cards.lunch.length > 0;
   const yours = (m: MealType) => (
-    <MealTile key={m} meal={m} count={table.picks[m].length} goal={goalFor(people, m)} />
+    <MealTile
+      key={m}
+      meal={m}
+      count={table.picks[m].length}
+      goal={goalFor(people, m)}
+      optional={m === 'dinner' && lunchAgain}
+    />
   );
 
   return (
@@ -94,7 +102,14 @@ export function DishesTab() {
             compact
           />
           {isTableMeal(meal) ? (
-            <Everyone table={table} turns={turns[meal]} meal={meal} />
+            <>
+              {meal === 'dinner' && lunchAgain && (
+                <Text className="px-1 text-body text-muted">
+                  Dinner is the same as lunch. These are for the days you want something else.
+                </Text>
+              )}
+              <Everyone table={table} turns={turns[meal]} meal={meal} />
+            </>
           ) : (
             <>
               {yours(meal)}
@@ -271,9 +286,9 @@ function FamilyTile({ person, action, onPress }: FamilyProps) {
   );
 }
 
-type TileProps = { meal: MealType; count: number; goal: number };
+type TileProps = { meal: MealType; count: number; goal: number; optional: boolean };
 
-function MealTile({ meal, count, goal }: TileProps) {
+function MealTile({ meal, count, goal, optional }: TileProps) {
   const { dishIds, pairingIds } = covers[meal];
   const name = mealLabels[meal].toLowerCase();
   const enough = count >= goal;
@@ -295,7 +310,9 @@ function MealTile({ meal, count, goal }: TileProps) {
             {...(goal > PICKS_FOR_A_WEEK && { width: 7, height: 13, gap: 2 })}
           />
           <Text className="text-sub text-muted">
-            {!enough
+            {optional && !enough
+              ? `Same as lunch. ${count > 0 ? `${count} picked` : 'Pick some'} for a change`
+              : !enough
               ? `${count} of ${goal} picked`
               : goal > PICKS_FOR_A_WEEK
                 ? `${count} picked`
@@ -307,7 +324,7 @@ function MealTile({ meal, count, goal }: TileProps) {
         label={count === 0 ? 'Start' : enough ? 'Add more' : 'Continue'}
         accessibilityLabel={`Choose ${name} dishes`}
         size="small"
-        main={count === 0}
+        main={count === 0 && !optional}
         onPress={() => router.push({ pathname: '/deck/[meal]', params: { meal } })}
       />
     </Tile>

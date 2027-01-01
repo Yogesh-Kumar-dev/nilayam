@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { fillPlaces, mealKey, type Meal } from '@/features/meals/plan/fill';
+import { describeMeal, getNames } from '@/features/meals/plan/describe';
+import { fillPlaces, mealKey, mealOfDishes, type Meal } from '@/features/meals/plan/fill';
 import {
   copyLastWeek,
   fillGaps,
@@ -15,6 +16,8 @@ import {
 } from '@/features/meals/plan/plans';
 import { addSnackSlot, getSlots, removeSlot, updateSlot } from '@/features/meals/plan/slots';
 import { getPicks, restoreNever, saveLike, saveNever } from '@/features/meals/preferences';
+import { choicesAt, getTable } from '@/features/meals/table';
+import { setTiffinAtNight } from '@/features/meals/tiffin';
 import { weekPlans } from '@/features/meals/schema';
 import { seedMeals } from '@/features/meals/seed';
 import { addDays, formatTime, formatWeek, isMonday, mondayOf } from '@/shared/lib/dates';
@@ -81,15 +84,20 @@ describe('filling a week', () => {
     }
   });
 
-  it('avoids the same curry at lunch and dinner', () => {
+  it('avoids the same dish twice in a day, apart from lunch again', () => {
     likeCurries('lunch', ['rajma', 'dal-tadka', 'palak-paneer']);
     likeCurries('dinner', ['rajma', 'dal-tadka', 'palak-paneer']);
+    setTiffinAtNight(db, true);
+    like('breakfast', ['idli', 'upma', 'plain-dosa']);
     for (let run = 0; run < 20; run++) {
       planWeek(db, W1, 'nonveg');
       const { places } = getWeek(db, W1, 'nonveg');
-      const mainAt = (weekday: number, slotId: string) =>
-        places.find((p) => p.weekday === weekday && p.slotId === slotId)!.meal!.mainId;
-      for (let d = 0; d < 7; d++) expect(mainAt(d, 'lunch')).not.toBe(mainAt(d, 'dinner'));
+      const keyAt = (weekday: number, slotId: string) =>
+        mealKey(places.find((p) => p.weekday === weekday && p.slotId === slotId)!.meal!);
+      for (let d = 0; d < 7; d++) {
+        expect(keyAt(d, 'breakfast')).not.toBe(keyAt(d, 'dinner'));
+        expect(keyAt(d, 'lunch')).not.toBe(keyAt(d, 'dinner'));
+      }
     }
   });
 
@@ -97,7 +105,7 @@ describe('filling a week', () => {
     likeCurries('lunch', ['rajma']);
     planWeek(db, W1, 'nonveg', steady);
     expect(new Set(lunches(W1))).toEqual(new Set(['curry:rajma']));
-    expect(mealAt(W1, 0, 'dinner')).toBeNull();
+    expect(mealAt(W1, 0, 'breakfast')).toBeNull();
     expect(fillPlaces([], getPicks(db, 'nonveg'))).toEqual([]);
   });
 
@@ -252,6 +260,130 @@ describe('changes elsewhere', () => {
       setKept(db, W2, false);
     }
     expect(db.select().from(weekPlans).all()).toHaveLength(2);
+  });
+});
+
+describe('dinner', () => {
+  const at = { weekday: WED, slotId: 'dinner' };
+  const dinner = (week: string) =>
+    getWeek(db, week, 'nonveg').places.find((p) => p.weekday === WED && p.slotId === 'dinner')!;
+  const roti: Meal = { dishIds: ['roti'], mainId: 'chole', extraIds: [] };
+
+  beforeEach(() => {
+    likeCurries('lunch', ['rajma', 'dal-tadka', 'palak-paneer']);
+    likeCurries('dinner', ['chole']);
+    planWeek(db, W1, 'nonveg', steady);
+  });
+
+  it('is the same as lunch, and follows when lunch changes', () => {
+    expect(dinner(W1)).toMatchObject({ meal: mealAt(W1, WED, 'lunch'), sameAsLunch: true });
+    saveChoice(db, { week: W1, weekday: WED, slotId: 'lunch', scope: 'week' }, { meal: curdRice });
+    expect(dinner(W1)).toMatchObject({ meal: curdRice, sameAsLunch: true });
+    expect(dinner(W2).meal).toEqual(mealAt(W2, WED, 'lunch'));
+  });
+
+  it('can be something else for a day, and go back', () => {
+    saveChoice(db, { week: W1, ...at, scope: 'week' }, { meal: roti });
+    saveChoice(db, { week: W1, weekday: WED, slotId: 'lunch', scope: 'week' }, { meal: curdRice });
+    expect(dinner(W1).meal).toEqual(roti);
+    expect(dinner(W1).sameAsLunch).toBeUndefined();
+    expect(dinner(W2).sameAsLunch).toBe(true);
+    saveChoice(db, { week: W1, ...at, scope: 'week' }, null);
+    expect(dinner(W1).meal).toEqual(curdRice);
+  });
+
+  it('is left alone by filling, and when nobody is cooking', () => {
+    fillGaps(db, W1, 'nonveg', 0, steady);
+    expect(dinner(W1).sameAsLunch).toBe(true);
+    saveChoice(db, { week: W1, ...at, scope: 'week' }, { off: 'out' });
+    expect(dinner(W1)).toMatchObject({ meal: null, off: 'out' });
+  });
+
+  it('gets a dish of its own on a day without lunch', () => {
+    saveChoice(
+      db,
+      { week: W1, weekday: WED, slotId: 'lunch', scope: 'week' },
+      { off: 'out' },
+    );
+    expect(dinner(W1).meal).toBeNull();
+    fillGaps(db, W1, 'nonveg', 0, steady);
+    expect(dinner(W1).meal?.mainId).toBe('chole');
+    expect(choicesAt(getTable(db, 'nonveg')).dinner.map((c) => c.id)).toEqual(
+      expect.arrayContaining(['chole', 'rajma', 'dal-tadka', 'palak-paneer']),
+    );
+  });
+
+  it('comes from the lunches when no dinners were picked', () => {
+    saveNever(db, 'dinner', { kind: 'curry', id: 'chole' });
+    saveChoice(db, { week: W1, weekday: WED, slotId: 'lunch', scope: 'week' }, { off: 'out' });
+    fillGaps(db, W1, 'nonveg', 0, steady);
+    expect(['rajma', 'dal-tadka', 'palak-paneer']).toContain(dinner(W1).meal?.mainId);
+  });
+
+  it('is never lunch when everyone has tiffin at night', () => {
+    setTiffinAtNight(db, true);
+    expect(dinner(W1).meal).toBeNull();
+  });
+});
+
+describe('several dishes in a meal', () => {
+  const at = { week: W1, weekday: WED, slotId: 'lunch', scope: 'week' as const };
+  const both: Meal = {
+    dishIds: ['rice'],
+    mainId: 'tomato-pappu',
+    extraIds: ['curd'],
+    more: [
+      { kind: 'curry', id: 'bendakaya-fry' },
+      { kind: 'curry', id: 'kodi-kura' },
+    ],
+  };
+
+  beforeEach(() => {
+    likeCurries('lunch', ['rajma', 'dal-tadka']);
+    planWeek(db, W1, 'nonveg', steady);
+    saveChoice(db, at, { meal: both });
+  });
+
+  it('are kept in order, had again at dinner, and copied with the week', () => {
+    expect(mealAt(W1, WED, 'lunch')).toEqual(both);
+    expect(mealAt(W1, WED, 'dinner')).toEqual(both);
+    copyLastWeek(db, W2);
+    expect(mealAt(W2, WED, 'lunch')).toEqual(both);
+    expect(describeMeal(both, getNames(db)).title.split(' + ')).toHaveLength(3);
+    saveChoice(db, at, { meal: { ...both, more: undefined } });
+    expect(mealAt(W1, WED, 'lunch')?.more).toBeUndefined();
+  });
+
+  it('leave out only the one that nobody has', () => {
+    const veg = getWeek(db, W1, 'veg').places.find((p) => p.weekday === WED && p.slotId === 'lunch');
+    expect(veg?.meal?.more).toEqual([{ kind: 'curry', id: 'bendakaya-fry' }]);
+    saveNever(db, 'lunch', { kind: 'curry', id: 'tomato-pappu' });
+    // The next one leads, still on rice.
+    expect(mealAt(W1, WED, 'lunch')).toEqual({
+      dishIds: ['rice'],
+      mainId: 'bendakaya-fry',
+      extraIds: ['curd'],
+      more: [{ kind: 'curry', id: 'kodi-kura' }],
+    });
+    restoreNever(db, { kind: 'curry', id: 'tomato-pappu' });
+    expect(mealAt(W1, WED, 'lunch')).toEqual(both);
+  });
+
+  it('keep rice for a curry only', () => {
+    const idli = { kind: 'dish', id: 'idli' } as const;
+    const curry = { kind: 'curry', id: 'rajma' } as const;
+    expect(mealOfDishes([idli, curry], ['rice'], [])).toEqual({
+      dishIds: ['idli'],
+      mainId: null,
+      extraIds: [],
+      more: [curry, { kind: 'dish', id: 'rice' }],
+    });
+    expect(mealOfDishes([idli], ['rice'], ['sambar'])).toEqual({
+      dishIds: ['idli'],
+      mainId: null,
+      extraIds: ['sambar'],
+    });
+    expect(mealOfDishes([], ['rice'], [])).toBeNull();
   });
 });
 

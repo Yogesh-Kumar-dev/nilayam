@@ -2,7 +2,7 @@ import type { SyncDb } from '@/shared/db/types';
 
 import { getNamer, type BothNames } from '../names';
 import { dishes, pairings } from '../schema';
-import type { Meal } from './fill';
+import { basesOf, dishesOf, type Meal } from './fill';
 
 export type Names = { dishes: Map<string, BothNames>; pairings: Map<string, BothNames> };
 
@@ -38,16 +38,20 @@ export function listBeside(names: readonly BothNames[]): string {
 /** What a meal is called, in both languages, and what goes with it. */
 export type Described = { title: string; other: string; detail: string };
 
-/** "Gutti vankaya" and "Rice, rasam", or "Idly" and "Sambar". */
+/** "Gutti vankaya" and "Rice, rasam", or "Idly + Garelu" and "Sambar". */
 export function describeMeal(meal: Meal, names: Names): Described {
   const find = (from: Map<string, BothNames>, id: string) =>
     from.get(id) ?? { name: id, other: '' };
-  const onPlate = meal.dishIds.map((id) => find(names.dishes, id));
-  const { name: title, other } = meal.mainId
-    ? find(names.pairings, meal.mainId)
-    : (onPlate.at(0) ?? { name: '', other: '' });
+  const cooked = dishesOf(meal).map((d) =>
+    find(d.kind === 'curry' ? names.pairings : names.dishes, d.id),
+  );
+  const title = cooked.map((c) => c.name).join(' + ');
+  const other = cooked
+    .map((c) => c.other)
+    .filter(Boolean)
+    .join(' + ');
   const beside = [
-    ...(meal.mainId ? onPlate : []),
+    ...basesOf(meal).map((id) => find(names.dishes, id)),
     ...meal.extraIds.map((id) => find(names.pairings, id)),
   ];
   return { title, other, detail: listBeside(beside) };
