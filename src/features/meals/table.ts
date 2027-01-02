@@ -13,7 +13,7 @@ import {
   type MealType,
   type NeverReason,
 } from './constants';
-import { dishesOf, type Meal, type PlanCard, type Picks } from './plan/fill';
+import { dishesOf, mealFromCard, type Meal, type PlanCard, type Picks } from './plan/fill';
 import {
   getNeverKeys,
   getPicks,
@@ -132,6 +132,26 @@ export function setAnswerReason(db: SyncDb, contactId: number, ref: CardRef, rea
     .set({ reason })
     .where(and(answerOf(contactId, ref), eq(eaterAnswers.eats, false)))
     .run();
+}
+
+/**
+ * Changes one answer from a list. Going back to what they said `before` brings back its
+ * sides or its reason. Otherwise they have it the way the card starts.
+ */
+export function changeAnswer(
+  db: SyncDb,
+  contactId: number,
+  card: MealCard,
+  eats: boolean,
+  before?: Answer,
+) {
+  if (before?.eats === eats) {
+    saveAnswer(db, contactId, card, eats, { sides: [...before.sides], reason: before.reason });
+    return;
+  }
+  const { dishIds, extraIds } = mealFromCard(card);
+  const sides = card.kind === 'curry' ? [...dishIds, ...extraIds] : extraIds;
+  saveAnswer(db, contactId, card, eats, { sides });
 }
 
 // ----------------------------------------------------------------- The table

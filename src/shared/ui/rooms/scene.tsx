@@ -39,6 +39,8 @@ type Props = {
   index: number;
   /** What hangs on the back wall, drawn on the grid. */
   object: ReactNode;
+  /** On the left wall in place of its window, when there is no door. */
+  picture?: ReactNode;
   width: number;
   /** One grid unit down the screen, in points. */
   scale: number;
@@ -58,6 +60,7 @@ export function Scene({
   names,
   index,
   object,
+  picture,
   width,
   scale,
   top,
@@ -107,7 +110,7 @@ export function Scene({
             return (
               <G key={side} transform={side === 'right' ? MIRROR : undefined}>
                 {to === null ? (
-                  <Window />
+                  (side === 'left' && picture) || <Window />
                 ) : (
                   <>
                     <Path d={DOOR_SHAPE} fill={walls[to]} />

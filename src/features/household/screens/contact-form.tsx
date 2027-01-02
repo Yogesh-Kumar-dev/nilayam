@@ -33,13 +33,15 @@ const groups = CONTACT_GROUPS.map((value) => ({ value, label: groupLabels[value]
 const FAMILY = ['Friend', 'Neighbour', 'Relative'];
 const NEW_PHONE: Phone = { label: 'Mobile', number: '' };
 
-export function ContactForm({ id, thing }: { id?: number; thing?: number }) {
+type Props = { id?: number; thing?: number; /** What a new one starts as. */ startAs?: ContactGroup };
+
+export function ContactForm({ id, thing, startAs = 'help' }: Props) {
   const db = useDb();
   const [saved] = useState(() => (id === undefined ? undefined : getContact(db, id)));
   const [others] = useState(() => getContacts(db).filter((c) => c.id !== id));
   const [things] = useState(() => getThings(db));
   const [issues] = useState(() => getIssues(db).filter((i) => !i.endedOn));
-  const [group, setGroup] = useState<ContactGroup>(saved?.group ?? 'help');
+  const [group, setGroup] = useState<ContactGroup>(saved?.group ?? startAs);
   const [name, setName] = useState(saved?.name ?? '');
   const [role, setRole] = useState(saved?.role ?? '');
   const [phones, setPhones] = useState<Phone[]>(saved?.phones.length ? saved.phones : [NEW_PHONE]);
@@ -106,7 +108,7 @@ export function ContactForm({ id, thing }: { id?: number; thing?: number }) {
   return (
     <FormScreen
       room="people"
-      title={id === undefined ? 'Add a contact' : 'Change contact'}
+      title={id !== undefined ? 'Change contact' : startAs === 'places' ? 'Add a place' : 'Add a contact'}
       saveLabel="Save contact"
       missing={name.trim() ? null : 'Give them a name.'}
       onSave={save}

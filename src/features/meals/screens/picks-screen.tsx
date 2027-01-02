@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { FlatList } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDb } from '@/shared/db/provider';
@@ -12,23 +12,30 @@ import { Text } from '@/shared/ui/text';
 import { describeSelection, MealRow } from '../components/meal-row';
 import type { MealType } from '../constants';
 import { mealLabels } from '../labels';
-import { clearPreference, getPicks } from '../preferences';
+import { clearPreference, getDeck, getPicks } from '../preferences';
 import { keptUnder } from '../tiffin';
 
 /** What you've liked for one meal. */
 export function PicksScreen({ meal }: { meal: MealType }) {
   const db = useDb();
   const insets = useSafeAreaInsets();
-  const picks = useQuery((d) => getPicks(d, getDiet(d))[meal]);
+  const { picks, left } = useQuery((d) => ({
+    picks: getPicks(d, getDiet(d))[meal],
+    left: getDeck(d, meal, getDiet(d)).length,
+  }));
   const openDeck = () => router.replace({ pathname: '/deck/[meal]', params: { meal } });
 
   return (
-    <TaskScreen
-      room="meals"
-      title={`${mealLabels[meal]} picks`}
-      action={{ label: 'Add', onPress: openDeck }}
-      scroll={false}
-    >
+    <TaskScreen room="meals" title={`${mealLabels[meal]} picks`} scroll={false}>
+      {left > 0 && (
+        <View className="px-4 pt-[18px]">
+          <Button
+            main
+            label={picks.length > 0 ? `Swipe the ${left} left` : `Start swiping, ${left} to see`}
+            onPress={openDeck}
+          />
+        </View>
+      )}
       <FlatList
         data={picks}
         keyExtractor={(card) => `${card.kind}:${card.id}`}
@@ -48,10 +55,10 @@ export function PicksScreen({ meal }: { meal: MealType }) {
         )}
         ListEmptyComponent={
           <Text className="px-8 pt-16 text-center text-body text-muted">
-            Nothing picked yet. Tap Add to start choosing.
+            Nothing picked yet. What you like shows here.
           </Text>
         }
-        contentContainerClassName="gap-2.5 px-4 pt-[18px]"
+        contentContainerClassName="gap-2.5 px-4 pt-3"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       />
     </TaskScreen>
