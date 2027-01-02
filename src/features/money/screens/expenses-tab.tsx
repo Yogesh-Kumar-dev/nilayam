@@ -14,6 +14,7 @@ import { GroupTitle } from '@/shared/ui/tile';
 
 import { SpentRow } from '../components/spent-row';
 import type { MoneyKind } from '../constants';
+import { getEnvelopes, outsideEnvelopes } from '../envelopes';
 import { kinds } from '../kinds';
 import { getSpent } from '../money';
 import { getMoneySettings, monthAfter, monthBefore, monthOf } from '../months';
@@ -54,7 +55,7 @@ export function ExpensesTab({ today, kind, everyday, onKind }: Props) {
 type MonthProps = Props & { anchor: string; onMove: (day: string) => void };
 
 function Month({ anchor, onMove, today, kind, everyday, onKind }: MonthProps) {
-  const { month, startDay, all } = useQuery((d) => {
+  const { month, startDay, all, envelopes } = useQuery((d) => {
     const settings = getMoneySettings(d);
     const found = monthOf(anchor, settings.startDay);
     const to = found.end < today ? found.end : today;
@@ -62,11 +63,17 @@ function Month({ anchor, onMove, today, kind, everyday, onKind }: MonthProps) {
       month: found,
       startDay: settings.startDay,
       all: getSpent(d, found.start, to),
+      envelopes: getEnvelopes(d, found),
     };
   });
-  const items = kind
-    ? all.filter((i) => i.kind === kind && !(everyday && i.from === 'regular'))
+  // The same as the doors counted: without regulars, and without what an envelope paid.
+  const from = everyday
+    ? outsideEnvelopes(
+        all.filter((i) => i.from !== 'regular'),
+        envelopes,
+      )
     : all;
+  const items = kind ? from.filter((i) => i.kind === kind) : all;
   const title =
     startDay === 1
       ? formatMonth(month.start)
@@ -98,7 +105,7 @@ function Month({ anchor, onMove, today, kind, everyday, onKind }: MonthProps) {
       {kind && (
         <View className="flex-row">
           <Chip
-            label={`Only ${kinds[kind].label.toLowerCase()}${everyday ? ', without regulars' : ''}`}
+            label={`Only ${kinds[kind].label.toLowerCase()}${everyday ? ', everyday money' : ''}`}
             on
             role="checkbox"
             onPress={() => onKind(null)}

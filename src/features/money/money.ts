@@ -6,6 +6,7 @@ import type { SyncDb } from '@/shared/db/types';
 import { addDays, daysBetween } from '@/shared/lib/dates';
 
 import { MONEY_KINDS, type MoneyKind } from './constants';
+import { getEnvelopes, outsideEnvelopes, takenBy, type Envelope } from './envelopes';
 import { kindFor, kinds } from './kinds';
 import {
   getLeftoverAnswers,
@@ -19,7 +20,8 @@ import { daysOf, getRegulars, type RegularDay } from './regulars';
 import { budgets, expenses } from './schema';
 
 export type Expense = typeof expenses.$inferSelect;
-export type ExpenseInput = Pick<Expense, 'kind' | 'name' | 'amount' | 'day'>;
+export type ExpenseInput = Pick<Expense, 'kind' | 'name' | 'amount' | 'day'> &
+  Partial<Pick<Expense, 'envelopeId'>>;
 
 export const getExpense = (db: SyncDb, id: number) =>
   db.select().from(expenses).where(eq(expenses.id, id)).get();
@@ -45,6 +47,7 @@ export function saveExpense(db: SyncDb, input: ExpenseInput, thingId: number | n
       cost: input.amount,
       note: '',
       kind: input.kind,
+      envelopeId: input.envelopeId,
     });
     if (id !== undefined) deleteExpense(tx, id);
   });
@@ -57,6 +60,8 @@ export type Spent = {
   name: string;
   amount: number;
   day: string;
+  /** What it was kept aside in, or null for everyday money. */
+  envelopeId: number | null;
 } & (
   | { from: 'expense'; id: number }
   | { from: 'thing'; id: number; thing: string }
@@ -81,6 +86,7 @@ export function getSpent(db: SyncDb, from: string, to: string): Spent[] {
       name: e.name || kinds[e.kind].label,
       amount: e.amount,
       day: e.day,
+      envelopeId: e.envelopeId,
     }));
   const forThings = db
     .select({ entry: thingHistory, thing: things })
@@ -101,6 +107,7 @@ export function getSpent(db: SyncDb, from: string, to: string): Spent[] {
       name: entry.name,
       amount: entry.cost ?? 0,
       day: entry.day,
+      envelopeId: entry.envelopeId,
     }));
   const regular = getRegulars(db)
     .flatMap((r) => daysOf(r, from, to))
@@ -113,6 +120,7 @@ export function getSpent(db: SyncDb, from: string, to: string): Spent[] {
       name: d.regular.name,
       amount: d.amount,
       day: d.day,
+      envelopeId: null,
     }));
   return [...own, ...forThings, ...regular].sort((a, b) => b.day.localeCompare(a.day));
 }
@@ -150,6 +158,19 @@ export function setBudget(db: SyncDb, { start, end }: Month, amount: number, onl
       )
       .run();
     tx.insert(budgets).values({ month: start, onlyThis, amount }).run();
+  });
+}
+
+/**
+ * From this month on. What is only for this month is not in the next ones, so those
+ * envelopes are added to this month alone.
+ */
+export function setMonthBudget(db: SyncDb, month: Month, amount: number) {
+  const extra = total(getEnvelopes(db, month));
+  db.transaction((tx) => {
+    const base = extra < amount ? amount - extra : amount;
+    setBudget(tx, month, base, false);
+    if (base !== amount) setBudget(tx, month, amount, true);
   });
 }
 
@@ -246,6 +267,9 @@ export type Summary = {
     /** When a bill comes. Milk every morning isn't one, or every day would be marked. */
     days: string[];
   };
+  /** For this month alone, and kept aside until they are paid. */
+  envelopes: Envelope[];
+  aside: number;
   everyday: Everyday;
   /** The whole month, one after another. */
   days: MoneyDay[];
@@ -264,10 +288,14 @@ const DAYS_FOR_PACE = 5;
 function everydayOf(
   list: readonly Spent[],
   budget: number,
+  aside: readonly Envelope[],
   { start, end }: Month,
   today: string,
 ): Everyday {
-  const own = list.filter((s) => s.from !== 'regular');
+  const own = outsideEnvelopes(
+    list.filter((s) => s.from !== 'regular'),
+    aside,
+  );
   const spent = total(own);
   const length = daysBetween(start, end) + 1;
   const gone = daysBetween(start, today) + 1;
@@ -306,7 +334,9 @@ export function getSummary(db: SyncDb, today: string): Summary {
   const coming = days.filter((d) => d.day > today).sort((a, b) => a.day.localeCompare(b.day));
   const spent = total(list);
   const kept = total(coming) + total(unknown);
-  const left = (set ?? 0) + carried - spent - kept;
+  const planned = getEnvelopes(db, month);
+  const aside = planned.reduce((sum, e) => sum + e.left, 0);
+  const left = (set ?? 0) + carried - spent - kept - aside;
   const daysLeft = daysBetween(today, month.end) + 1;
   const paid = total(list.filter((s) => s.from === 'regular'));
   const fixed = {
@@ -328,7 +358,15 @@ export function getSummary(db: SyncDb, today: string): Summary {
     coming,
     fixed,
     days: daysOfMonth(list, month),
-    everyday: everydayOf(list, (set ?? 0) + carried - fixed.total, month, today),
+    envelopes: planned,
+    aside,
+    everyday: everydayOf(
+      list,
+      (set ?? 0) + carried - fixed.total - planned.reduce((sum, e) => sum + takenBy(e), 0),
+      planned,
+      month,
+      today,
+    ),
   };
 }
 

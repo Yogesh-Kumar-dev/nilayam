@@ -225,6 +225,13 @@
       "when": 1798891542548,
       "tag": "0031_yielding_the_twelve",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1798897572790,
+      "tag": "0032_curly_kid_colt",
+      "breakpoints": true
     }
   ]
 }

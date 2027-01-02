@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getHall } from '@/features/hall/today';
 import { deleteMedicine, type MedicineInput } from '@/features/health/medicines';
 import { getStocks, saveWithStock } from '@/features/health/stock';
+import { getEnvelopes } from '@/features/money/envelopes';
+import { savePlan } from '@/features/money/plan';
 import { deleteExpense } from '@/features/money/money';
 import { expenses } from '@/features/money/schema';
 import {
@@ -21,6 +23,7 @@ import {
   itemsToSend,
   nameBill,
   nameNote,
+  noteFor,
   placeOrder,
   setKind,
   stampOf,
@@ -266,6 +269,31 @@ describe('ordering', () => {
     expect(totalOf(old)).toBe(82000);
     placeOrder(db, { ...order, noteId: id, ids: note(id).items.map((i) => i.id) }, NOW);
     expect(note(id).state).toBe('done');
+  });
+});
+
+describe('a festival', () => {
+  it('has one note, and is paid from what was kept aside for it', () => {
+    savePlan(
+      db,
+      { start: '2027-01-01', end: '2027-01-31' },
+      [{ name: 'Sankranti', amount: 600_000, many: true, occasionId: null }],
+      2_000_000,
+    );
+    expect(noteFor(db, 'Sankranti')).toBeUndefined();
+    const id = nameNote(db, undefined, 'Sankranti')!;
+    writeItem(db, id, 'Flowers');
+    writeItem(db, id, 'Rangoli');
+    writeItem(db, id, 'Clothes');
+    expect(noteFor(db, 'sankranti')).toBe(id);
+    const jan = { start: '2027-01-01', end: '2027-01-31' };
+    const envelope = () => getEnvelopes(db, jan)[0];
+    buy(id);
+    unpackEach(db, id, new Map([[itemOf(id, 'Flowers').id, 20_000]]), NOW, envelope().id);
+    const rest = { amount: 100_000, kind: 'shopping', envelopeId: envelope().id } as const;
+    unpackBill(db, id, [itemOf(id, 'Rangoli').id, itemOf(id, 'Clothes').id], rest, NOW);
+    expect(envelope().used).toBe(120_000);
+    expect(noteFor(db, 'Sankranti')).toBeUndefined();
   });
 });
 

@@ -119,6 +119,13 @@ export function nameNote(db: SyncDb, noteId: number | undefined, text: string) {
   db.update(shoppingNotes).set({ name }).where(eq(shoppingNotes.id, noteId)).run();
   return noteId;
 }
+/** The one begun for a festival or anything else, if there is one. */
+export function noteFor(db: SyncDb, text: string): number | undefined {
+  const name = tidy(text);
+  return readAll(db).findLast(
+    (n) => n.state !== 'done' && n.name.toLowerCase() === name.toLowerCase(),
+  )?.id;
+}
 export const dropItem = (db: SyncDb, id: number) =>
   db.delete(shoppingItems).where(eq(shoppingItems.id, id)).run();
 export const setKind = (db: SyncDb, id: number, kind: MoneyKind) =>
@@ -236,12 +243,14 @@ export function unpackEach(
   noteId: number,
   prices: ReadonlyMap<number, number>,
   now = Date.now(),
+  /** What was kept aside for it, or null for everyday money. */
+  envelopeId: number | null = null,
 ) {
   const day = dayKey(new Date(now));
   takeOut(db, noteId, [...prices.keys()], now, (tx, items) =>
     items.forEach((i) => {
       const amount = prices.get(i.id) ?? 0;
-      unpack(tx, [i], addExpense(tx, { kind: i.kind, name: i.name, amount, day }), now);
+      unpack(tx, [i], addExpense(tx, { kind: i.kind, name: i.name, amount, day, envelopeId }), now);
     }),
   );
 }
@@ -259,12 +268,12 @@ export function unpackBill(
   db: SyncDb,
   noteId: number,
   ids: readonly number[],
-  { amount, kind }: { amount: number; kind: MoneyKind },
+  { amount, kind, envelopeId = null }: { amount: number; kind: MoneyKind; envelopeId?: number | null },
   now = Date.now(),
 ) {
   const day = dayKey(new Date(now));
   takeOut(db, noteId, ids, now, (tx, items) =>
-    unpack(tx, items, addExpense(tx, { kind, name: nameBill(items), amount, day }), now),
+    unpack(tx, items, addExpense(tx, { kind, name: nameBill(items), amount, day, envelopeId }), now),
   );
 }
 
@@ -287,17 +296,18 @@ type Order = {
   kind: MoneyKind;
   noteId?: number;
   ids: readonly number[];
+  envelopeId?: number | null;
 };
 
 /**
  * One expense, named by the app, because the app keeps its own list. What they say they
  * ordered is crossed off, and kept as an old note of its own.
  */
-export function placeOrder(db: SyncDb, { app, amount, kind, noteId, ids }: Order, now: number) {
+export function placeOrder(db: SyncDb, { app, amount, kind, noteId, ids, envelopeId }: Order, now: number) {
   const name = tidy(app);
   const day = dayKey(new Date(now));
   db.transaction((tx) => {
-    const expenseId = addExpense(tx, { kind, name, amount, day });
+    const expenseId = addExpense(tx, { kind, name, amount, day, envelopeId });
     const apps = getApps(tx).filter((a) => a.toLowerCase() !== name.toLowerCase());
     setValue(tx, APPS, { names: [name, ...apps].slice(0, MOST_APPS) });
     const note = noteId === undefined ? undefined : getNote(tx, noteId);

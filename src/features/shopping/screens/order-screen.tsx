@@ -3,6 +3,7 @@ import { Pressable } from 'react-native';
 
 import { AmountField } from '@/features/money/components/amount-field';
 import { KindPicker } from '@/features/money/components/kind-picker';
+import { TakeFrom, useTakeFrom } from '@/features/money/components/take-from';
 import type { MoneyKind } from '@/features/money/constants';
 import { useDb } from '@/shared/db/provider';
 import { parseRupees } from '@/shared/lib/money';
@@ -30,6 +31,7 @@ export function OrderScreen({ id }: { id?: number }) {
   const [other, setOther] = useState('');
   const [kind, setKind] = useState<MoneyKind>('groceries');
   const [ids, setIds] = useState<number[]>([]);
+  const from = useTakeFrom(note?.name);
   const paise = parseRupees(amount);
   const name = (app ?? other).trim();
   return (
@@ -40,7 +42,11 @@ export function OrderScreen({ id }: { id?: number }) {
       missing={paise === null ? 'Type how much it was.' : !name ? 'Say which app.' : null}
       onSave={() => {
         if (paise === null) return;
-        placeOrder(db, { app: name, amount: paise, kind, noteId: note?.id, ids }, Date.now());
+        placeOrder(
+          db,
+          { app: name, amount: paise, kind, noteId: note?.id, ids, envelopeId: from.value },
+          Date.now(),
+        );
         feelDone();
         goBack();
       }}
@@ -77,6 +83,9 @@ export function OrderScreen({ id }: { id?: number }) {
           <KindPicker value={kind} onChange={setKind} />
         </RoomContext>
       </Section>
+      <RoomContext value={rooms.money}>
+        <TakeFrom {...from} amount={paise} />
+      </RoomContext>
       {note && (
         <Section label="Cross these off your note?" hint="Tap what you ordered. You can skip this.">
           <Paper>

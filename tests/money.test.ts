@@ -24,6 +24,15 @@ import {
   stopRegular,
   type RegularInput,
 } from '@/features/money/regulars';
+import {
+  asksForPlan,
+  closeEnvelope,
+  getEnvelopes,
+  getUnpaid,
+  moveEnvelope,
+} from '@/features/money/envelopes';
+import { getPlan, savePlan } from '@/features/money/plan';
+import { saveOccasion } from '@/features/devotion/occasions';
 import { planReminders } from '@/features/reminders/plan';
 import { timeOn } from '@/shared/lib/dates';
 import { formatShort, parseRupees, toRupeeText } from '@/shared/lib/money';
@@ -479,5 +488,116 @@ describe('amounts', () => {
   });
   it('know what milk and wifi are for', () => {
     expect(['Milk', 'Airtel wifi', 'Rent'].map(guessKind)).toEqual(['groceries', 'bills', null]);
+  });
+});
+
+describe('planning a month', () => {
+  const item = (name: string, amount: number, o = {}) => ({
+    name,
+    amount,
+    many: false,
+    occasionId: null,
+    ...o,
+  });
+  const named = (name: string) =>
+    getEnvelopes(db, JAN).find((e) => e.name === name) ?? expect.fail(name);
+  const pay = (amount: number, envelopeId: number | null, day = TODAY) =>
+    saveExpense(db, { kind: 'shopping', name: '', amount, day, envelopeId }, null);
+  const plan = () =>
+    savePlan(
+      db,
+      JAN,
+      [item('Sankranti', 600_000, { many: true }), item('Bike insurance', 180_000)],
+      2_200_000,
+    );
+
+  it('keeps envelopes aside, and the next month goes on without them', () => {
+    plan();
+    const { left, aside, everyday } = getSummary(db, TODAY);
+    expect({ left, aside, everyday: everyday.budget }).toEqual({
+      left: 1_420_000,
+      aside: 780_000,
+      everyday: 1_420_000,
+    });
+    expect(getSetBudget(db, { start: '2027-02-01', end: '2027-02-28' })).toBe(1_420_000);
+    expect(getSummary(db, '2027-02-03').aside).toBe(0);
+  });
+
+  it('pays from an envelope first, and only the rest from everyday', () => {
+    plan();
+    pay(240_000, named('Sankranti').id);
+    expect(getSummary(db, TODAY)).toMatchObject({ left: 1_420_000, aside: 540_000 });
+    pay(460_000, named('Sankranti').id);
+    const { left, everyday, spent } = getSummary(db, TODAY);
+    expect({ left, spent }).toEqual({ left: 1_320_000, spent: 700_000 });
+    expect(everyday.budget - everyday.spent).toBe(left);
+    expect(everyday.kinds).toEqual([{ kind: 'shopping', amount: 100_000 }]);
+  });
+
+  it('gives back what was not used once it is over, and takes it again', () => {
+    plan();
+    const { id } = named('Sankranti');
+    pay(240_000, id);
+    closeEnvelope(db, id, true);
+    const { left, everyday } = getSummary(db, TODAY);
+    expect(left).toBe(1_780_000);
+    expect(everyday.budget - everyday.spent).toBe(left);
+    closeEnvelope(db, id, false);
+    expect(getSummary(db, TODAY).left).toBe(1_420_000);
+  });
+
+  it('counts what was spent on a thing too', () => {
+    plan();
+    const bike = saveThing(
+      db,
+      { kind: 'vehicle', picture: 'scooter', name: 'Bike', insideId: null },
+      [],
+      [],
+    );
+    saveExpense(
+      db,
+      { kind: 'travel', name: 'Insurance', amount: 180_000, day: TODAY, envelopeId: named('Bike insurance').id },
+      bike,
+    );
+    expect(named('Bike insurance')).toMatchObject({ used: 180_000, left: 0 });
+    expect(getSummary(db, TODAY).left).toBe(1_420_000);
+  });
+
+  it('can be changed, and what was paid from one taken off is everyday spending', () => {
+    plan();
+    pay(240_000, named('Sankranti').id);
+    const bike = named('Bike insurance');
+    savePlan(db, JAN, [{ ...item('Bike insurance', 200_000), id: bike.id }], 1_620_000);
+    expect(getEnvelopes(db, JAN)).toHaveLength(1);
+    const { left, everyday } = getSummary(db, TODAY);
+    expect({ left, spent: everyday.spent }).toEqual({ left: 1_180_000, spent: 240_000 });
+  });
+
+  it('starts from regulars, festivals and last month', () => {
+    saveRegular(db, regular(), TODAY);
+    saveOccasion(db, { name: 'Sankranti', day: '2027-01-15', minuteOfDay: null, notices: 0, note: '' });
+    saveOccasion(db, { name: 'Ugadi', day: '2027-04-07', minuteOfDay: null, notices: 0, note: '' });
+    for (let d = 10; d < 22; d++) spend(10_000, `2026-12-${d}`);
+    const first = getPlan(db, TODAY);
+    expect(first.fixed).toMatchObject([{ name: 'Milk', amount: 31 * 6000 }]);
+    expect(first.festivals.map((o) => o.name)).toEqual(['Sankranti']);
+    expect(first).toMatchObject({ everyday: 120_000, spentBefore: 120_000 });
+    const [sankranti] = first.festivals;
+    savePlan(db, JAN, [item('Sankranti', 50_000, { occasionId: sankranti.id })], 31 * 6000 + 200_000);
+    expect(getPlan(db, TODAY)).toMatchObject({ everyday: 150_000, festivals: [] });
+  });
+
+  it('asks for a plan only at the start, and once about a bill put off', () => {
+    setBudget(db, JAN, 1_000_000, false);
+    expect(asksForPlan(db, JAN, '2027-01-07')).toBe(true);
+    expect(asksForPlan(db, JAN, '2027-01-08')).toBe(false);
+    plan();
+    expect(asksForPlan(db, JAN, '2027-01-02')).toBe(false);
+    pay(1000, named('Sankranti').id);
+    const [bill, ...none] = getUnpaid(db, JAN);
+    expect([bill.name, none.length]).toEqual(['Bike insurance', 0]);
+    moveEnvelope(db, bill.id, { start: '2027-02-01', end: '2027-02-28' });
+    expect(getUnpaid(db, JAN)).toEqual([]);
+    expect(getSummary(db, '2027-02-03').aside).toBe(180_000);
   });
 });

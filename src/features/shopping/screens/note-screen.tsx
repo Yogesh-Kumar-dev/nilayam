@@ -46,7 +46,14 @@ import { UnpackScreen } from './unpack-screen';
  * A note, as whatever it is now: being written, out at the shops, home in a bag, or old.
  * Without an id it is the one in hand, or a fresh paper.
  */
-export function NoteScreen({ id, fresh }: { id?: number; fresh?: boolean }) {
+type Props = {
+  id?: number;
+  fresh?: boolean;
+  /** What a fresh one is for. It is kept once something is written. */
+  name?: string;
+};
+
+export function NoteScreen({ id, fresh, name }: Props) {
   const db = useDb();
   const [own, setOwn] = useState(() => {
     if (id !== undefined || fresh) return id;
@@ -57,24 +64,29 @@ export function NoteScreen({ id, fresh }: { id?: number; fresh?: boolean }) {
   if (note?.state === 'out') return <OutNote note={note} />;
   if (note?.state === 'bag') return <UnpackScreen note={note} />;
   if (note?.state === 'done') return <OldNote note={note} />;
-  return <WriteNote note={note} id={own} onBegin={setOwn} />;
+  return <WriteNote note={note} id={own} name={name} onBegin={setOwn} />;
 }
 
 const Leave = () => <Redirect href={{ pathname: '/household', params: { tab: 'shopping' } }} />;
 
-type WriteProps = { note?: Note; id?: number; onBegin: (id: number | undefined) => void };
+type WriteProps = {
+  note?: Note;
+  id?: number;
+  name?: string;
+  onBegin: (id: number | undefined) => void;
+};
 
-function WriteNote({ note, id, onBegin }: WriteProps) {
+function WriteNote({ note, id, name: what = '', onBegin }: WriteProps) {
   const db = useDb();
   const today = useToday();
-  const [name, setName] = useState(note?.name ?? '');
+  const [name, setName] = useState(note?.name ?? what);
   const active = useQuery(getActive);
   const forgotten = useQuery((d) => getForgotten(d, today));
   const next = useQuery((d) => nextStamp(d, today));
   const stamp = stampOf(note ?? next);
   const items = note?.items ?? [];
   const write = (text: string, medicineId: number | null = null) =>
-    onBegin(writeItem(db, id, text, medicineId));
+    onBegin(writeItem(db, id ?? nameNote(db, undefined, name), text, medicineId));
   return (
     <TaskScreen
       room="household"

@@ -14,7 +14,8 @@ export type Detail = { label: string; value: string };
 export type Due = typeof thingDues.$inferSelect;
 export type DueInput = Omit<Due, 'id' | 'thingId'>;
 export type Entry = typeof thingHistory.$inferSelect;
-export type EntryInput = Omit<Entry, 'id' | 'thingId'>;
+export type EntryInput = Omit<Entry, 'id' | 'thingId' | 'envelopeId'> &
+  Partial<Pick<Entry, 'envelopeId'>>;
 
 /** Red from here on, so there is still time to act. */
 const SOON = 14;

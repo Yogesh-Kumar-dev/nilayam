@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
+import { occasions } from '@/features/devotion/schema';
+
 import { MONEY_KINDS, REGULAR_UNITS } from './constants';
 
 // Every amount is in paise.
@@ -19,6 +21,29 @@ export const budgets = sqliteTable(
   ],
 );
 
+/** Money kept aside for one thing that doesn't come every month, such as a festival. */
+export const envelopes = sqliteTable(
+  'envelopes',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    /** By its first day, as for a budget. */
+    month: text('month').notNull(),
+    name: text('name').notNull(),
+    amount: integer('amount').notNull(),
+    /** Paid bit by bit, such as a festival or a trip, and not with one bill. */
+    many: integer('many', { mode: 'boolean' }).notNull().default(false),
+    /** The festival in Devotion it is for. Devotion keeps the date, and no money. */
+    occasionId: integer('occasion_id').references(() => occasions.id, { onDelete: 'set null' }),
+    /** Over. What wasn't used is everyday money again. */
+    closed: integer('closed', { mode: 'boolean' }).notNull().default(false),
+  },
+  (t) => [
+    index('envelopes_month_idx').on(t.month),
+    check('envelopes_name_ck', sql`length(trim(${t.name})) > 0`),
+    check('envelopes_amount_ck', sql`${t.amount} > 0`),
+  ],
+);
+
 /** One-off payments. What was spent on a thing is in `thing_history` instead. */
 export const expenses = sqliteTable(
   'expenses',
@@ -28,6 +53,8 @@ export const expenses = sqliteTable(
     name: text('name').notNull().default(''),
     amount: integer('amount').notNull(),
     day: text('day').notNull(),
+    /** Null for everyday money. */
+    envelopeId: integer('envelope_id').references(() => envelopes.id, { onDelete: 'set null' }),
     createdAt: integer('created_at')
       .notNull()
       .default(sql`(unixepoch())`),

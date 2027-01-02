@@ -17,7 +17,7 @@ import { ToggleRow } from '@/shared/ui/toggle';
 import { AmountField } from '../components/amount-field';
 import { doubtOf, nameOf } from '../components/closing-tile';
 import { LAST_START } from '../constants';
-import { getClosing, getSetBudget, setBudget } from '../money';
+import { getClosing, getSetBudget, setBudget, setMonthBudget } from '../money';
 import { answerLeftover, changeMoneySettings, getMoneySettings, monthOf } from '../months';
 
 const LEFTOVER = [
@@ -65,7 +65,8 @@ export function BudgetForm({ onlyThis }: { onlyThis: boolean }) {
             answerLeftover(db, closing.month, answer);
           }
         }
-        setBudget(db, month, paise, onlyThis);
+        if (onlyThis) setBudget(db, month, paise, true);
+        else setMonthBudget(db, month, paise);
         if (!onlyThis && remind) {
           await askToNotify();
           await syncReminders(db).catch(() => {});

@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { BlockedNotice } from '@/features/reminders/components/blocked-notice';
+import { noteFor } from '@/features/shopping/notes';
+import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
 import {
   daysBetween,
@@ -148,6 +150,7 @@ function WalkRow({ walk }: { walk: Pradakshina }) {
 }
 
 function OccasionRow({ occasion, today }: { occasion: Occasion; today: string }) {
+  const db = useDb();
   const { id, name, day, minuteOfDay } = occasion;
   const away = daysBetween(today, day);
   const when =
@@ -158,16 +161,33 @@ function OccasionRow({ occasion, today }: { occasion: Occasion; today: string })
         : away < 7
           ? WEEKDAYS[weekdayOf(day)]
           : `In ${away} days`;
+  const write = () => {
+    const begun = noteFor(db, name);
+    router.push({
+      pathname: '/shopping-note',
+      params: begun === undefined ? { new: '1', name } : { id: String(begun) },
+    });
+  };
   return (
-    <Tile
-      accessibilityLabel={`${name}, ${formatDayFrom(day, today)}, ${when}`}
-      onPress={() => router.push({ pathname: '/occasion', params: { id: String(id) } })}
-      className="flex-row items-center gap-3 py-2.5 pl-2.5 pr-3.5"
-    >
-      <DayDoor day={day} />
-      <Lines
-        title={name}
-        lines={[minuteOfDay === null ? when : `${when}, ${formatTime(minuteOfDay)}`]}
+    // Two things to tap, side by side, as a button inside a button can't be reached.
+    <Tile className="flex-row items-center gap-2 py-2.5 pl-2.5 pr-2.5">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${name}, ${formatDayFrom(day, today)}, ${when}`}
+        onPress={() => router.push({ pathname: '/occasion', params: { id: String(id) } })}
+        className="flex-1 flex-row items-center gap-3 active:opacity-60"
+      >
+        <DayDoor day={day} />
+        <Lines
+          title={name}
+          lines={[minuteOfDay === null ? when : `${when}, ${formatTime(minuteOfDay)}`]}
+        />
+      </Pressable>
+      <Button
+        label="Shopping"
+        accessibilityLabel={`Shopping note for ${name}`}
+        size="small"
+        onPress={write}
       />
     </Tile>
   );

@@ -3,6 +3,7 @@ import { Pressable, TextInput, View } from 'react-native';
 
 import { AmountField } from '@/features/money/components/amount-field';
 import { KindPicker } from '@/features/money/components/kind-picker';
+import { TakeFrom, useTakeFrom } from '@/features/money/components/take-from';
 import type { MoneyKind } from '@/features/money/constants';
 import { kinds } from '@/features/money/kinds';
 import { useDb } from '@/shared/db/provider';
@@ -52,6 +53,7 @@ export function UnpackScreen({ note }: { note: Note }) {
   const [billKind, setBillKind] = useState<MoneyKind | null>(null);
   const [changing, setChanging] = useState<Item | null>(null);
   const out = useQuery(getActive);
+  const from = useTakeFrom(note.name);
 
   const prices = new Map(
     items.flatMap((i) => {
@@ -69,13 +71,13 @@ export function UnpackScreen({ note }: { note: Note }) {
   const ready = way === 'each' ? prices.size > 0 && !wrong : bill.length > 0 && amount !== null;
   const save = () => {
     feelDone();
-    if (way === 'each') return unpackEach(db, note.id, prices);
+    if (way === 'each') return unpackEach(db, note.id, prices, undefined, from.value);
     if (amount === null) return;
     unpackBill(
       db,
       note.id,
       bill.map((i) => i.id),
-      { amount, kind },
+      { amount, kind, envelopeId: from.value },
     );
     setOnBill([]);
     setTotal('');
@@ -187,6 +189,9 @@ export function UnpackScreen({ note }: { note: Note }) {
           </RoomContext>
         </>
       )}
+      <RoomContext value={rooms.money}>
+        <TakeFrom {...from} amount={way === 'each' ? sum : amount} />
+      </RoomContext>
       {left.length > 0 && (
         <Text className="px-1 pt-1 text-sub text-muted">
           Not bought, so it’s on your next note: {left.map((i) => i.name).join(', ')}.

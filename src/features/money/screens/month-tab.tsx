@@ -14,11 +14,14 @@ import { ClosingTile, nameOf } from '../components/closing-tile';
 import { Jar } from '../components/jar';
 import { KindDoors } from '../components/kind-doors';
 import { MonthDays } from '../components/month-days';
+import { Envelopes, openPlan, PlanTile, UnpaidTile } from '../components/month-plan';
 import { Payment } from '../components/payment';
 import type { MoneyKind } from '../constants';
+import { asksForPlan, getUnpaid, isPlanned } from '../envelopes';
 import { kinds } from '../kinds';
 import { getClosing, getGrowth, getSummary, type Summary } from '../money';
-import { changeMoneySettings, getMoneySettings, type BudgetView } from '../months';
+import { changeMoneySettings, getMoneySettings, monthBefore, type BudgetView } from '../months';
+import { shortName } from '../plan';
 
 const VIEWS: readonly { value: BudgetView; label: string }[] = [
   { value: 'jar', label: 'What’s left' },
@@ -36,9 +39,14 @@ type Props = {
 
 export function MonthTab({ today, onKind, onRegulars }: Props) {
   const db = useDb();
-  const { summary, growth, view, closing } = useQuery((d) => {
+  const { summary, growth, view, closing, asks, before, unpaid, planned } = useQuery((d) => {
     const found = getSummary(d, today);
+    const last = monthBefore(found.month, getMoneySettings(d).startDay);
     return {
+      asks: found.budget !== null && asksForPlan(d, found.month, today),
+      before: last,
+      planned: isPlanned(d, found.month),
+      unpaid: getUnpaid(d, last),
       summary: found,
       view: getMoneySettings(d).view,
       closing: getClosing(d, today),
@@ -46,7 +54,7 @@ export function MonthTab({ today, onKind, onRegulars }: Props) {
       growth: found.budget !== null && found.left < 0 ? getGrowth(d, today) : null,
     };
   });
-  const { budget, left, kinds: spent, unknown, coming, fixed, everyday } = summary;
+  const { month, budget, left, kinds: spent, unknown, coming, fixed, everyday } = summary;
 
   // Day by day counts everything, so what it was for does too.
   const all = budget === null || view === 'days';
@@ -60,7 +68,11 @@ export function MonthTab({ today, onKind, onRegulars }: Props) {
         onChange={(next) => changeMoneySettings(db, { view: next })}
         wide
       />
+      {asks && budget !== null && <PlanTile month={month} budget={budget} />}
       {closing?.choice === 'ask' && <ClosingTile closing={closing} />}
+      {unpaid.map((e) => (
+        <UnpaidTile key={e.id} envelope={e} before={nameOf(before)} month={month} />
+      ))}
       <Hero
         summary={summary}
         view={view}
@@ -82,6 +94,7 @@ export function MonthTab({ today, onKind, onRegulars }: Props) {
           </Text>
         </Tile>
       )}
+      <Envelopes month={month} envelopes={summary.envelopes} aside={summary.aside} />
       {unknown.map(({ regular, day, amount }) => (
         <Payment
           key={`${regular.id}:${day}`}
@@ -105,7 +118,7 @@ export function MonthTab({ today, onKind, onRegulars }: Props) {
           }
         />
       ))}
-      <Button label="Add an expense" main={budget !== null} onPress={addExpense} />
+      <Button label="Add an expense" main={budget !== null && !asks} onPress={addExpense} />
 
       {budget !== null && left < 0 && (
         <>
@@ -157,9 +170,22 @@ export function MonthTab({ today, onKind, onRegulars }: Props) {
           }
         />
       ))}
-      {budget !== null && (
-        <LinkRow label="Change the budget" onPress={() => router.push('/budget')} />
+      {budget !== null && !asks && (
+        <LinkRow
+          label={
+            planned
+              ? shortName(month) === 'the month'
+                ? 'Change the plan'
+                : `Change ${shortName(month)}’s plan`
+              : `Plan ${shortName(month)}`
+          }
+          onPress={openPlan}
+        />
       )}
+      <LinkRow
+        label={budget === null ? 'Set only an amount' : 'Change the budget'}
+        onPress={() => router.push('/budget')}
+      />
     </>
   );
 }
@@ -192,7 +218,7 @@ function Hero({ summary, view, today, before }: HeroProps) {
         ) : (
           <MonthDays summary={summary} today={today} />
         )}
-        <Button label="Set a budget" main onPress={() => router.push('/budget')} />
+        <Button label={`Plan ${shortName(month)}`} main onPress={openPlan} />
       </Tile>
     );
   }
@@ -202,7 +228,9 @@ function Hero({ summary, view, today, before }: HeroProps) {
   const toGo = daysLeft === 1 ? 'last day today' : `${daysLeft} days to go`;
   const note =
     everyday.budget < 0
-      ? 'Your fixed costs are more than the budget'
+      ? summary.envelopes.length > 0
+        ? 'What’s fixed and planned is more than the budget'
+        : 'Your fixed costs are more than the budget'
       : left === 0
         ? 'All spent'
       : byDay || everyday.lastsUntil === null

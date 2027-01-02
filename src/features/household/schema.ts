@@ -12,6 +12,7 @@ import {
 import { RINGS } from '@/features/reminders/constants';
 
 import { MONEY_KINDS } from '@/features/money/constants';
+import { envelopes } from '@/features/money/schema';
 import { healthIssues } from '@/features/health/schema';
 
 import { CHORE_OUTCOMES, CHORE_UNITS, CONTACT_GROUPS, DATE_KINDS, THING_KINDS } from './constants';
@@ -97,6 +98,8 @@ export const thingHistory = sqliteTable(
     /** What Money puts it under. Null goes by the kind of thing. */
     kind: text('kind', { enum: MONEY_KINDS }),
     note: text('note').notNull().default(''),
+    /** What was kept aside in Money for it. */
+    envelopeId: integer('envelope_id').references(() => envelopes.id, { onDelete: 'set null' }),
   },
   (t) => [
     index('thing_history_thing_idx').on(t.thingId, t.day),
