@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { colors } from '@/shared/theme/colors';
 import { Text } from '@/shared/ui/text';
 
-import { countThings, titleOf, type Note } from '../notes';
+import { countThings, stampOf, titleOf, type Note } from '../notes';
 
 export const PAPER = '#FFFBEC';
 export const RULE = '#BFD6EA';
@@ -71,6 +71,7 @@ export function NoteCard({
       <Paper small>
         <View className="px-3 pb-1.5 pt-2">
           <Text className="font-display text-title text-foreground">{title}</Text>
+          {note.name !== '' && <Text className="text-fine text-muted">{stampOf(note)}</Text>}
           <Text className="text-fine text-muted">{about}</Text>
         </View>
         {note.items.slice(0, more === 1 ? SHOWN + 1 : SHOWN).map((i) => (

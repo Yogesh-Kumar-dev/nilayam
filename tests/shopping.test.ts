@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getHall } from '@/features/hall/today';
 import { deleteMedicine, type MedicineInput } from '@/features/health/medicines';
@@ -23,7 +23,9 @@ import {
   nameNote,
   placeOrder,
   setKind,
+  stampOf,
   stillToGet,
+  titleOf,
   totalOf,
   unpackBill,
   unpackEach,
@@ -85,6 +87,42 @@ describe('writing notes', () => {
     expect(writeItem(db, undefined, '  ')).toBeUndefined();
     expect(nameNote(db, undefined, ' ')).toBeUndefined();
     expect(note(nameNote(db, undefined, 'Monthly')!).name).toBe('Monthly');
+  });
+});
+
+describe('the date on a note', () => {
+  const on = (day: string) => vi.useFakeTimers({ now: timeOn(day, 600) });
+  afterEach(() => vi.useRealTimers());
+  const stamps = () => getNotes(db).map(stampOf);
+
+  it('is the day it was written, with a number from the second one', () => {
+    on(SAT);
+    write('Rice');
+    write('Soap');
+    on('2027-01-03');
+    write('Milk');
+    expect(stamps()).toEqual(['2 January 2027', '2 January 2027, note 2', '3 January 2027']);
+  });
+  it('becomes the day they go out', () => {
+    on(SAT);
+    const early = write('Rice');
+    on('2027-01-05');
+    write('Soap');
+    goOut(db, early);
+    expect(stampOf(note(early))).toBe('5 January 2027, note 2');
+  });
+  it('stays when they go out the same day', () => {
+    on(SAT);
+    const first = write('Rice');
+    write('Soap');
+    goOut(db, first);
+    expect(stamps()).toEqual(['2 January 2027', '2 January 2027, note 2']);
+  });
+  it('is under its name, when it has one', () => {
+    on(SAT);
+    const id = nameNote(db, undefined, 'Pooja')!;
+    expect([titleOf(note(id)), stampOf(note(id))]).toEqual(['Pooja', '2 January 2027']);
+    expect(titleOf(note(write('Rice')))).toBe('2 January 2027, note 2');
   });
 });
 

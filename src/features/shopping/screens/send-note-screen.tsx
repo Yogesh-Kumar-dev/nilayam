@@ -4,7 +4,6 @@ import { View } from 'react-native';
 
 import { callFamily, getFamilyName } from '@/features/family/family-name';
 import { useQuery } from '@/shared/db/use-query';
-import { useToday } from '@/shared/lib/use-today';
 import { sendPicture } from '@/shared/picture/device';
 import { Button } from '@/shared/ui/button';
 import { TaskScreen } from '@/shared/ui/task-screen';
@@ -16,7 +15,6 @@ import { getNote, itemsToSend, titleOf } from '../notes';
 
 /** The note as a picture, to see first and then send to whoever is going. */
 export function SendNoteScreen({ id }: { id?: number }) {
-  const today = useToday();
   const picture = useRef<ComponentRef<typeof View>>(null);
   const [medicines, setMedicines] = useState(false);
   const [state, setState] = useState<'ready' | 'busy' | 'failed'>('ready');
@@ -62,7 +60,6 @@ export function SendNoteScreen({ id }: { id?: number }) {
           ref={picture}
           note={note}
           items={items}
-          today={today}
           home={family ? callFamily(family) : 'Nilayam'}
         />
       </View>

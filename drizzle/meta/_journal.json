@@ -218,6 +218,13 @@
       "when": 1798888616199,
       "tag": "0030_slimy_mojo",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1798891542548,
+      "tag": "0031_yielding_the_twelve",
+      "breakpoints": true
     }
   ]
 }

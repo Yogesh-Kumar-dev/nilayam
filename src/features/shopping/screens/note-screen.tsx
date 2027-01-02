@@ -32,6 +32,8 @@ import {
   goOut,
   inBag,
   nameNote,
+  nextStamp,
+  stampOf,
   stillToGet,
   titleOf,
   writeItem,
@@ -68,6 +70,8 @@ function WriteNote({ note, id, onBegin }: WriteProps) {
   const [name, setName] = useState(note?.name ?? '');
   const active = useQuery(getActive);
   const forgotten = useQuery((d) => getForgotten(d, today));
+  const next = useQuery((d) => nextStamp(d, today));
+  const stamp = stampOf(note ?? next);
   const items = note?.items ?? [];
   const write = (text: string, medicineId: number | null = null) =>
     onBegin(writeItem(db, id, text, medicineId));
@@ -87,8 +91,7 @@ function WriteNote({ note, id, onBegin }: WriteProps) {
         <>
           {active && (
             <Text className="text-center text-sub text-muted">
-              You’re out with {active.name ? `“${active.name}”` : 'another note'} now. Finish that
-              one before taking this.
+              You’re out with “{titleOf(active)}” now. Finish that one before taking this.
             </Text>
           )}
           <View className="flex-row gap-2">
@@ -126,27 +129,28 @@ function WriteNote({ note, id, onBegin }: WriteProps) {
       }
     >
       <Paper>
-        <View className="flex-row items-center">
-          <TextInput
-            accessibilityLabel="Name of this note, if you want"
-            value={name}
-            // Kept as it is typed, because leaving the screen doesn't always end the editing.
-            onChangeText={(text) => {
-              setName(text);
-              onBegin(nameNote(db, id, text));
-            }}
-            placeholder="To buy"
-            placeholderTextColor={colors.foreground}
-            selectionColor={colors.foreground}
-            keyboardAppearance="light"
-            returnKeyType="done"
-            maxLength={40}
-            className="min-h-12 min-w-0 flex-1 py-1.5 pl-4 font-display text-heading text-foreground outline-none"
-          />
-          <Text className="shrink-0 pr-4 text-meta text-muted">
+        <View className="flex-row items-baseline justify-between gap-3 px-4 pt-2.5">
+          <Text className="shrink font-display text-heading text-foreground">{stamp}</Text>
+          <Text className="shrink-0 text-meta text-muted">
             {items.length > 0 ? countThings(items.length) : ''}
           </Text>
         </View>
+        <TextInput
+          accessibilityLabel="Name of this note, if you want"
+          value={name}
+          // Kept as it is typed, because leaving the screen doesn't always end the editing.
+          onChangeText={(text) => {
+            setName(text);
+            onBegin(nameNote(db, id, text));
+          }}
+          placeholder="Add a name, if you want"
+          placeholderTextColor={colors.muted}
+          selectionColor={colors.foreground}
+          keyboardAppearance="light"
+          returnKeyType="done"
+          maxLength={40}
+          className={`min-h-11 px-4 py-1.5 text-body text-foreground outline-none ${name ? 'font-semibold' : 'font-regular'}`}
+        />
         {items.map((i) => (
           <Line key={i.id}>
             <Text className="flex-1 py-2 pl-4 font-semibold text-title text-foreground">
@@ -167,11 +171,6 @@ function WriteNote({ note, id, onBegin }: WriteProps) {
           <View />
         </Line>
       </Paper>
-      {!name && (
-        <Text className="px-1 text-sub text-muted">
-          Tap “To buy” to give it a name, if you keep more than one.
-        </Text>
-      )}
       {forgotten.length > 0 && (
         <>
           <Text

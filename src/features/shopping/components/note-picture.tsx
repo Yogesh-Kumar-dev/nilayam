@@ -1,18 +1,17 @@
 import type { ComponentRef, Ref } from 'react';
 import { View, type TextProps } from 'react-native';
 
-import { formatDay, WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
+import { WEEKDAYS, weekdayOf } from '@/shared/lib/dates';
 import { rooms } from '@/shared/theme/colors';
 import { Text } from '@/shared/ui/text';
 
-import { countThings, titleOf, type Item, type Note } from '../notes';
+import { countThings, stampOf, titleOf, type Item, type Note } from '../notes';
 import { Line, Paper } from './paper';
 
 type Props = {
   ref: Ref<ComponentRef<typeof View>>;
   note: Note;
   items: readonly Item[];
-  today: string;
   /** Whose home it is. */
   home: string;
 };
@@ -21,7 +20,7 @@ type Props = {
 const Say = (props: TextProps) => <Text allowFontScaling={false} {...props} />;
 
 /** The note as a picture to send, on the same paper as in the app. */
-export const NotePicture = ({ ref, note, items, today, home }: Props) => (
+export const NotePicture = ({ ref, note, items, home }: Props) => (
   <View
     ref={ref}
     collapsable={false}
@@ -32,13 +31,10 @@ export const NotePicture = ({ ref, note, items, today, home }: Props) => (
       <View className="flex-row items-end justify-between gap-3 px-4 pb-2.5 pt-3">
         <View className="shrink">
           <Say className="font-display text-heading text-foreground">{titleOf(note)}</Say>
+          {note.name !== '' && <Say className="text-sub text-foreground">{stampOf(note)}</Say>}
           <Say className="text-meta text-muted">{countThings(items.length)}</Say>
         </View>
-        <Say className="text-right text-meta text-muted">
-          {WEEKDAYS[weekdayOf(today)]}
-          {'\n'}
-          {formatDay(today)}
-        </Say>
+        <Say className="text-meta text-muted">{WEEKDAYS[weekdayOf(note.datedOn)]}</Say>
       </View>
       {items.map((i) => (
         <Line key={i.id}>

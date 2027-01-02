@@ -3,9 +3,7 @@ import { View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
-import { formatDayFrom } from '@/shared/lib/dates';
 import { formatRupees } from '@/shared/lib/money';
-import { useToday } from '@/shared/lib/use-today';
 import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
 import { DeleteButton } from '@/shared/ui/form';
@@ -15,8 +13,10 @@ import { Text } from '@/shared/ui/text';
 
 import { inkOf, Line, NoteCard, Paper, Pile } from '../components/paper';
 import {
+  countThings,
   deleteNote,
   getOldNotes,
+  stampOf,
   titleOf,
   totalOf,
   writeAgain,
@@ -26,12 +26,9 @@ import {
 
 const open = (id: number) =>
   router.push({ pathname: '/shopping-note', params: { id: String(id) } });
-const dayOf = (note: Note, today: string) =>
-  note.doneOn === today ? 'Today' : note.doneOn ? formatDayFrom(note.doneOn, today) : '';
 
 /** The same papers, crossed off, the latest first. */
 export function OldNotesScreen() {
-  const today = useToday();
   const notes = useQuery(getOldNotes);
   return (
     <TaskScreen room="household" title="Old notes">
@@ -45,9 +42,7 @@ export function OldNotesScreen() {
               <NoteCard
                 key={n.id}
                 note={n}
-                line={[dayOf(n, today), total > 0 && formatRupees(total)]
-                  .filter(Boolean)
-                  .join(', ')}
+                line={total > 0 ? formatRupees(total) : countThings(n.items.length)}
                 onPress={() => open(n.id)}
               />
             );
@@ -69,12 +64,11 @@ function priceOf(item: Item, note: Note): string {
 
 export function OldNote({ note }: { note: Note }) {
   const db = useDb();
-  const today = useToday();
   const total = totalOf(note);
   return (
     <TaskScreen
       room="household"
-      title={dayOf(note, today)}
+      title="Old note"
       footer={
         <Button
           label="Write this note again"
@@ -92,6 +86,7 @@ export function OldNote({ note }: { note: Note }) {
         <View className="px-4 py-2.5">
           <Text className="font-display text-heading text-foreground">{titleOf(note)}</Text>
           <Text className="text-sub text-muted">
+            {note.name !== '' && `${stampOf(note)}. `}
             {note.app ? `Ordered on ${note.app}` : 'Bought at the shops'}
           </Text>
         </View>

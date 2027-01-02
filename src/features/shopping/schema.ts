@@ -15,6 +15,10 @@ export const shoppingNotes = sqliteTable(
     /** Such as "Monthly groceries". Often empty, as on paper. */
     name: text('name').notNull().default(''),
     state: text('state', { enum: NOTE_STATES }).notNull().default('waiting'),
+    /** The day it was written, and then the day it was taken out. */
+    datedOn: text('dated_on').notNull().default(''),
+    /** Which one of that day it is. Only the second and later say so. */
+    dayNumber: integer('day_number').notNull().default(1),
     /** The app it was ordered in, for one nobody went out with. */
     app: text('app'),
     /** The day it was finished. */

@@ -28,6 +28,7 @@ import {
   inBag,
   setKind,
   stillToGet,
+  titleOf,
   unpackBill,
   unpackEach,
   unpackFree,
@@ -107,7 +108,7 @@ export function UnpackScreen({ note }: { note: Note }) {
       <View className="flex-row items-center gap-3.5">
         <Bag count={items.length} width={64} />
         <Lines
-          title={note.name || 'Your shopping'}
+          title={titleOf(note)}
           lines={[
             way === 'each'
               ? 'Type what each thing cost as you take it out.'

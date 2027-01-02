@@ -8,7 +8,7 @@ import { GroupTitle, Lines, LinkRow, Tile } from '@/shared/ui/tile';
 
 import { Bag } from '../components/bag';
 import { NoteCard, Pile } from '../components/paper';
-import { countThings, getNotes, inBag, stillToGet, type Note } from '../notes';
+import { countThings, getNotes, inBag, stillToGet, titleOf, type Note } from '../notes';
 
 const write = () => router.push({ pathname: '/shopping-note', params: { new: '1' } });
 const open = ({ id }: Note) =>
@@ -48,7 +48,7 @@ export function ShoppingTab() {
           <Bag count={inBag(n).length} width={56} />
           <Lines
             title="Unpack your bag"
-            lines={[n.name || null, `${countThings(inBag(n).length)} to write down`]}
+            lines={[titleOf(n), `${countThings(inBag(n).length)} to write down`]}
           />
         </Tile>
       ))}

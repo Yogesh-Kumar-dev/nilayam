@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, max } from 'drizzle-orm';
 
 import { getStocks, runsOut, setCount } from '@/features/health/stock';
 import { addExpense } from '@/features/money/money';
@@ -7,7 +7,7 @@ import type { MoneyKind } from '@/features/money/constants';
 import { expenses } from '@/features/money/schema';
 import type { SyncDb } from '@/shared/db/types';
 import { getValue, setValue } from '@/shared/db/values';
-import { addDays, dayKey } from '@/shared/lib/dates';
+import { addDays, dayKey, formatDay } from '@/shared/lib/dates';
 
 import { shoppingItems, shoppingNotes } from './schema';
 
@@ -71,8 +71,27 @@ function kindOf(db: SyncDb, name: string, medicineId: number | null): MoneyKind 
   return before?.kind ?? guessKind(name) ?? 'groceries';
 }
 
-const begin = (db: SyncDb, values: typeof shoppingNotes.$inferInsert = {}) =>
-  db.insert(shoppingNotes).values(values).returning({ id: shoppingNotes.id }).get().id;
+/** The next date stamp of a day: the first note of it, or note 2, 3 and so on. */
+export function nextStamp(db: SyncDb, day: string) {
+  const last = db
+    .select({ n: max(shoppingNotes.dayNumber) })
+    .from(shoppingNotes)
+    .where(eq(shoppingNotes.datedOn, day))
+    .get();
+  return { datedOn: day, dayNumber: (last?.n ?? 0) + 1 };
+}
+const begin = (db: SyncDb, name = '', now = Date.now()) =>
+  db
+    .insert(shoppingNotes)
+    .values({ name, ...nextStamp(db, dayKey(new Date(now))) })
+    .returning({ id: shoppingNotes.id })
+    .get().id;
+/** One written in advance takes the date of the day it is used. */
+function stampAgain(db: SyncDb, note: Note, now: number) {
+  const day = dayKey(new Date(now));
+  if (note.datedOn === day) return;
+  db.update(shoppingNotes).set(nextStamp(db, day)).where(eq(shoppingNotes.id, note.id)).run();
+}
 
 /** Writes one more thing, on a new paper when there is none yet. Gives the note it is on. */
 export function writeItem(
@@ -96,7 +115,7 @@ export function writeItem(
 }
 export function nameNote(db: SyncDb, noteId: number | undefined, text: string) {
   const name = tidy(text);
-  if (noteId === undefined) return name ? begin(db, { name }) : undefined;
+  if (noteId === undefined) return name ? begin(db, name) : undefined;
   db.update(shoppingNotes).set({ name }).where(eq(shoppingNotes.id, noteId)).run();
   return noteId;
 }
@@ -111,11 +130,14 @@ const setState = (db: SyncDb, id: number, state: Note['state']) =>
   db.update(shoppingNotes).set({ state }).where(eq(shoppingNotes.id, id)).run();
 
 /** Takes this note along. False when another one is out already. */
-export function goOut(db: SyncDb, id: number): boolean {
-  const note = getNote(db, id);
-  if (note?.state !== 'waiting' || note.items.length === 0 || getActive(db)) return false;
-  setState(db, id, 'out');
-  return true;
+export function goOut(db: SyncDb, id: number, now = Date.now()): boolean {
+  return db.transaction((tx) => {
+    const note = getNote(tx, id);
+    if (note?.state !== 'waiting' || note.items.length === 0 || getActive(tx)) return false;
+    stampAgain(tx, note, now);
+    setState(tx, id, 'out');
+    return true;
+  });
 }
 
 /** Crosses it off as it goes into the bag, or takes that back. */
@@ -141,7 +163,7 @@ export function comeHome(db: SyncDb, id: number) {
     const next = getNotes(tx).find(
       (n) => n.state === 'waiting' && n.name.toLowerCase() === note.name.toLowerCase(),
     );
-    const nextId = next?.id ?? begin(tx, { name: note.name });
+    const nextId = next?.id ?? begin(tx, note.name);
     for (const { id: fromId, name, kind, medicineId } of left) {
       if (next?.items.some((i) => thing(i.name) === thing(name))) continue;
       tx.insert(shoppingItems).values({ noteId: nextId, name, kind, medicineId, fromId }).run();
@@ -282,7 +304,8 @@ export function placeOrder(db: SyncDb, { app, amount, kind, noteId, ids }: Order
     const items = note?.state === 'waiting' ? note.items.filter((i) => ids.includes(i.id)) : [];
     if (!note || items.length === 0) return;
     const all = items.length === note.items.length;
-    const doneId = all ? note.id : begin(tx, { name: note.name });
+    if (all) stampAgain(tx, note, now);
+    const doneId = all ? note.id : begin(tx, note.name);
     for (const { id } of items) {
       tx.update(shoppingItems)
         .set({ noteId: doneId, got: true })
@@ -300,7 +323,7 @@ export function writeAgain(db: SyncDb, id: number): number | undefined {
   return db.transaction((tx) => {
     const old = getNote(tx, id);
     if (!old) return undefined;
-    const next = begin(tx, { name: old.name });
+    const next = begin(tx, old.name);
     old.items.forEach((i) => writeItem(tx, next, i.name, i.medicineId));
     return next;
   });
@@ -339,7 +362,12 @@ export function getForgotten(db: SyncDb, today: string): Maybe[] {
   return [...medicines, ...often].slice(0, MOST_MAYBE);
 }
 
-export const titleOf = (note: Pick<Note, 'name'>) => note.name || 'To buy';
+type Stamp = Pick<Note, 'datedOn' | 'dayNumber'>;
+/** "2 January 2027", and "2 January 2027, note 2" for the next one that day. */
+export const stampOf = ({ datedOn, dayNumber }: Stamp) =>
+  `${formatDay(datedOn)} ${datedOn.slice(0, 4)}${dayNumber > 1 ? `, note ${dayNumber}` : ''}`;
+/** Its own name, or else its date. */
+export const titleOf = (note: Pick<Note, 'name'> & Stamp) => note.name || stampOf(note);
 export const countThings = (n: number) => `${n} ${n === 1 ? 'thing' : 'things'}`;
 
 /** What whoever is going still has to get. Medicines are private, so only when asked for. */
