@@ -80,6 +80,7 @@
 - Dinner is the same as lunch unless someone chooses another. That isn't written down: `readWeek` gives an empty dinner the lunch of that day, with `sameAsLunch`, so it follows when lunch changes. Filling leaves those alone. It doesn't apply when everyone has tiffin at night.
 - A mealtime without a dish is one of two things. With no entry it isn't decided, and filling can use it. With `off` nobody is cooking: that is a decision, so nothing fills it or offers a swap. Never ask why.
 - A day's meals go to the family as a picture, `MenuPicture`, through `sendPicture`. It ends up in a group, so allergies, who doesn't eat what and fasting are never on it, and a meal not decided yet is left out. `plan/menu.ts` keeps which days were sent, so the hall and the morning reminder stop asking.
+- A week can be filled, copied or opened empty (`startEmpty`) to choose by hand. An empty one is only for that week, so nothing blank repeats. Choosing goes from one undecided meal to the next (`nextOpen`), and `DishSearch` offers any dish that fits, picked or not.
 - Nothing changes a planned meal by itself, and offers to swap start from today. A past day can still be put right by hand.
 - Meals reminds and the cook decides. Say who a dish isn't for and who is allergic, but never pick a dish for someone, block a swap or ask why. A dish one person can't have stays for the others, with a note.
 - Socials are what someone typed. Nilayam opens the page and never signs in or fetches it. Use our own plain icons, not the companies' logos.

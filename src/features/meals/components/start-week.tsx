@@ -15,6 +15,8 @@ type Props = {
   table: Table;
   fillLabel: string;
   onFill: () => void;
+  /** Opens it empty, to choose each meal. */
+  onChoose: () => void;
   onCopy?: () => void;
 };
 
@@ -39,7 +41,7 @@ function summary(picked: number, needed: number): string {
 }
 
 /** Shown when a week has no plan yet. */
-export function StartWeek({ counts, table, fillLabel, onFill, onCopy }: Props) {
+export function StartWeek({ counts, table, fillLabel, onFill, onChoose, onCopy }: Props) {
   const hasPicks = MEAL_TYPES.some((meal) => counts[meal].picked > 0 && counts[meal].needed > 0);
 
   const lunchAgain = !table.allTiffin && counts.lunch.picked > 0 && counts.lunch.needed > 0;
@@ -96,9 +98,10 @@ export function StartWeek({ counts, table, fillLabel, onFill, onCopy }: Props) {
         <Button label={fillLabel} main onPress={onFill} />
       ) : (
         <Text className="px-1 text-body text-muted">
-          Pick at least one dish, then come back here to fill your week.
+          Pick at least one dish to have the week filled for you, or choose each meal yourself.
         </Text>
       )}
+      <Button label="I’ll choose myself" onPress={onChoose} />
       {onCopy && <Button label="Same as last week" onPress={onCopy} />}
     </>
   );

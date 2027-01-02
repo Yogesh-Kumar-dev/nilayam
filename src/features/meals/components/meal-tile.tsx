@@ -19,10 +19,9 @@ type MealTileProps = {
   past: boolean;
   names: Names;
   notes: Notes | null;
-  hasPicks: boolean;
 };
 
-export function MealTile({ place, week, past, names, notes, hasPicks }: MealTileProps) {
+export function MealTile({ place, week, past, names, notes }: MealTileProps) {
   const { meal, off, slot, weekday, sameAsLunch } = place;
   const instead = off ? describeOff(off, past) : null;
   const text = instead
@@ -34,7 +33,6 @@ export function MealTile({ place, week, past, names, notes, hasPicks }: MealTile
     : meal
       ? { ...describeMeal(meal, names), ...(sameAsLunch && { detail: 'Same as lunch' }) }
       : null;
-  const unpicked = !text && !hasPicks;
   const time = formatTime(slot.minuteOfDay);
   const said = [
     notes?.eats && `For ${notes.eats}`,
@@ -68,11 +66,7 @@ export function MealTile({ place, week, past, names, notes, hasPicks }: MealTile
           lines={[
             text?.other,
             text?.detail ??
-              (past
-                ? 'Tap to add what you had'
-                : unpicked
-                  ? 'No dishes picked yet'
-                  : 'Tap to choose'),
+              (past ? 'Tap to add what you had' : 'Tap to choose'),
           ]}
         />
         <Text className="text-sub text-muted">{time}</Text>

@@ -18,10 +18,12 @@ import { Text } from '@/shared/ui/text';
 import { AtTheTable } from '../components/at-the-table';
 import { CardPlate } from '../components/meal-row';
 import { MealPlate } from '../components/meal-plate';
+import { DishSearch } from '../components/dish-search';
 import { KeepInMind } from '../components/keep-in-mind';
 import { OffPlate } from '../components/off-plate';
 import { BASES, CHAARU, isBase, MAX_DISHES, OFFS, type Off } from '../constants';
 import { describeOff, mealLabels, offLabels } from '../labels';
+import { nextOpen } from '../plan/counts';
 import { describeMeal, getNames } from '../plan/describe';
 import {
   basesOf,
@@ -41,17 +43,23 @@ import { getBaseExtras, getMealCards, type CardOption } from '../queries';
 import { choicesAt, getNotes, getTable, joinNames } from '../table';
 import { getTiffins } from '../tiffin';
 
-type Props = { week: string; weekday: number; slotId: string };
+type Props = {
+  week: string;
+  weekday: number;
+  slotId: string;
+  /** Carried over from the meal before, when going through the week. */
+  startScope?: Scope;
+};
 
 const keyOf = (c: Cooked) => `${c.kind}:${c.id}`;
 const BESIDE_RICE: readonly string[] = [CHAARU, 'avakaya'];
 const notForText = ({ against = [] }: PlanCard) =>
   against.length > 0 ? `Not for ${joinNames(against).replace(/^You\b/, 'you')}` : null;
 
-export function EditMealScreen({ week, weekday, slotId }: Props) {
+export function EditMealScreen({ week, weekday, slotId, startScope = 'week' }: Props) {
   const db = useDb();
   const today = useToday();
-  const { place, lunch, lastHad, table, all, names, baseExtras, bases, repeats } = useQuery((d) => {
+  const { place, places, lunch, lastHad, table, all, names, baseExtras, bases, repeats } = useQuery((d) => {
     const diet = getDiet(d);
     const atHome = getTable(d, diet);
     const { fits } = atHome;
@@ -60,6 +68,7 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
     const again = found && !atHome.allTiffin ? lunchFor(places, found) : undefined;
     return {
       place: found,
+      places,
       lunch: again?.meal ?? null,
       lastHad: getLastHad(d, today),
       table: atHome,
@@ -81,7 +90,9 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
   const [off, setOff] = useState<Off | null>(place?.off ?? null);
   const [same, setSame] = useState(place?.sameAsLunch ?? false);
   const [adding, setAdding] = useState(false);
-  const [scope, setScope] = useState<Scope>('week');
+  const [scope, setScope] = useState<Scope>(startScope);
+  /** Found with the search, so they stay in the row once chosen. */
+  const [searched, setSearched] = useState<PlanCard[]>([]);
   if (!place) return <Redirect href="/meals" />;
 
   const { mealType, slot } = place;
@@ -95,7 +106,11 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
   // What is planned now comes first, even if it is no longer a pick.
   const planned = place.meal && mealKey(place.meal);
   const now = picks.find((c) => keyOf(c) === planned) ?? all.find((c) => keyOf(c) === planned);
-  const choices: PlanCard[] = now ? [now, ...picks.filter((p) => keyOf(p) !== planned)] : picks;
+  const offered: PlanCard[] = now ? [now, ...picks.filter((p) => keyOf(p) !== planned)] : picks;
+  const choices: PlanCard[] = [
+    ...searched.filter((s) => !offered.some((c) => keyOf(c) === keyOf(s))),
+    ...offered,
+  ];
 
   const tiffins =
     mealType === 'dinner' && !table.allTiffin
@@ -145,6 +160,14 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
   const text = meal && describeMeal(meal, names);
   // Swaps the first dish and leaves what was added.
   const firstName = (now && key === planned ? now : all.find((c) => keyOf(c) === key))?.name ?? 'it';
+  /** Everything that could be this meal. A dish everyone said never to would only vanish. */
+  const findable = [
+    ...new Map(
+      [...all, ...table.cards[mealType], ...tiffins].map((c) => [keyOf(c), c] as const),
+    ).values(),
+  ].filter((c) => !table.isNever(keyOf(c)) && !isBase(c.id));
+  const keep = (card: PlanCard) =>
+    setSearched((s) => (s.some((c) => keyOf(c) === keyOf(card)) ? s : [card, ...s]));
   const choose = (choice: PlanCard) => {
     const start = mealFromCard(choice);
     const rest = cooked.slice(1).filter((d) => keyOf(d) !== keyOf(choice));
@@ -218,7 +241,20 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
     // Left open, dinner follows lunch.
     const choice = same ? null : meal ? { meal } : off ? { off } : null;
     saveChoice(db, { week, weekday, slotId, scope }, choice);
-    goBack();
+  };
+  // Going through a week by hand, one meal after another.
+  const next =
+    wasEmpty && !past ? nextOpen(places, place, off ? null : meal, table.allTiffin) : undefined;
+  const nextName =
+    next &&
+    `${next.weekday === weekday ? '' : `${WEEKDAYS[next.weekday]} `}${next.slot.name.toLowerCase()}`;
+  const goNext = () => {
+    if (!next) return;
+    if (!empty) save();
+    router.replace({
+      pathname: '/edit-meal',
+      params: { week, day: String(next.weekday), slot: next.slotId, scope },
+    });
   };
 
   return (
@@ -259,13 +295,32 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
                     ? 'What did you have?'
                     : choices.length > 0
                       ? 'Choose from your picks'
-                      : 'Pick some dishes, or say below')}
+                      : 'Search for a dish, or say below')}
             </Text>
           </View>
         </View>
       }
       footer={
-        <Button label={`Save ${slotName}`} main disabled={empty && wasEmpty} onPress={save} />
+        <>
+          {next && (
+            <Button
+              label={empty ? `Skip to ${nextName}` : `Save, then ${nextName}`}
+              main={!empty}
+              onPress={goNext}
+            />
+          )}
+          {!(next && empty) && (
+            <Button
+              label={`Save ${slotName}`}
+              main={!next}
+              disabled={empty && wasEmpty}
+              onPress={() => {
+                save();
+                goBack();
+              }}
+            />
+          )}
+        </>
       }
     >
       {!past && !off && <KeepInMind table={table} />}
@@ -327,7 +382,6 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
               <Button
                 label="Add a dish"
                 size="small"
-                disabled={others.length === 0}
                 onPress={() => setAdding(true)}
               />
             ) : undefined
@@ -341,6 +395,17 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
               many
               full={cooked.length >= MAX_DISHES}
               onChoose={toggleDish}
+            />
+          )}
+          {(adding || added.size > 0) && cooked.length < MAX_DISHES && (
+            <DishSearch
+              label="Search for another dish"
+              verb="Add"
+              cards={findable.filter((c) => !cooked.some((d) => keyOf(d) === keyOf(c)))}
+              onChoose={(card) => {
+                keep(card);
+                toggleDish(card);
+              }}
             />
           )}
         </Section>
@@ -397,6 +462,15 @@ export function EditMealScreen({ week, weekday, slotId }: Props) {
             onChoose={choose}
           />
         )}
+        <DishSearch
+          label={`Search all ${mealLabels[mealType].toLowerCase()} dishes`}
+          verb="Choose"
+          cards={findable}
+          onChoose={(card) => {
+            keep(card);
+            choose(card);
+          }}
+        />
       </Section>
 
       {tiffins.length > 0 && (

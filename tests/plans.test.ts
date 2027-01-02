@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { describeMeal, getNames } from '@/features/meals/plan/describe';
+import { nextOpen } from '@/features/meals/plan/counts';
 import { fillPlaces, mealKey, mealOfDishes, type Meal } from '@/features/meals/plan/fill';
 import {
   copyLastWeek,
@@ -13,6 +14,7 @@ import {
   saveChoice,
   setKept,
   setRepeating,
+  startEmpty,
 } from '@/features/meals/plan/plans';
 import { addSnackSlot, getSlots, removeSlot, updateSlot } from '@/features/meals/plan/slots';
 import { getPicks, restoreNever, saveLike, saveNever } from '@/features/meals/preferences';
@@ -215,6 +217,54 @@ describe('next week', () => {
     copyLastWeek(db, W2);
     expect(lunches(W2)).toEqual(lunches(W1));
     expect(getWeek(db, W3, 'nonveg').plan).toBeNull();
+  });
+});
+
+describe('a week chosen by hand', () => {
+  const at = (weekday: number, slotId: string) => {
+    const { places } = getWeek(db, W1, 'nonveg');
+    return { places, place: places.find((p) => p.weekday === weekday && p.slotId === slotId)! };
+  };
+
+  it('starts empty, and is only for that week until it is repeated', () => {
+    startEmpty(db, W1);
+    const { plan, places } = getWeek(db, W1, 'nonveg');
+    expect(plan).not.toBeNull();
+    expect(places.every((p) => !p.meal && !p.off)).toBe(true);
+    saveChoice(db, { week: W1, weekday: WED, slotId: 'lunch', scope: 'week' }, { meal: curdRice });
+    expect(mealAt(W1, WED, 'lunch')).toEqual(curdRice);
+    expect(getWeek(db, W2, 'nonveg').plan).toBeNull();
+    setRepeating(db, W1, true);
+    expect(mealAt(W2, WED, 'lunch')).toEqual(curdRice);
+  });
+
+  it('can have the rest filled', () => {
+    likeCurries('lunch', ['rajma']);
+    startEmpty(db, W1);
+    saveChoice(db, { week: W1, weekday: WED, slotId: 'lunch', scope: 'week' }, { meal: curdRice });
+    fillGaps(db, W1, 'nonveg', 0, steady);
+    expect(mealAt(W1, WED, 'lunch')).toEqual(curdRice);
+    expect(lunches(W1).filter((m) => m === 'curry:rajma')).toHaveLength(6);
+    expect(getWeek(db, W2, 'nonveg').plan).toBeNull();
+  });
+
+  it('goes to the next open meal, past a dinner that follows lunch', () => {
+    startEmpty(db, W1);
+    const { places, place } = at(WED, 'lunch');
+    const after = (meal: Meal | null, allTiffin = false) => {
+      const next = nextOpen(
+        places.filter((p) => p.mealType !== 'snack'),
+        place,
+        meal,
+        allTiffin,
+      );
+      return next && `${next.weekday}:${next.slotId}`;
+    };
+    expect(after(curdRice)).toBe('3:breakfast');
+    expect(after(null)).toBe('2:dinner');
+    expect(after(curdRice, true)).toBe('2:dinner');
+    const last = at(6, 'dinner');
+    expect(nextOpen(last.places, last.place, curdRice, false)?.weekday).toBeUndefined();
   });
 });
 

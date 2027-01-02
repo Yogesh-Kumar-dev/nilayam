@@ -59,7 +59,6 @@ export function PastWeek({ week, today, copyTo, onBefore, onAfter, onShow }: Pro
           past
           names={names}
           notes={null}
-          hasPicks
         />
       ))}
       {meals.length === 0 && (

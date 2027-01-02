@@ -296,6 +296,15 @@ export function planWeek(db: SyncDb, week: string, diet: Diet, random?: () => nu
   });
 }
 
+/** Opens a week with nothing in it, to choose every meal by hand. Only for that week. */
+export const startEmpty = (db: SyncDb, week: string) =>
+  db.transaction((tx) => {
+    newPlan(tx, week, false);
+  });
+
+/** Whether there is a usual week to go back to. */
+export const hasUsual = (db: SyncDb, week: string) => usualPlan(db, week) !== null;
+
 /**
  * Fills only what isn't decided in a week, from a day on. Weeks before it stay as they
  * were. One left open just for this week is filled just for this week.

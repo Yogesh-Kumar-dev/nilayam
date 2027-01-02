@@ -29,6 +29,7 @@ import {
   isRepeating,
   planWeek,
   setRepeating,
+  startEmpty,
 } from '../plan/plans';
 import {
   choicesAt,
@@ -87,6 +88,7 @@ export function ThisWeek({ today, onBefore, onNext, onDishes }: Props) {
           table={table}
           fillLabel="Fill my week"
           onFill={() => planWeek(db, week, diet)}
+          onChoose={() => startEmpty(db, week)}
           onCopy={hadLastWeek ? () => copyLastWeek(db, week) : undefined}
         />
       </>
@@ -145,7 +147,6 @@ export function ThisWeek({ today, onBefore, onNext, onDishes }: Props) {
           past={day < from}
           names={names}
           notes={place.meal && day >= from ? getNotes(table, place.meal, place.mealType) : null}
-          hasPicks={choices[place.mealType].length > 0}
         />
       ))}
       {meals.length === 0 && (

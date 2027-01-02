@@ -26,10 +26,12 @@ import {
   isLeft,
   getChanges,
   getWeek,
+  hasUsual,
   isChanged,
   planWeek,
   resetWeek,
   setKept,
+  startEmpty,
 } from '../plan/plans';
 import { getSlots } from '../plan/slots';
 import { choicesAt, getNotes, getTable } from '../table';
@@ -37,7 +39,7 @@ import { choicesAt, getNotes, getTable } from '../table';
 export function NextWeek({ week, onBack }: { week: string; onBack: () => void }) {
   const db = useDb();
   const { accent, tint } = useRoom();
-  const { diet, table, better, names, slots, plan, places, changes } = useQuery((d) => {
+  const { diet, table, better, names, slots, plan, places, changes, usual } = useQuery((d) => {
     const current = getDiet(d);
     // Read once and shared, as it looks at every dish and answer.
     const atHome = getTable(d, current);
@@ -50,6 +52,7 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
       slots: getSlots(d).filter((s) => s.enabled),
       ...getWeek(d, week, current, atHome),
       changes: getChanges(d, week, current, atHome),
+      usual: hasUsual(d, week),
     };
   });
   const picks = table.cards;
@@ -61,6 +64,7 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
       : [],
   );
   const special = plan?.startsOn === week;
+  const open = places.filter((p) => !p.meal && !p.off).length;
 
   const title = (
     <WeekTitle title="Next week" week={week} onBefore={onBack} />
@@ -74,6 +78,7 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
           table={table}
           fillLabel="Fill next week"
           onFill={() => planWeek(db, week, diet)}
+          onChoose={() => startEmpty(db, week)}
           onCopy={() => copyLastWeek(db, week)}
         />
       </>
@@ -83,7 +88,11 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
     <>
       {title}
       <Text className="text-body text-muted">
-        {changes.size === 0
+        {!usual && open > 0
+          ? `${open} ${open === 1 ? 'meal' : 'meals'} still to choose. Tap one.`
+          : !usual
+            ? 'Tap a meal to change it.'
+            : changes.size === 0
           ? 'Same as your usual week. Tap a meal to change it.'
           : `${changes.size} ${changes.size === 1 ? 'meal is' : 'meals are'} different from your usual week.`}
       </Text>
@@ -121,7 +130,8 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
               if (!place) return <View key={slot.id} className="flex-1" />;
               const text = place.meal && describeMeal(place.meal, names);
               const instead = place.off && describeOff(place.off);
-              const changed = isChanged(changes, place);
+              // Without a usual week there is nothing to differ from.
+              const changed = usual && isChanged(changes, place);
               return (
                 <Pressable
                   key={slot.id}
@@ -171,7 +181,7 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
         <ToggleRow
           label="Make this my weekly plan"
           detail={
-            plan.repeats ? `Repeats from ${formatDay(week)}` : 'Just next week, then back to usual'
+            plan.repeats ? `Repeats from ${formatDay(week)}` : usual ? 'Just next week, then back to usual' : 'Just next week'
           }
           value={plan.repeats}
           onChange={(keep) => setKept(db, week, keep)}
@@ -182,7 +192,7 @@ export function NextWeek({ week, onBack }: { week: string; onBack: () => void })
         <Button label="Fill the empty meals" main onPress={() => fillGaps(db, week, diet)} />
       )}
       <Button label="Mix up next week" onPress={() => planWeek(db, week, diet)} />
-      {special && <Button label="Undo all changes" onPress={() => resetWeek(db, week)} />}
+      {special && <Button label={usual ? 'Undo all changes' : 'Start again'} onPress={() => resetWeek(db, week)} />}
     </>
   );
 }
