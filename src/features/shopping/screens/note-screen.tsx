@@ -4,7 +4,6 @@ import { Pressable, TextInput, View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
-import { send } from '@/shared/lib/open';
 import { feelDone, feelTap } from '@/shared/lib/touch';
 import { useAwake } from '@/shared/lib/use-awake';
 import { useToday } from '@/shared/lib/use-today';
@@ -13,7 +12,6 @@ import { Button } from '@/shared/ui/button';
 import { DeleteButton } from '@/shared/ui/form';
 import { Icon } from '@/shared/ui/icon';
 import { goBack } from '@/shared/ui/screen-header';
-import { Sheet } from '@/shared/ui/sheet';
 import { TaskScreen } from '@/shared/ui/task-screen';
 import { Text } from '@/shared/ui/text';
 import { Lines, Tile } from '@/shared/ui/tile';
@@ -26,7 +24,6 @@ import {
   countThings,
   crossOff,
   deleteNote,
-  describeNote,
   dropItem,
   getActive,
   getForgotten,
@@ -69,16 +66,11 @@ function WriteNote({ note, id, onBegin }: WriteProps) {
   const db = useDb();
   const today = useToday();
   const [name, setName] = useState(note?.name ?? '');
-  const [asking, setAsking] = useState(false);
   const active = useQuery(getActive);
   const forgotten = useQuery((d) => getForgotten(d, today));
   const items = note?.items ?? [];
   const write = (text: string, medicineId: number | null = null) =>
     onBegin(writeItem(db, id, text, medicineId));
-  const share = (medicines: boolean) => {
-    setAsking(false);
-    if (note) void send(describeNote(note, medicines));
-  };
   return (
     <TaskScreen
       room="household"
@@ -87,8 +79,7 @@ function WriteNote({ note, id, onBegin }: WriteProps) {
         items.length > 0
           ? {
               label: 'Send',
-              onPress: () =>
-                items.some((i) => i.medicineId !== null) ? setAsking(true) : share(true),
+              onPress: () => router.push({ pathname: '/send-note', params: { id: String(id) } }),
             }
           : undefined
       }
@@ -217,15 +208,6 @@ function WriteNote({ note, id, onBegin }: WriteProps) {
           />
         </View>
       )}
-      <Sheet
-        open={asking}
-        onClose={() => setAsking(false)}
-        title="Send the medicines too?"
-        text="Whoever gets the note will see their names."
-      >
-        <Button label="Leave them out" main onPress={() => share(false)} />
-        <Button label="Send everything" onPress={() => share(true)} />
-      </Sheet>
     </TaskScreen>
   );
 }

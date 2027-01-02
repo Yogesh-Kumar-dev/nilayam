@@ -9,7 +9,6 @@ import {
   comeHome,
   crossOff,
   deleteNote,
-  describeNote,
   getActive,
   getApps,
   getForgotten,
@@ -19,6 +18,7 @@ import {
   goBackOut,
   goOut,
   inBag,
+  itemsToSend,
   nameBill,
   nameNote,
   placeOrder,
@@ -249,8 +249,8 @@ describe('medicines', () => {
     expect(getForgotten(db, SAT)).toMatchObject([{ name: 'Thyroid', medicineId }]);
     const id = writeItem(db, write('Rice'), 'Thyroid', medicineId)!;
     expect(getForgotten(db, SAT)).toEqual([]);
-    expect(describeNote(note(id), false)).toBe('To buy\n- Rice');
-    expect(describeNote(note(id), true)).toContain('Thyroid');
+    expect(itemsToSend(note(id), false).map((i) => i.name)).toEqual(['Rice']);
+    expect(itemsToSend(note(id), true).map((i) => i.name)).toEqual(['Rice', 'Thyroid']);
     buy(id);
     unpackEach(db, id, new Map([[itemOf(id, 'Thyroid').id, 22000]]), NOW);
     expect(spent()).toEqual([['Thyroid', 220, 'health']]);

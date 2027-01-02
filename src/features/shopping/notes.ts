@@ -342,14 +342,9 @@ export function getForgotten(db: SyncDb, today: string): Maybe[] {
 export const titleOf = (note: Pick<Note, 'name'>) => note.name || 'To buy';
 export const countThings = (n: number) => `${n} ${n === 1 ? 'thing' : 'things'}`;
 
-/** To send to whoever is going. */
-export const describeNote = (note: Note, medicines: boolean) =>
-  [
-    titleOf(note),
-    ...note.items
-      .filter((i) => !i.got && (medicines || i.medicineId === null))
-      .map((i) => `- ${i.name}`),
-  ].join('\n');
+/** What whoever is going still has to get. Medicines are private, so only when asked for. */
+export const itemsToSend = (note: Note, medicines: boolean) =>
+  stillToGet(note).filter((i) => medicines || i.medicineId === null);
 
 export type ShoppingNow = {
   state: 'out' | 'bag' | 'waiting';
