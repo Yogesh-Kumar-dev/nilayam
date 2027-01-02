@@ -30,7 +30,7 @@ export function OccasionForm({ id }: { id?: number }) {
   const [note, setNote] = useState(saved?.note ?? '');
   const [sheet, setSheet] = useState<'date' | 'time' | null>(null);
   if (id !== undefined && !saved) {
-    return <Redirect href={{ pathname: '/household', params: { tab: 'devotion' } }} />;
+    return <Redirect href="/devotion" />;
   }
   const show = (which: 'date' | 'time') => {
     Keyboard.dismiss();

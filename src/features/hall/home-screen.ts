@@ -18,7 +18,7 @@ import { nextMeal, STILL_EATING } from './today';
 /** Without the app being opened, the widget is right for this long. */
 const DAYS = 3;
 
-/** Android shows four at most, and three leaves them room. */
+/** Android shows four at most. */
 const shortcuts: Shortcut[] = [
   {
     id: 'expense',
@@ -40,6 +40,13 @@ const shortcuts: Shortcut[] = [
     url: 'nilayam://meals',
     icon: iconPaths.meals,
     back: rooms.meals.accent,
+  },
+  {
+    id: 'shopping',
+    label: 'Shopping note',
+    url: 'nilayam://shopping-note',
+    icon: iconPaths.basket,
+    back: rooms.household.accent,
   },
 ].map((s) => ({ ...s, color: colors.foreground }));
 

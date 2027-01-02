@@ -39,7 +39,7 @@ import {
 } from '../readings';
 import { changeDevotionSettings, getDevotionSettings, LARGEST, SMALLEST } from '../settings';
 
-const HOME = { pathname: '/household', params: { tab: 'devotion' } } as const;
+const HOME = '/devotion' as const;
 /** So a finger knows without looking. */
 const LONG_BUZZ = 450;
 /** A second tap this soon after finishing is a slip, not another reading. */

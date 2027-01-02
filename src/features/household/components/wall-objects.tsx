@@ -8,16 +8,17 @@ import { box } from '../pictures';
 import { getThings } from '../things';
 
 /** A brass lamp in a niche. It belongs to no one faith. */
-export const DevotionObject = () => (
-  <G stroke={colors.foreground} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round">
-    <Path d="M160 166v-42a35 35 0 0 1 70 0v42Z" fill="#FFF6E3" />
-    <Path d="M195 103c5 6 7.5 10 7.5 14a7.5 7.5 0 0 1-15 0c0-4 2.5-8 7.5-14Z" fill={colors.lit} />
-    <Path d="M173 129h44c-2 9-10 14-22 14s-20-5-22-14Z" fill="#E8B52E" />
-    <Path d="M195 143v13M180 160c0-4 6-5 15-5s15 1 15 5Z" fill="#E8B52E" />
+/** A basket with a few things in it. */
+export const ShoppingObject = () => (
+  <G stroke={colors.foreground} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M170 118q-4-16 6-20q8 6 4 20" fill="#6FAE4A" />
+    <Path d="M196 120v-22q0-5 5-5h6q5 0 5 5v22" fill={colors.background} />
+    <Path d="M180 120q2-12 12-11q8 3 6 11" fill="#E58A7B" />
+    <Path d="M160 120h62l-7 42h-48Z" fill="#D9A05B" />
+    <Path d="M164 134h54M167 148h48M180 120l3 42M202 120l-3 42" strokeWidth={2} />
   </G>
 );
 
-/** A bucket and a broom. */
 export const ChoresObject = () => (
   <G stroke={colors.foreground} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
     <Path d="M172 92 193 130" strokeWidth={6} />

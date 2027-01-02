@@ -1,0 +1,9 @@
+import { useLocalSearchParams } from 'expo-router';
+
+import { NoteScreen } from '@/features/shopping/screens/note-screen';
+import { toId } from '@/shared/lib/to-id';
+
+export default function ShoppingNoteRoute() {
+  const { id, new: fresh } = useLocalSearchParams<{ id?: string; new?: string }>();
+  return <NoteScreen key={id ?? 'new'} id={toId(id)} fresh={fresh === '1'} />;
+}

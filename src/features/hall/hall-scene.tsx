@@ -101,6 +101,20 @@ export function HallScene({ name, deity, width, top }: Props) {
           </Text>
         </View>
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Devotion"
+        accessibilityHint="Opens your readings and prayers"
+        onPress={() => router.push('/devotion')}
+        className="absolute items-center justify-end active:opacity-60"
+        style={{ left: (width - 150 * scale) / 2, top: top + 96 * scale, width: 150 * scale, height: 78 * scale + 29 }}
+      >
+        <View className="rounded-[9px] px-2.5 py-0.5" style={{ backgroundColor: rooms.devotion.accent }}>
+          <Text maxFontSizeMultiplier={1.1} className="font-semibold text-sub text-foreground">
+            Devotion
+          </Text>
+        </View>
+      </Pressable>
     </View>
   );
 }

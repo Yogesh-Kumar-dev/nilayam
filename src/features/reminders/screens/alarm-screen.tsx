@@ -146,7 +146,7 @@ function Ringing({ alarm }: { alarm: Alarm }) {
     if (reading && action === 'done') {
       // What someone prays is private too.
       if (await alarms.unlock()) {
-        router.replace({ pathname: '/household', params: { tab: 'devotion', from: id } });
+        router.replace('/devotion');
       } else leave();
     } else if (kind === 'due' && action === 'done') {
       const due = getAllDues(db).find((d) => d.id === Number(id.split(':')[1]));

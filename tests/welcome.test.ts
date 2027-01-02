@@ -82,8 +82,8 @@ describe('someone who doesn’t cook', () => {
     setCooks(db, false);
     await setUpShortcuts(db);
     expect(phone.shortcuts).toEqual([
-      ['expense', 'water', 'meals'],
-      ['expense', 'water'],
+      ['expense', 'water', 'meals', 'shopping'],
+      ['expense', 'water', 'shopping'],
     ]);
   });
 });

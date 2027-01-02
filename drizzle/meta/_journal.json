@@ -211,6 +211,13 @@
       "when": 1798884423690,
       "tag": "0029_medical_timeslip",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1798888616199,
+      "tag": "0030_slimy_mojo",
+      "breakpoints": true
     }
   ]
 }

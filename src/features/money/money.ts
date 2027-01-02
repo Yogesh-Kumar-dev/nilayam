@@ -26,11 +26,15 @@ export const getExpense = (db: SyncDb, id: number) =>
 export const deleteExpense = (db: SyncDb, id: number) =>
   db.delete(expenses).where(eq(expenses.id, id)).run();
 
+/** Gives its id, for whatever it was written down from. */
+export const addExpense = (db: SyncDb, input: ExpenseInput): number =>
+  db.insert(expenses).values(input).returning({ id: expenses.id }).get().id;
+
 /** One for a thing goes into that thing's history, and is counted from there. */
 export function saveExpense(db: SyncDb, input: ExpenseInput, thingId: number | null, id?: number) {
   const values = { ...input, name: input.name.trim() };
   if (thingId === null) {
-    if (id === undefined) db.insert(expenses).values(values).run();
+    if (id === undefined) addExpense(db, values);
     else db.update(expenses).set(values).where(eq(expenses.id, id)).run();
     return;
   }

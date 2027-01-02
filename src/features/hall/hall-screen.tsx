@@ -96,7 +96,7 @@ type WaitingProps = { now: number; today: string; all: boolean; onAll: () => voi
 
 function Waiting({ now, today, all, onAll }: WaitingProps) {
   const hall = useQuery((d) => getHall(d, now));
-  const { meal, send, medicines, chores, water, soon } = hall;
+  const { meal, send, medicines, chores, water, shopping, soon } = hall;
   const visit = (href: '/health' | '/household', tab?: string) =>
     // A new `from` each time, so the room opens at that part again.
     router.navigate({
@@ -168,6 +168,21 @@ function Waiting({ now, today, all, onAll }: WaitingProps) {
           onPress={() => visit('/household', 'chores')}
         />
       )}
+      {shopping.map((s) => (
+        <Item
+          key={`${s.state}:${s.id}`}
+          room="household"
+          icon="basket"
+          title={s.title}
+          line={s.line}
+          strong={s.state === 'out'}
+          onPress={() =>
+            s.id === null
+              ? visit('/household', 'shopping')
+              : router.push({ pathname: '/shopping-note', params: { id: String(s.id) } })
+          }
+        />
+      ))}
       {dueNow.map((s) => (
         <SoonItem key={s.key} soon={s} today={today} />
       ))}
