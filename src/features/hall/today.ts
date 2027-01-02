@@ -1,6 +1,7 @@
 import { getOccasions } from '@/features/devotion/occasions';
 import { countGlasses } from '@/features/health/water';
 import { getDoses } from '@/features/health/medicines';
+import { getStocks } from '@/features/health/stock';
 import { getChores, type ChoreNow } from '@/features/household/chores';
 import { describeYears, getUpcoming } from '@/features/household/dates';
 import { getAllDues, whenDue, willRenew } from '@/features/household/things';
@@ -59,7 +60,8 @@ export type Soon = {
   href:
     | { pathname: '/special-date' | '/thing' | '/occasion' | '/regular'; params: { id: string } }
     | { pathname: '/bill'; params: { regular: string; day: string } }
-    | { pathname: '/digital' };
+    | { pathname: '/digital' }
+    | { pathname: '/health'; params: { tab: 'medicines'; from: string } };
 };
 export type Hall = {
   /** `none` while no week is planned. Null for someone who doesn't cook, and when there is nothing left to eat until tomorrow night. */
@@ -127,7 +129,24 @@ const DATE_WORDS = {
   remembrance: 'Remembered',
 } as const;
 
-function comingUp(db: SyncDb, today: string): Soon[] {
+/** One line for all of them, because a medicine is never named here. */
+function refills(db: SyncDb, today: string, now: number): Soon[] {
+  const low = getStocks(db, today).filter((s) => s.state === 'low');
+  if (low.length === 0) return [];
+  return [
+    {
+      key: 'refill',
+      room: 'health',
+      icon: 'health',
+      title: 'Buy more medicine',
+      line: low.length === 1 ? 'One is about to run out' : `${low.length} are about to run out`,
+      days: Math.min(...low.map((s) => (s.lastDay ? daysBetween(today, s.lastDay) : 0))),
+      href: { pathname: '/health', params: { tab: 'medicines', from: `hall:${now}` } },
+    },
+  ];
+}
+
+function comingUp(db: SyncDb, today: string, now: number): Soon[] {
   const away = (day: string) => daysBetween(today, day);
   const id = (n: number) => ({ id: String(n) });
   const dates = getUpcoming(db, today)
@@ -210,7 +229,14 @@ function comingUp(db: SyncDb, today: string): Soon[] {
       },
     );
   });
-  return [...dates, ...dues, ...papers, ...occasions, ...bills].sort((a, b) => a.days - b.days);
+  return [
+    ...refills(db, today, now),
+    ...dates,
+    ...dues,
+    ...papers,
+    ...occasions,
+    ...bills,
+  ].sort((a, b) => a.days - b.days);
 }
 
 /** "Today", "Tomorrow", "In 3 days" or "2 days late" */
@@ -234,7 +260,7 @@ export function getHall(db: SyncDb, now: number): Hall {
     chores: getChores(db, now).filter((c) => ['doing', 'late', 'due'].includes(c.state)),
     // Only for those who use it.
     water: getWaterSettings(db).remind || countGlasses(db, today) > 0,
-    soon: comingUp(db, today),
+    soon: comingUp(db, today, now),
   };
 }
 

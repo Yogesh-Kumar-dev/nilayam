@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 import { DOSE_OUTCOMES, FOOD_TIMINGS, ISSUE_KINDS } from './constants';
 
@@ -75,6 +75,39 @@ export const medicineTimes = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.medicineId, t.minuteOfDay] }),
     check('medicine_times_minute_ck', sql`${t.minuteOfDay} between 0 and 1439`),
+  ],
+);
+
+/**
+ * How much of an ongoing medicine is at home, as of when it was last counted or bought.
+ * What is left now is always worked out from the doses since. Without a row nobody wants
+ * to be reminded to buy more.
+ */
+export const medicineStock = sqliteTable(
+  'medicine_stock',
+  {
+    medicineId: integer('medicine_id')
+      .primaryKey()
+      .references(() => medicines.id, { onDelete: 'cascade' }),
+    amount: real('amount').notNull(),
+    /** Used for each dose, in the same measure: tablets, or ml. */
+    each: real('each').notNull(),
+    /** In a full pack, offered again the next time they buy it. */
+    pack: real('pack').notNull(),
+    /** Only judged by eye, so it has to be counted once before it runs out. */
+    guess: integer('guess', { mode: 'boolean' }).notNull().default(false),
+    countedOn: text('counted_on').notNull(),
+    /** Minutes after midnight, local time. */
+    countedAt: integer('counted_at').notNull(),
+    daysBefore: integer('days_before').notNull().default(2),
+    /** The day they said "not now". It comes back the day after. */
+    quietOn: text('quiet_on'),
+  },
+  (t) => [
+    check(
+      'medicine_stock_amounts_ck',
+      sql`${t.amount} >= 0 and ${t.each} > 0 and ${t.pack} > 0 and ${t.daysBefore} >= 0`,
+    ),
   ],
 );
 

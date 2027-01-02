@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { drawHouse, HOUSE, spread } from '@/features/family/house';
+import { countLines, drawHouse, HOUSE, spread } from '@/features/family/house';
 import {
   floorsOf,
   readKin,
@@ -9,6 +9,14 @@ import {
   type Gender,
   type Link,
 } from '@/features/family/kin';
+import {
+  facesOf,
+  pathOf,
+  project,
+  standAt,
+  standFor,
+  type Paint,
+} from '@/features/family/perspective';
 
 const parent = (a: number, b: number): Link => ({ a, b, kind: 'parent' });
 const partner = (a: number, b: number): Link => ({ a, b, kind: 'partner' });
@@ -145,24 +153,64 @@ describe('usual links', () => {
 });
 
 describe('the house', () => {
-  const house = drawHouse(kin, 1, ids, 358);
-  const at = (name: string) => house.rooms.find((r) => r.id === n(name))!;
+  const called = (all: number[]) =>
+    all.map((id) => ({ id, name: names[id] ?? 'x', bracket: null }));
+  const house = drawHouse(kin, 1, called(ids), 338);
+  const at = (name: string) => house.people.find((r) => r.id === n(name))!;
 
   it('has a floor for each generation', () => {
-    expect(house.floors).toEqual([3, 2, 1, 0, -1]);
+    expect(house.generations).toEqual([3, 2, 1, 0, -1]);
     expect(floorsOf(kin, 1, ids).get(n('cousin'))).toBe(0);
-    expect(at('dad').y).toBe(at('wmum').y);
-    expect(at('son').y - at('you').y).toBe(HOUSE.floor);
+    expect(at('dad').floor).toBe(at('wmum').floor);
+    expect(at('son').floor - at('you').floor).toBe(1);
+    house.floors.slice(1).forEach((f, i) => expect(f.top).toBe(house.floors[i].end));
   });
   it('never puts two people in one place, or anyone outside', () => {
-    for (const a of house.rooms) {
-      expect(a.x - HOUSE.person / 2).toBeGreaterThanOrEqual(0);
-      expect(a.x + HOUSE.person / 2).toBeLessThanOrEqual(house.width);
-      for (const b of house.rooms) {
-        if (a.id < b.id && a.y === b.y)
-          expect(Math.abs(a.x - b.x)).toBeGreaterThan(HOUSE.person - 0.01);
+    for (const a of house.people) {
+      expect(Math.abs(a.x) + a.width / 2).toBeLessThanOrEqual(house.width / 2);
+      for (const b of house.people) {
+        if (a.id < b.id && a.floor === b.floor)
+          expect(Math.abs(a.x - b.x)).toBeGreaterThan((a.width + b.width) / 2 - 0.01);
       }
     }
+  });
+  it('is no wider than its fullest floor', () => {
+    const floors = house.generations.map((_, floor) => {
+      const on = house.people.filter((p) => p.floor === floor);
+      const units = house.rooms.filter((r) => r.floor === floor && r.ids.length > 0);
+      return on.reduce((sum, p) => sum + p.width, 0) + HOUSE.gap * (units.length - 1);
+    });
+    expect(house.width).toBeLessThanOrEqual(
+      Math.max(338, Math.max(...floors) + HOUSE.side * 2) + 0.01,
+    );
+  });
+  it('gives everyone a room, and fills each floor from wall to wall', () => {
+    for (const p of house.people) {
+      const room = house.rooms.find((r) => r.ids.includes(p.id))!;
+      expect(room.floor).toBe(p.floor);
+      expect(p.x - p.width / 2).toBeGreaterThanOrEqual(room.from - 0.01);
+      expect(p.x + p.width / 2).toBeLessThanOrEqual(room.to + 0.01);
+    }
+    house.floors.forEach((_, floor) => {
+      const on = house.rooms.filter((r) => r.floor === floor);
+      expect(on[0].from).toBeCloseTo(-house.width / 2);
+      expect(on[on.length - 1].to).toBeCloseTo(house.width / 2);
+      on.slice(1).forEach((r, i) => expect(r.from).toBeCloseTo(on[i].to));
+    });
+  });
+  it('makes room for the whole of a long name', () => {
+    const long = { id: 1, name: 'Venkatasubrahmanyeswara Rao', bracket: null };
+    const short = { id: 2, name: 'Ram', bracket: null };
+    const two = drawHouse(readKin([partner(1, 2)]), 1, [long, short], 338);
+    const [a, b] = [1, 2].map((id) => two.people.find((p) => p.id === id)!);
+    expect(a.width).toBeGreaterThan(b.width);
+    expect(Math.abs(a.x - b.x)).toBeCloseTo((a.width + b.width) / 2);
+    const one = drawHouse(readKin([]), 2, [short], 338);
+    expect(two.floors[0].end - two.floors[0].base).toBeGreaterThan(
+      one.floors[0].end - one.floors[0].base,
+    );
+    expect(countLines('Venkatasubrahmanyeswara Rao', 13, a.width)).toBe(2);
+    expect(countLines('Sri Ram', 13, 74)).toBe(1);
   });
   it('keeps couples together', () => {
     for (const [a, b] of [
@@ -172,7 +220,7 @@ describe('the house', () => {
       ['uncle', 'uncleWife'],
       ['brother', 'broWife'],
     ]) {
-      expect(Math.abs(at(a).x - at(b).x)).toBeCloseTo(HOUSE.person);
+      expect(Math.abs(at(a).x - at(b).x)).toBeCloseTo((at(a).width + at(b).width) / 2);
     }
   });
   it('puts each on their own side, with children underneath', () => {
@@ -181,12 +229,11 @@ describe('the house', () => {
     expect(Math.abs((at('son').x + at('daughter').x) / 2 - middle)).toBeLessThan(HOUSE.person);
   });
   it('works for one person, and for someone with no links', () => {
-    expect(drawHouse(readKin([]), 1, [1], 358)).toMatchObject({
-      width: 358,
-      lines: [],
-      floors: [0],
+    expect(drawHouse(readKin([]), 1, called([1]), 338)).toMatchObject({
+      width: 338,
+      generations: [0],
     });
-    expect(drawHouse(readKin([]), 1, [1, 2], 358).rooms).toHaveLength(2);
+    expect(drawHouse(readKin([]), 1, called([1, 2]), 338).people).toHaveLength(2);
   });
   it('survives a marriage across generations', () => {
     // You marry your father's sister's daughter, and she your mother's brother.
@@ -199,10 +246,51 @@ describe('the house', () => {
       partner(2, 4),
       partner(5, 3),
     ]);
-    expect(drawHouse(odd, 1, [1, 2, 3, 4, 5], 358).rooms).toHaveLength(5);
+    expect(drawHouse(odd, 1, called([1, 2, 3, 4, 5]), 338).people).toHaveLength(5);
     expect(relationOf(odd, 1, 5, () => 'f')).toBe('wife');
   });
   it('moves apart only what would overlap', () => {
     expect(spread([0, 0, 500], [100, 100, 100], 0)).toEqual([-50, 50, 500]);
+  });
+});
+
+describe('looking into the house', () => {
+  const someone = (id: number) => ({ id, name: `Person${id}`, bracket: null });
+  const small = drawHouse(readKin([]), 1, [1, 2].map(someone), 338);
+  const wide = drawHouse(
+    readKin([]),
+    1,
+    Array.from({ length: 14 }, (_, i) => someone(i + 1)),
+    338,
+  );
+
+  it('shows both ends of a house wider than the screen', () => {
+    const stand = standFor(wide, 390);
+    for (const side of [-1, 1]) {
+      const { turn, shift } = standAt(stand, -side);
+      const [x] = project(stand, turn, shift, [(side * wide.width) / 2, 300, 0]);
+      expect(x).toBeGreaterThan(0);
+      expect(x).toBeLessThan(390);
+    }
+    expect(standAt(stand, 0)).toMatchObject({ turn: 0 });
+  });
+  it('turns a small one without moving it away', () => {
+    expect(Math.abs(standAt(standFor(small, 390), 1).shift)).toBeLessThan(20);
+  });
+  it('draws only the side that is in sight', () => {
+    const stand = standFor(small, 390);
+    const paint = Object.fromEntries(
+      ['ceiling', 'floor', 'wall', 'front', 'outside', 'roof', 'slope', 'door'].map((k) => [k, k]),
+    ) as Omit<Paint, 'room'>;
+    const faces = facesOf(small, { ...paint, room: () => 'room' });
+    const drawn = (look: number) => {
+      const { turn, shift } = standAt(stand, look);
+      return faces
+        .filter((f) => f.side && pathOf(stand, turn, shift, f) !== 'M0 0')
+        .map((f) => f.side);
+    };
+    expect(drawn(1)).toEqual([-1, -1]);
+    expect(drawn(-1)).toEqual([1, 1]);
+    expect(drawn(0)).toEqual([]);
   });
 });

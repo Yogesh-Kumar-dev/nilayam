@@ -76,7 +76,7 @@ export function deleteMedicine(db: SyncDb, id: number) {
 export const isFinished = (m: Pick<Medicine, 'endsOn'>, today: string) =>
   m.endsOn !== null && m.endsOn < today;
 
-const isDue = (m: Medicine, day: string) =>
+export const isDue = (m: Medicine, day: string) =>
   m.startsOn <= day && !isFinished(m, day) && hasDay(m.daysMask, weekdayOf(day));
 
 /**

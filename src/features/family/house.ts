@@ -1,25 +1,82 @@
 import { floorsOf, type Kin } from './kin';
 
-/** In points. A person is a window with two short lines under it. */
+/** In points. A person is a window, with their name on the front edge of the floor below it. */
 export const HOUSE = {
-  person: 72,
-  window: { width: 56, height: 64 },
-  gap: 14,
-  side: 10,
-  roof: 68,
-  floor: 139,
-  /** From a floor's ceiling to the top of a window. */
-  above: 20,
+  /** The least room a person gets. Longer names get more. */
+  person: 74,
+  window: { width: 50, height: 58 },
+  gap: 6,
+  side: 6,
+  depth: 84,
+  roof: 104,
+  /** From a floor to its ceiling. */
+  tall: 76,
+  name: { size: 13, line: 17, telugu: 19 },
+  bracket: { size: 12, line: 15, telugu: 19 },
 } as const;
+/** Empty space on the ground floor this wide is a room of its own. */
+const EMPTY = 62;
 
-export type Room = { id: number; x: number; y: number };
+export type Named = { id: number; name: string; bracket: string | null };
+/** `x` is from the middle of the house. */
+export type Room = { floor: number; from: number; to: number; ids: number[] };
+export type Floor = { top: number; base: number; end: number };
 export type House = {
   width: number;
+  /** From the top of the roof to the ground. */
   height: number;
+  /** The generations, oldest first. */
+  generations: number[];
+  floors: Floor[];
   rooms: Room[];
-  floors: number[];
-  lines: string[];
+  people: { id: number; x: number; floor: number; width: number }[];
+  door: number | null;
 };
+
+const TELUGU = /[\u0C00-\u0C7F]/;
+/** A little more than it needs, because the real width is only known once it is drawn. */
+const lengthOf = (text: string, size: number) =>
+  [...text].reduce(
+    (sum, c) =>
+      sum +
+      (TELUGU.test(c)
+        ? 0.62
+        : /[mwMW]/.test(c)
+          ? 0.88
+          : /[A-Z]/.test(c)
+            ? 0.68
+            : /[iljtfr .’'-]/.test(c)
+              ? 0.34
+              : 0.56),
+    0,
+  ) * size;
+
+/** How many lines it takes when it only breaks between words. */
+export function countLines(text: string, size: number, width: number): number {
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(/\s+/)) {
+    const needs = lengthOf(word, size);
+    const space = used > 0 ? size * 0.3 : 0;
+    if (used > 0 && used + space + needs > width) {
+      lines++;
+      used = needs;
+    } else used += space + needs;
+  }
+  return lines;
+}
+
+type Size = { size: number; line: number; telugu: number };
+const longest = (text: string, { size }: Size, scale: number) =>
+  Math.max(...text.split(/\s+/).map((word) => lengthOf(word, size * scale)));
+const tallness = (text: string, { size, line, telugu }: Size, width: number, scale: number) =>
+  countLines(text, size * scale, width) * (TELUGU.test(text) ? telugu : line) * scale;
+
+/** Whose rooms light up with someone: their parents and children. */
+export const closest = (kin: Kin, id: number) => ({
+  parents: kin.parents(id),
+  children: kin.children(id),
+});
 
 const mean = (n: number[]) => n.reduce((a, b) => a + b, 0) / n.length;
 
@@ -49,8 +106,33 @@ export function spread(
     .map((x, i) => x + offsets[i]);
 }
 
-/** Couples side by side, children under their parents, a floor for each generation. */
-export function drawHouse(kin: Kin, you: number, ids: readonly number[], least: number): House {
+/**
+ * Couples side by side, children under their parents, a floor for each generation.
+ * No name is ever cut: a person is as wide as their longest word, and a floor's front
+ * edge as tall as its longest name. `scale` is how much larger the phone's text is.
+ */
+export function drawHouse(
+  kin: Kin,
+  you: number,
+  named: readonly Named[],
+  least: number,
+  scale = 1,
+): House {
+  const ids = named.map((p) => p.id);
+  const widths = new Map(
+    named.map(({ id, name, bracket }) => [
+      id,
+      Math.ceil(
+        Math.max(
+          HOUSE.person,
+          longest(name, HOUSE.name, scale) + 4,
+          bracket ? longest(bracket, HOUSE.bracket, scale) + 4 : 0,
+        ),
+      ),
+    ]),
+  );
+  const widthOf = (id: number) => widths.get(id) ?? HOUSE.person;
+  const across = (unit: readonly number[]) => unit.reduce((sum, id) => sum + widthOf(id), 0);
   const floorOf = floorsOf(kin, you, ids);
   const levels = [...new Set(floorOf.values())].sort((a, b) => b - a);
   const on = (floor: number) => [...floorOf].filter(([, f]) => f === floor).map(([id]) => id);
@@ -116,90 +198,123 @@ export function drawHouse(kin: Kin, you: number, ids: readonly number[], least: 
         unit.splice(1, 0, shared);
       }
     });
-    const widths = units[level].map((u) => u.length * HOUSE.person);
     const centres = spread(
       wish.map((w) => w.at),
-      widths,
+      units[level].map(across),
       HOUSE.gap,
     );
-    units[level].forEach((unit, u) =>
-      unit.forEach((id, i) => x.set(id, centres[u] + (i - (unit.length - 1) / 2) * HOUSE.person)),
-    );
+    units[level].forEach((unit, u) => {
+      let left = centres[u] - across(unit) / 2;
+      unit.forEach((id) => {
+        x.set(id, left + widthOf(id) / 2);
+        left += widthOf(id);
+      });
+    });
   };
   for (let round = 0; round < 12; round++) {
     levels.forEach((_, i) => place(i, kin.parents));
     [...levels.keys()].reverse().forEach((i) => place(i, kin.children));
   }
 
-  const all = [...x.values()];
-  const inner = Math.max(...all) - Math.min(...all) + HOUSE.person;
-  const width = Math.max(least, inner + HOUSE.side * 2);
-  const shift = (width - inner) / 2 - Math.min(...all) + HOUSE.person / 2;
-  const ceiling = (id: number) => HOUSE.roof + levels.indexOf(floorOf.get(id) ?? 0) * HOUSE.floor;
-  const centre = (id: number) => (x.get(id) ?? 0) + shift;
-  const top = (id: number) => ceiling(id) + HOUSE.above;
-  const middle = (id: number) => top(id) + HOUSE.window.height / 2;
+  // Floors that drift apart are pulled back, so the house is no wider than its fullest one.
+  const ends = units.flat(2).flatMap((id) => {
+    const at = x.get(id) ?? 0;
+    return [at - widthOf(id) / 2, at + widthOf(id) / 2];
+  });
+  const full = (found: number[][]) => across(found.flat()) + HOUSE.gap * (found.length - 1);
+  const fits = Math.max(least - HOUSE.side * 2, ...units.map(full));
+  const left = (Math.min(...ends) + Math.max(...ends) - fits) / 2;
+  units.forEach((found) => {
+    const move = (unit: number[], by: number) =>
+      unit.forEach((id) => x.set(id, (x.get(id) ?? 0) + by));
+    let from = left;
+    found.forEach((unit) => {
+      const start = (x.get(unit[0]) ?? 0) - widthOf(unit[0]) / 2;
+      move(unit, Math.max(0, from - start));
+      from = Math.max(from, start) + across(unit) + HOUSE.gap;
+    });
+    let to = left + fits;
+    [...found].reverse().forEach((unit) => {
+      const end = (x.get(unit[0]) ?? 0) - widthOf(unit[0]) / 2 + across(unit);
+      move(unit, Math.min(0, to - end));
+      to = Math.min(to, end) - across(unit) - HOUSE.gap;
+    });
+  });
 
-  const lines: string[] = [];
-  const said = new Set<string>();
-  for (const id of floorOf.keys()) {
-    for (const p of kin.couple(id)) {
-      const key = [id, p].sort((a, b) => a - b).join();
-      if (said.has(key) || floorOf.get(p) !== floorOf.get(id)) continue;
-      said.add(key);
-      lines.push(`M${centre(id)} ${middle(id)}H${centre(p)}`);
-    }
-  }
+  const edges = [...floorOf.keys()].flatMap((id) => {
+    const at = x.get(id) ?? 0;
+    return [at - widthOf(id) / 2, at + widthOf(id) / 2];
+  });
+  const [first, last] = [Math.min(...edges), Math.max(...edges)];
+  const width = Math.max(least, last - first + HOUSE.side * 2);
+  const centre = (id: number) => (x.get(id) ?? 0) - (first + last) / 2;
 
-  // Each set of parents has one line down, which splits for their children.
-  const sets = new Map<string, { parents: number[]; children: number[] }>();
-  for (const id of floorOf.keys()) {
-    const parents = kin.parents(id).filter((p) => (floorOf.get(p) ?? 0) > (floorOf.get(id) ?? 0));
-    if (parents.length === 0) continue;
-    const key = [...parents].sort((a, b) => a - b).join();
-    const set = sets.get(key) ?? { parents, children: [] };
-    set.children.push(id);
-    sets.set(key, set);
-  }
-  const taken: { level: number; from: number; to: number; lane: number }[] = [];
-  for (const { parents, children } of sets.values()) {
-    const from = mean(parents.map(centre));
-    const level = Math.max(...parents.map((p) => levels.indexOf(floorOf.get(p) ?? 0)));
-    // Almost straight down is straight down.
-    const xs = children.map((c) => (Math.abs(centre(c) - from) < 6 ? from : centre(c)));
-    const [a, b] = [Math.min(from, ...xs), Math.max(from, ...xs)];
-    // Lines that would run into each other take turns.
-    let lane = 0;
-    while (
-      taken.some((t) => t.level === level && t.lane === lane && t.from <= b + 4 && t.to >= a - 4)
-    )
-      lane++;
-    taken.push({ level, from: a, to: b, lane });
-    const bus = HOUSE.roof + (level + 1) * HOUSE.floor - 10 + lane * 7;
-    lines.push(`M${from} ${Math.max(...parents.map(middle))}V${bus}`);
-    if (b > a) lines.push(`M${a} ${bus}H${b}`);
-    children.forEach((c, i) => lines.push(`M${xs[i]} ${bus}V${top(c)}`));
-  }
-  // Brothers and sisters whose parents nobody has added.
-  for (const id of floorOf.keys()) {
-    if (kin.parents(id).length > 0) continue;
-    const next = kin
-      .siblings(id)
-      .filter((s) => centre(s) > centre(id) && kin.parents(s).length === 0);
-    if (next.length === 0 || kin.siblings(id).some((s) => centre(s) < centre(id))) continue;
-    const y = top(id) - 9;
-    const xs = [id, ...next].map(centre);
-    lines.push(
-      `M${Math.min(...xs)} ${y}H${Math.max(...xs)}`,
-      ...xs.map((at) => `M${at} ${y}V${y + 9}`),
-    );
-  }
+  let top: number = HOUSE.roof;
+  const floors = levels.map((level) => {
+    const words = named
+      .filter((p) => floorOf.get(p.id) === level)
+      .map(
+        ({ id, name, bracket }) =>
+          tallness(name, HOUSE.name, widthOf(id), scale) +
+          (bracket ? tallness(bracket, HOUSE.bracket, widthOf(id), scale) : 0),
+      );
+    const floor = { top, base: top + HOUSE.tall, end: top + HOUSE.tall + Math.max(...words) + 10 };
+    top = floor.end;
+    return floor;
+  });
+
+  const half = width / 2;
+  const rooms = units.flatMap((found, floor): Room[] => {
+    const own = found.map((unit) => ({
+      ids: unit,
+      from: centre(unit[0]) - widthOf(unit[0]) / 2,
+      to: centre(unit[unit.length - 1]) + widthOf(unit[unit.length - 1]) / 2,
+    }));
+    const ground = floor === levels.length - 1;
+    const empty: Room[] = [];
+    // Walls go halfway between two rooms, and on the ground floor round what is empty.
+    const wall = (left: number, right: number, sides: 'left' | 'right' | 'both') => {
+      const spare = sides === 'both' ? HOUSE.gap : HOUSE.gap / 2;
+      if (ground && right - left - spare >= EMPTY) {
+        const from = sides === 'right' ? left : left + HOUSE.gap / 2;
+        const to = sides === 'left' ? right : right - HOUSE.gap / 2;
+        empty.push({ floor, from, to, ids: [] });
+        return [from, to];
+      }
+      const middle = sides === 'right' ? left : sides === 'left' ? right : (left + right) / 2;
+      return [middle, middle];
+    };
+    const walls = [
+      wall(-half, own[0].from, 'right'),
+      ...own.slice(1).map((next, i) => wall(own[i].to, next.from, 'both')),
+      wall(own[own.length - 1].to, half, 'left'),
+    ];
+    return [
+      ...own.map(({ ids: who }, i) => ({
+        floor,
+        from: walls[i][1],
+        to: walls[i + 1][0],
+        ids: who,
+      })),
+      ...empty,
+    ].sort((a, b) => a.from - b.from);
+  });
+  const hall = rooms
+    .filter((r) => r.ids.length === 0)
+    .sort((a, b) => b.to - b.from - (a.to - a.from) || b.from - a.from)[0];
 
   return {
     width,
-    height: HOUSE.roof + levels.length * HOUSE.floor,
-    floors: levels,
-    rooms: [...floorOf.keys()].map((id) => ({ id, x: centre(id), y: top(id) })),
-    lines,
+    height: top,
+    generations: levels,
+    floors,
+    rooms,
+    people: [...floorOf.keys()].map((id) => ({
+      id,
+      x: centre(id),
+      floor: levels.indexOf(floorOf.get(id) ?? 0),
+      width: widthOf(id),
+    })),
+    door: hall ? (hall.from + hall.to) / 2 : null,
   };
 }

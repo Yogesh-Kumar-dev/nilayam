@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Keyboard, View } from 'react-native';
 
 import { useDb } from '@/shared/db/provider';
+import { useQuery } from '@/shared/db/use-query';
 import {
   addDays,
   countDays,
@@ -22,6 +23,7 @@ import { TimeSheet } from '@/shared/ui/time-sheet';
 import { ToggleRow } from '@/shared/ui/toggle';
 import { WeekdayPicker } from '@/shared/ui/weekday-picker';
 
+import { StockFields } from '../components/stock-fields';
 import { FOOD_TIMINGS } from '../constants';
 import { getIssues } from '../issues';
 import { foodLabels, lastDay, listTimes } from '../labels';
@@ -29,9 +31,10 @@ import {
   deleteMedicine,
   getMedicines,
   isFinished,
-  saveMedicine,
   type MedicineInput,
 } from '../medicines';
+import { getStocks, saveWithStock } from '../stock';
+import { draftOf, readDraft, type StockDraft } from '../stock-draft';
 
 const foods = FOOD_TIMINGS.map((value) => ({ value, label: foodLabels[value].replace(' food', '') }));
 const USUAL_TIMES = [8 * 60 + 30, 13 * 60 + 30, 20 * 60 + 30];
@@ -58,6 +61,10 @@ export function MedicineForm({ id, issueId }: { id?: number; issueId?: number })
       times: [],
     },
   );
+  // Asked again each time, because buying more is a screen of its own.
+  const stocked = useQuery((d) => getStocks(d, today).find((s) => s.medicine.id === id));
+  const [draft, setDraft] = useState<StockDraft>(() => draftOf(stocked?.stock));
+  const [addedAt] = useState(() => Math.floor(Date.now() / 1000));
   // How long to take it is never guessed.
   const [lengthChosen, setLengthChosen] = useState(saved !== undefined);
   const [sheet, setSheet] = useState<'time' | 'startsOn' | 'endsOn' | null>(null);
@@ -96,11 +103,13 @@ export function MedicineForm({ id, issueId }: { id?: number; issueId?: number })
         ? 'Choose at least one time.'
         : !lengthChosen
           ? 'Choose how long to take it.'
-          : null;
+          : endsOn === null
+            ? readDraft(draft, medicine.dose).missing
+            : null;
 
   const save = (values: MedicineInput = medicine) => {
     const { name, dose, food, daysMask, remind } = values;
-    saveMedicine(
+    saveWithStock(
       db,
       {
         name,
@@ -113,6 +122,8 @@ export function MedicineForm({ id, issueId }: { id?: number; issueId?: number })
         endsOn: values.endsOn,
         times: values.times,
       },
+      (values.endsOn === null && readDraft(draft, dose).stock) || 'off',
+      Date.now(),
       id,
     );
     goBack();
@@ -196,6 +207,20 @@ export function MedicineForm({ id, issueId }: { id?: number; issueId?: number })
           ))}
         </View>
       </Section>
+      {lengthChosen && endsOn === null && (
+        <StockFields
+          draft={draft}
+          onChange={setDraft}
+          medicine={{
+            ...medicine,
+            id: id ?? 0,
+            createdAt: saved?.createdAt ?? addedAt,
+            issueName: null,
+          }}
+          saved={stocked}
+          today={today}
+        />
+      )}
       <ValueRow
         label="First day"
         value={startsOn === today ? 'Today' : formatDayFrom(startsOn, today)}
@@ -227,7 +252,7 @@ export function MedicineForm({ id, issueId }: { id?: number; issueId?: number })
 
       <ToggleRow
         label="Remind me"
-        detail={medicine.remind ? times.length > 0 ? `At ${listTimes(times)}` : 'At each time you take it' : 'No notifications for this one'}
+        detail={medicine.remind ? times.length > 0 ? `At ${listTimes(times)}` : 'At each time you take it' : 'No reminder to take this one'}
         value={medicine.remind}
         plain
         onChange={(remind) => change({ remind })}
