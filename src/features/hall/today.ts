@@ -11,6 +11,7 @@ import { getNotes, getTable, type Table } from '@/features/meals/table';
 import { daysOf, getRegulars } from '@/features/money/regulars';
 import { getEnding } from '@/features/papers/papers';
 import { getWaterSettings } from '@/features/reminders/settings';
+import { getShoppingNow, type ShoppingNow } from '@/features/shopping/notes';
 import type { SyncDb } from '@/shared/db/types';
 import {
   addDays,
@@ -71,6 +72,8 @@ export type Hall = {
   medicines: Medicines | null;
   chores: ChoreNow[];
   water: boolean;
+  /** Notes and bags, never what is on them. */
+  shopping: ShoppingNow[];
   soon: Soon[];
 };
 
@@ -260,12 +263,13 @@ export function getHall(db: SyncDb, now: number): Hall {
     chores: getChores(db, now).filter((c) => ['doing', 'late', 'due'].includes(c.state)),
     // Only for those who use it.
     water: getWaterSettings(db).remind || countGlasses(db, today) > 0,
+    shopping: getShoppingNow(db),
     soon: comingUp(db, today, now),
   };
 }
 
-export const isQuiet = ({ medicines, chores, soon }: Hall) =>
-  !medicines?.now && chores.length === 0 && soon.length === 0;
+export const isQuiet = ({ medicines, chores, shopping, soon }: Hall) =>
+  !medicines?.now && chores.length === 0 && shopping.length === 0 && soon.length === 0;
 
 export function greetingAt(minute: number): string {
   if (minute < 4 * 60 || minute >= 17 * 60) return 'Good evening';

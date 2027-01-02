@@ -19,7 +19,7 @@ import {
   savePradakshina,
 } from '../pradakshinas';
 
-const HOME = { pathname: '/household', params: { tab: 'devotion' } } as const;
+const HOME = '/devotion' as const;
 
 export function PradakshinaForm({ id }: { id?: number }) {
   const db = useDb();

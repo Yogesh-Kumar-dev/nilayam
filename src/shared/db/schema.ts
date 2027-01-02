@@ -16,3 +16,4 @@ export * from '@/features/meals/schema';
 export * from '@/features/money/schema';
 export * from '@/features/papers/schema';
 export * from '@/features/reminders/schema';
+export * from '@/features/shopping/schema';

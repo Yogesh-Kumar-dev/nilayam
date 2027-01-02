@@ -2,7 +2,7 @@
 
 - Each module lives in `src/features/<name>` with its own tables, queries, seed and screens. `src/app` holds routes only.
 - Nilayam means home, and each module is a room. The bottom bar holds modules only. The app opens in the hall (`features/hall`, the `/` route), which has no tab: the small lavender door in every room's corner (`HallDoor`) leads back to it and is never shown open, and Settings is in there. A module's parts are the rooms inside its `RoomsScreen`: side doors at the top, a slim row of doors once scrolled. Focused tasks and forms are routes of their own on a `TaskScreen`, without either.
-- The hall shows only what needs someone now or this week, read from the modules by `getHall`. It has no tables, no charts, no totals and no shortcuts to modules. The one way in from its wall is the framed picture, which opens the family (`/family`): they belong to the home, not to a room. Medicines, papers and readings are never named there.
+- The hall shows only what needs someone now or this week, read from the modules by `getHall`. It has no tables, no charts, no totals and no shortcuts to modules. Two things on its wall lead in: the framed picture opens the family (`/family`), and the niche opens Devotion (`/devotion`). They belong to the home, not to a room. Medicines, papers and readings are never named there.
 - A new home starts at `/welcome`: a name, a family name and whether they cook. Ask nothing else there. Only a new database is asked (`startWelcome`), never someone who has used Nilayam or restored a backup.
 - Every module is there for everyone but Meals, which is for who cooks (`getCooks`). Turning it off hides it and deletes nothing. Anything that leads to Meals from outside it checks that first.
 - `RoomsScreen` does the scrolling, so a tab returns its parts without a `ScrollView`.
@@ -56,7 +56,10 @@
 - Money is counted in paise. A regular's days are worked out from its start, prices and exceptions, never written down one by one. A change counts from today unless the person says to put the past right too: how it came round before is kept in `regular_stretches`, and so is the time before a stop.
 - What a thing costs lives in its history. `getSpent` reads it from there, so never save it as an expense too.
 - `useQuery` runs again when the data changes, not when its inputs do. Give the component a `key` for those.
-- Devotion is a room in Household with its own feature folder and colours. It suits any faith: nothing is filled in, and no text ships with it. Every household has its door, used or not.
+- Shopping is a room in Household. A note is for one trip, as on paper: `waiting`, `out`, `bag`, then `done`. They can write many in advance, but only one can be `out`, and the database refuses a second. Everything goes through `shopping/notes.ts`.
+- What shopping cost is asked at home, while unpacking, and never at the shops. Each thing can be an expense, or several share one bill. An order is only an amount and an app. What wasn't bought goes on a note of the same name. Old notes keep the same paper.
+- Nothing is written on a note by itself. `getForgotten` asks, and they decide. A note that is sent leaves medicines out unless they choose to include them, and the hall never says what is on one.
+- Devotion has its own feature folder and colours, and opens from the niche in the hall. It suits any faith: nothing is filled in, and no text ships with it. Every household has it, used or not.
 - Each reading keeps how often it was read, day by day. Only reading it adds to that, through `addReads`: never add a way to change or take back a count. Its lamp lights by itself once it is read that day. Never add streaks, goals or scores, and never put a reading's name or count in a notification, the hall or the widget.
 - Pradakshinas count rounds for a god in a temple, like readings. A temple is a place in the address book (`getTemples`), never a name kept here, and a new one is saved there. Only the last tap can be taken back, before leaving the screen.
 - Festivals have no built-in dates, because many move each year. The person sets each one.

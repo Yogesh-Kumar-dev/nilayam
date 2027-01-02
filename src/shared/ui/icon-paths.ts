@@ -4,6 +4,7 @@ export const iconPaths = {
   forward: 'M9 6l6 6-6 6',
   check: 'm5 12.5 4.5 4.5L19 7.5',
   down: 'm6 9 6 6 6-6',
+  basket: 'M3.5 10h17l-2 10h-13ZM8 10l3-6M16 10l-3-6M9.5 13.5v3M14.5 13.5v3',
   rupee: 'M7 5h10M7 9h10M7 5h3a4 4 0 0 1 0 8H7l7 6.5',
   plus: 'M12 5v14M5 12h14',
   chat: 'M4 5h16v11H11l-5 4v-4H4ZM8 9h8M8 12.5h5',

@@ -62,7 +62,7 @@ export function ReadingForm({ id }: { id?: number }) {
   const [minuteOfDay, setMinute] = useState(saved?.minuteOfDay ?? USUAL_MINUTE);
   const [timing, setTiming] = useState(false);
   if (id !== undefined && !saved) {
-    return <Redirect href={{ pathname: '/household', params: { tab: 'devotion' } }} />;
+    return <Redirect href="/devotion" />;
   }
 
   const missing = busy
@@ -176,7 +176,7 @@ export function ReadingForm({ id }: { id?: number }) {
             label="Delete this reading"
             onDelete={() => {
               // Past the reading itself, which is gone.
-              router.dismissTo({ pathname: '/household', params: { tab: 'devotion' } });
+              router.dismissTo('/devotion');
               deleteReading(db, id);
             }}
           />

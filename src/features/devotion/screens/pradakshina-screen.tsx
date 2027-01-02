@@ -35,7 +35,7 @@ function Today({ id, today }: { id: number; today: string }) {
   const insets = useSafeAreaInsets();
   useAwake();
   const found = useQuery((d) => getPradakshina(d, id, today));
-  if (!found) return <Redirect href={{ pathname: '/household', params: { tab: 'devotion' } }} />;
+  if (!found) return <Redirect href="/devotion" />;
   return (
     <RoomContext value={rooms.devotion}>
       <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
