@@ -23,6 +23,21 @@ const eggs: Layer[] = [
 ];
 const lemon: Layer = ['M126 126A26 26 0 0 1 166 104L148 146Z', '#C9D94B'];
 
+/** A citrus fruit cut across, with its segments. */
+const cut = (skin: string, pith: string, flesh: string): Layer[] => [
+  [circle(100, 100, 48), skin],
+  [circle(100, 100, 43), pith],
+  [
+    Array.from({ length: 9 }, (_, i) => {
+      const at = (turn: number, away: number) =>
+        `${(100 + away * Math.cos(turn)).toFixed(1)} ${(100 + away * Math.sin(turn)).toFixed(1)}`;
+      const turn = (i * 2 * Math.PI) / 9;
+      return `M${at(turn, 7)}L${at(turn - 0.28, 36)}Q${at(turn, 44)} ${at(turn + 0.28, 36)}Z`;
+    }).join(''),
+    flesh,
+  ],
+];
+
 export const dishArt: Record<string, readonly Layer[]> = {
   rice: heap('#FFFFFF', '#CBD3C6'),
   roti: disc('#D3AC70', '#E6C48D', '#A8743A'),
@@ -151,6 +166,11 @@ export const dishArt: Record<string, readonly Layer[]> = {
     [scatter(6, 78, 88, 20, 3.4), '#2F7D3B'],
   ],
   'ragi-java': bowl('#8A5A44', '#B98A72', 7, 4),
+  'pulusu-uppindi': [...heap('#C98F4E', '#E3B67C'), leaves(), peanuts, chilli],
+  'majjiga-upma': [...heap('#F5F0DC', '#FFFFFF'), leaves(), chilli],
+  'ragi-dosa': disc('#5E3A2C', '#8A5A44', '#B98A72', 24),
+  'jonna-dosa': [...disc('#BFA777', '#E9DBB6', '#C9AE78', 24), leaves(6)],
+  patoli: [...heap('#D39A32', '#F0C766'), leaves(), [scatter(7, 82, 94, 40, 4.4), '#C4506A']],
 
   'veg-biryani': [...heap('#E8A93C', '#FBE3A6'), leaves(), [scatter(6, 82, 94, 34, 7), '#8A4A22']],
   'egg-biryani': [...heap('#E8A93C', '#FBE3A6'), leaves(), ...eggs],
@@ -171,6 +191,33 @@ export const dishArt: Record<string, readonly Layer[]> = {
     ...heap('#FFFDF3', '#EFEBD6'),
     leaves(),
     [scatter(8, 88, 90, 40, 4), '#B3213A'],
+  ],
+  'mamidikaya-pulihora': [
+    ...heap('#F0DC6A', '#FFF6BE'),
+    leaves(),
+    peanuts,
+    [scatter(8, 88, 90, 42, 4.6), '#A9C94B'],
+  ],
+  'gongura-pulihora': [...heap('#A3A046', '#CFCB7C'), leaves(9), peanuts, chilli],
+  'kobbari-annam': [...heap('#FBFAF2', '#E6E2D2'), leaves(5), cashews, chilli],
+  pulagam: [...heap('#EFE0A4', '#FFF6D2'), [scatter(9, 84, 92, 42, 4), '#8FA34A']],
+  'ragi-sangati': [
+    [circle(86, 90, 50), '#4E2E24'],
+    [circle(86, 87, 48), '#7A4A38'],
+    [circle(74, 72, 15), '#93604C'],
+    [circle(86, 84, 9), '#F2C230'],
+  ],
+  'jonna-rotte': disc('#B9A67C', '#E6DABB', '#A08A5A', 18),
+  'kodi-pulao': [
+    ...heap('#D9B56A', '#F8E8BC'),
+    [circles([[70, 80, 16], [106, 92, 16], [78, 120, 13]]), '#A85A22'],
+    leaves(9),
+  ],
+  'royyala-pulao': [
+    ...heap('#E8B45C', '#FBE6B4'),
+    [circles([[66, 78, 11], [98, 70, 11], [108, 102, 11], [72, 114, 11]]), '#F28A5A'],
+    [circles([[70, 81, 5], [102, 73, 5], [112, 105, 5], [76, 117, 5]]), '#FBE6B4'],
+    leaves(6),
   ],
   'bisi-bele-bath': [...heap('#C9772B', '#E6A55C'), leaves(), carrot, cashews],
   khichdi: [...heap('#E2B23C', '#F3D57E'), leaves(), [scatter(8, 82, 92, 40, 4), '#7C9A3A']],
@@ -200,6 +247,26 @@ export const dishArt: Record<string, readonly Layer[]> = {
   'onion-pakoda': [
     ...pieces(SIX, '#8A4E14', '#C9812B'),
     [scatter(16, 88, 90, 50, 3.6), '#F0C476'],
+  ],
+  'aratikaya-bajji': [
+    ...pieces([[64, 66, 24], [114, 76, 24], [72, 122, 24]], '#A8641E', '#E0A23C'),
+    [circles([[60, 60, 9], [110, 70, 9], [68, 116, 9]]), '#F2C874'],
+  ],
+  'perugu-vada': [
+    ...bowl('#FBFBF6', '#FFFFFF', 3, 6),
+    [circles([[80, 86, 22], [122, 92, 22], [98, 128, 20]]), '#EAD9B4'],
+    [circles([[80, 86, 6], [122, 92, 6], [98, 128, 6]]), '#FBFBF6'],
+    [scatter(10, 100, 100, 46, 3.2), '#2F7D3B'],
+    [scatter(7, 96, 104, 42, 3), '#B3213A'],
+  ],
+  chekkalu: [
+    ...pieces([[66, 70, 30], [118, 62, 28], [84, 122, 30]], '#B97A2A', '#E8B65E'),
+    [scatter(18, 88, 86, 52, 3), '#9A5A1C'],
+  ],
+  chegodi: [
+    [circles([[62, 68, 21], [112, 58, 21], [58, 120, 21], [108, 110, 21]]), '#B5651C'],
+    [circles([[62, 66, 20], [112, 56, 20], [58, 118, 20], [108, 108, 20]]), '#DB8F35'],
+    [circles([[62, 67, 11], [112, 57, 11], [58, 119, 11], [108, 109, 11]]), '#DFE7E7'],
   ],
   dhokla: [
     ['M46 52H92V98H46Z M102 44H148V90H102Z M58 108H104V154H58Z', '#C9981F'],
@@ -247,6 +314,99 @@ export const dishArt: Record<string, readonly Layer[]> = {
     [scatter(6, 100, 100, 50, 10), '#F58A4B'],
     [scatter(9, 104, 96, 42, 6), '#7FB23B'],
     [scatter(8, 96, 104, 36, 5), '#7A2347'],
+  ],
+  banana: [
+    ['M44 62Q40 134 112 144Q144 148 160 126Q104 124 66 56Z', '#D9A520'],
+    ['M50 60Q50 126 112 136Q138 140 156 126Q104 122 64 56Z', '#FADB4E'],
+    ['M42 64L48 48L60 48L68 60Z M154 130L160 120L167 125L161 133Z', '#6B4A1E'],
+  ],
+  apple: [
+    ['M100 74Q82 60 66 74Q48 92 60 124Q72 154 90 152Q100 148 110 152Q128 154 140 124Q152 92 134 74Q118 60 100 74Z', '#B3202A'],
+    ['M100 79Q84 66 70 78Q54 94 65 122Q75 148 90 147Q100 143 110 147Q125 148 135 122Q146 94 130 78Q116 66 100 79Z', '#D8323A'],
+    [circle(76, 94, 8), '#F08A86'],
+    ['M97 76L95 50L102 49L103 76Z', '#6B4A1E'],
+    ['M103 62Q116 40 138 50Q126 68 103 62Z', '#4E9A3F'],
+  ],
+  grapes: [
+    ['M97 62L96 42L103 41L104 62Z', '#6B4A1E'],
+    [
+      circles([
+        [70, 74, 15], [98, 70, 15], [126, 74, 15], [82, 98, 15], [112, 98, 15],
+        [96, 122, 15], [124, 118, 13], [72, 118, 13], [104, 145, 13],
+      ]),
+      '#6A3478',
+    ],
+    [
+      circles([
+        [66, 70, 5], [94, 66, 5], [122, 70, 5], [78, 94, 5], [108, 94, 5],
+        [92, 118, 5], [121, 114, 4], [69, 114, 4], [101, 141, 4],
+      ]),
+      '#B98AC6',
+    ],
+  ],
+  orange: cut('#E8791C', '#FCE3BE', '#F79A32'),
+  'sweet-lime': cut('#9DB83A', '#F6F8DC', '#DDE38A'),
+  guava: [
+    [circle(100, 100, 48), '#7FA83A'],
+    [circle(100, 100, 43), '#F4F3D2'],
+    [circle(100, 100, 25), '#EFE6B4'],
+    [scatter(20, 100, 100, 23, 2.8), '#B99A4E'],
+  ],
+  papaya: [
+    ['M100 36Q142 76 138 116Q132 160 100 162Q68 160 62 116Q58 76 100 36Z', '#D9922A'],
+    ['M100 44Q135 80 132 115Q127 153 100 155Q73 153 68 115Q65 80 100 44Z', '#F58A3C'],
+    ['M100 76Q118 98 115 116Q112 134 100 136Q88 134 85 116Q82 98 100 76Z', '#FBC06A'],
+    [scatter(16, 100, 111, 17, 4), '#33261F'],
+  ],
+  pomegranate: [
+    ['M84 62L80 40L93 50L100 36L107 50L120 40L116 62Z', '#A3262E'],
+    [circle(100, 106, 47), '#A3262E'],
+    [circle(100, 104, 44), '#C93A3E'],
+    ['M74 94Q100 74 128 94Q134 126 100 138Q66 126 74 94Z', '#F8E3C2'],
+    [scatter(18, 100, 107, 22, 5), '#B3132F'],
+  ],
+  mango: [
+    ['M58 118Q50 78 88 58Q128 42 146 82Q158 124 122 146Q78 162 58 118Z', '#E08A1E'],
+    ['M63 116Q57 82 90 63Q125 49 141 84Q151 121 119 140Q81 154 63 116Z', '#F9B934'],
+    ['M118 62Q140 74 138 104Q126 84 106 74Z', '#F0803A'],
+    ['M92 60L90 44L97 43L98 58Z', '#6B4A1E'],
+    ['M97 50Q116 30 140 42Q124 60 97 50Z', '#4E9A3F'],
+  ],
+  watermelon: [
+    ['M38 78H162Q158 142 100 144Q42 142 38 78Z', '#2F7D3B'],
+    ['M46 78H154Q150 134 100 136Q50 134 46 78Z', '#E6F0BF'],
+    ['M52 78H148Q144 128 100 130Q56 128 52 78Z', '#E5404A'],
+    [circles([[72, 92, 3.4], [92, 90, 3.4], [112, 92, 3.4], [130, 90, 3.4], [84, 108, 3.4], [104, 110, 3.4], [122, 106, 3.4]]), '#2B1B1B'],
+  ],
+  muskmelon: [
+    ['M40 66Q60 124 124 118Q146 114 156 96Q92 104 62 54Z', '#B9B36A'],
+    ['M47 64Q66 114 124 110Q140 107 150 97Q92 102 62 56Z', '#F7A95C'],
+    ['M44 104Q64 160 126 154Q146 150 156 134Q94 142 66 94Z', '#B9B36A'],
+    ['M51 103Q70 150 126 146Q141 143 150 135Q94 140 66 96Z', '#F7A95C'],
+  ],
+  sapota: [
+    [circle(76, 84, 33), '#7A4E2A'],
+    [circle(75, 82, 30), '#A06C3E'],
+    [circle(120, 118, 35), '#7A4E2A'],
+    [circle(120, 118, 31), '#D99A5E'],
+    ['M114 98Q122 110 114 122Q106 110 114 98Z M128 114Q136 126 128 138Q120 126 128 114Z', '#2B1B1B'],
+  ],
+  pineapple: [
+    ['M100 70L64 44L88 48L84 24L100 42L116 24L112 48L136 44Z', '#3F8F3C'],
+    ['M100 62Q138 64 138 112Q136 160 100 162Q64 160 62 112Q62 64 100 62Z', '#C9861F'],
+    ['M100 67Q133 69 133 112Q131 155 100 157Q69 155 67 112Q67 69 100 67Z', '#F2B93A'],
+    [scatter(20, 100, 112, 29, 4), '#B5731C'],
+  ],
+  'custard-apple': [
+    [circle(100, 104, 44), '#5E8A3E'],
+    [
+      circles([
+        [100, 62, 13], [72, 74, 13], [128, 74, 13], [58, 100, 13], [142, 100, 13], [66, 128, 13],
+        [134, 128, 13], [88, 144, 13], [114, 144, 13], [86, 92, 14], [114, 92, 14], [100, 118, 15],
+      ]),
+      '#9BC06C',
+    ],
+    ['M97 52L95 36L102 35L103 52Z', '#6B4A1E'],
   ],
   'egg-puff': [
     ['M40 60L104 40L150 100L84 132Z', '#A8641E'],

@@ -14,9 +14,10 @@
 - SQLite is the source of truth. Zustand is for interface state only.
 - After changing a `schema.ts`, run `npm run db:generate`. Never edit a migration that has been pushed.
 - Dishes are added in the seed data, never by the person in the app. A changed catalogue loads by itself. Never change an id: likes and plans point to it, so rename only the `name`.
+- Name a dish as an Andhra home says it: the Telugu word for the vegetable or leaf (`vankaya`, `thotakura`), then `pappu`, `pulusu`, `curry`, `fry` or `pachadi`, never `kura` or `vepudu`. It is `kaya`, not `kai`. Words everyone uses stay in English, such as potato, egg, chicken and mutton. Use a North Indian word only when it is popular here, such as paneer, rajma or aloo paratha. The other names it goes by can be its id or in `about`, so search still finds it.
 - Every dish, side and curry also has a Telugu name in `seed/telugu.ts`, and a test fails without one. Read names through `getNamer`, which puts the chosen language first, and show `other` too wherever there is room. This is the dish's own data. If the app's words are ever translated, that is separate.
 - `Text` changes to the Telugu font and taller lines by itself. A new text size needs adding to its list.
-- `getMealCards` leaves out what the cook doesn't make (`not_cooked`). The same goes for its sides. Only the master list, `DishesScreen`, reads `getEveryCard` and `getEverySide`.
+- `getMealCards` leaves out what the cook doesn't make (`not_cooked`). The same goes for its sides. Only the master list, `DishesScreen`, reads `getEveryCard` and `getEverySide`. Its search is `searchDishes`, which looks in every meal and takes the different spellings of a Telugu name as one.
 - Show dishes through `getSuitability`, or `getTable` once others eat here too, so diets always apply.
 - Never guess a dose, a time or how long to take a medicine, and never hide a dose already taken.
 - Notifications are planned in `reminders/plan.ts` from the database alone, then `sync.ts` makes the phone match. Never schedule one from a screen. A new kind of reminder goes in the plan.
@@ -54,7 +55,7 @@
 - What a thing costs lives in its history. `getSpent` reads it from there, so never save it as an expense too.
 - `useQuery` runs again when the data changes, not when its inputs do. Give the component a `key` for those.
 - Devotion is a room in Household with its own feature folder and colours. It suits any faith: nothing is filled in, and no text ships with it. Every household has its door, used or not.
-- A lamp is only for today, and older ones are cleared. Never add streaks, scores or a history of what someone prays, and never put a reading's name in a notification.
+- Each reading keeps how often it was read, day by day. Only reading it adds to that, through `addReads`: never add a way to change or take back a count. Its lamp lights by itself once it is read that day. Never add streaks, goals or scores, and never put a reading's name or count in a notification, the hall or the widget.
 - Festivals have no built-in dates, because many move each year. The person sets each one.
 - A reading's pages are loaded one at a time with `getReadingPage`. Lists and the form use the small ones.
 - In `RoomsScreen`, give each tab its `wall` when a door can be missing, so the others keep their colours.

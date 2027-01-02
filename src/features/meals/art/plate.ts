@@ -45,11 +45,20 @@ const AROUND = {
   ],
 } satisfies Record<string, readonly Spot[]>;
 
+/** More than there are places for: the same small bowls all around the edge. */
+function ring(count: number): Spot[] {
+  const half = Math.sin(Math.PI / count);
+  const r = Math.min(17, (86 * half - 1) / (1 + half));
+  return Array.from({ length: count }, (_, i) => near(45 + (360 * i) / count, 86 - r, r));
+}
+
 function bowlSpots(dishIds: readonly string[], count: number): readonly Spot[] {
   if (dishIds.length === 0) return [[100, 100, 62]];
   const large = WITH_LARGE_BOWL.has(dishIds[0]);
   if (count > 2) {
-    return dishIds.length > 1 ? AROUND.riceAndRoti : large ? AROUND.curry : AROUND.sides;
+    const around: readonly Spot[] =
+      dishIds.length > 1 ? AROUND.riceAndRoti : large ? AROUND.curry : AROUND.sides;
+    return count > around.length ? ring(count) : around;
   }
   if (dishIds.length > 1)
     return count > 1

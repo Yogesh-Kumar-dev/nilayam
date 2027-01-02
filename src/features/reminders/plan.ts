@@ -1,8 +1,8 @@
 import { gte } from 'drizzle-orm';
 
-import { usualMinutes } from '@/features/devotion/constants';
+import { OCCASION_MINUTE } from '@/features/devotion/constants';
 import { getOccasions } from '@/features/devotion/occasions';
-import { getReadings, isOn } from '@/features/devotion/readings';
+import { getReadings } from '@/features/devotion/readings';
 import { getBirthdayGifts } from '@/features/family/notes';
 import { doseLogs, waterGlasses } from '@/features/health/schema';
 import { foodLabels } from '@/features/health/labels';
@@ -333,11 +333,11 @@ function planReadings(db: SyncDb, now: number): Reminder[] {
   const settings = getReminderSettings(db);
   const snoozed = getSnoozes(db);
   const today = dayKey(new Date(now));
-  // Today's come with their lamps. No other day has any lit yet.
+  // With today's counts. Once read, it isn't asked for again that day.
   const all = getReadings(db, today).filter((r) => r.remind !== 'no');
   return Array.from({ length: all.length > 0 ? READING_DAYS : 0 }, (_, i) => addDays(today, i))
     .flatMap((day) => {
-      const waiting = all.filter((r) => isOn(r, day) && !(day === today && r.litAt !== null));
+      const waiting = all.filter((r) => day !== today || r.count === 0);
       return [...new Set(waiting.map((r) => r.minuteOfDay))].map((minute): Reminder => {
         const id = `reading:${day}:${minute}`;
         const these = waiting.filter((r) => r.minuteOfDay === minute);
@@ -363,7 +363,7 @@ function planOccasions(db: SyncDb, now: number): Reminder[] {
     .flatMap((o) =>
       NOTICES.filter(({ bit }) => o.notices & bit).map(({ days }): Reminder => ({
         id: `occasion:${o.id}:${o.day}:${days}`,
-        at: timeOn(addDays(o.day, -days), usualMinutes.any),
+        at: timeOn(addDays(o.day, -days), OCCASION_MINUTE),
         title: `${o.name} is ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in a week'}`,
         body: o.minuteOfDay === null ? '' : `At ${formatTime(o.minuteOfDay)}`,
         category: 'plain',

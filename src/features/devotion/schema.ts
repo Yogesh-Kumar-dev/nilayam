@@ -13,9 +13,9 @@ export const readings = sqliteTable(
     words: text('words').notNull().default(''),
     /** The same words in other letters, for someone who can't read the first. */
     otherWords: text('other_words').notNull().default(''),
+    /** `times`, `part` and `daysMask` are no longer asked or read. Older homes still have them. */
     times: integer('times').notNull().default(1),
-    part: text('part', { enum: PARTS }).notNull(),
-    /** One bit for each weekday, Monday first. */
+    part: text('part', { enum: PARTS }).notNull().$default(() => 'any'),
     daysMask: integer('days_mask').notNull().default(127),
     remind: text('remind', { enum: REMINDS }).notNull().default('no'),
     minuteOfDay: integer('minute_of_day').notNull(),
@@ -48,7 +48,7 @@ export const readingPages = sqliteTable(
   (t) => [index('reading_pages_reading_idx').on(t.readingId, t.position)],
 );
 
-/** Today's lamps. Older days are cleared, since nobody is keeping score. */
+/** How often it was read each day. Only reading it adds to this. */
 export const readingLogs = sqliteTable(
   'reading_logs',
   {
@@ -56,8 +56,9 @@ export const readingLogs = sqliteTable(
       .notNull()
       .references(() => readings.id, { onDelete: 'cascade' }),
     day: text('day').notNull(),
-    /** How far the counting got, to carry on later. */
+    /** 0 with a `litAt` is once, from before every reading was counted. */
     count: integer('count').notNull().default(0),
+    /** When it was last read that day. */
     litAt: integer('lit_at'),
   },
   (t) => [primaryKey({ columns: [t.readingId, t.day] })],

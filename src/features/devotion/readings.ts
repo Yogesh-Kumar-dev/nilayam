@@ -1,25 +1,39 @@
-import { and, asc, count, eq, lt, notInArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, notInArray, sql } from 'drizzle-orm';
 
 import type { SyncDb } from '@/shared/db/types';
-import { addDays, hasDay, weekdayOf } from '@/shared/lib/dates';
+import { formatRupees } from '@/shared/lib/money';
 import type { Page } from '@/shared/papers/types';
 
-import { SHORT, type Part } from './constants';
+import { SHORT } from './constants';
 import { readingLogs, readingPages, readings } from './schema';
 
-type Row = typeof readings.$inferSelect;
+type Row = Omit<typeof readings.$inferSelect, 'times' | 'part' | 'daysMask'>;
 export type Reading = Row & {
   pages: number;
-  /** For the day it was asked about. */
+  /** How often it was read on the day it was asked about, and when last. */
   count: number;
   litAt: number | null;
+  /** On every day together. */
+  total: number;
 };
 export type ReadingInput = Omit<Row, 'id' | 'page' | 'createdAt'>;
 /** One already saved, which is never loaded whole, or a new one. */
 export type FormPage = { id: number; thumb: string } | Page;
 
+/** Read once, back when only the lamp said so. */
+const timesRead = sql<number>`max(${readingLogs.count}, ${readingLogs.litAt} is not null)`;
+
 export function getReadings(db: SyncDb, day: string): Reading[] {
-  const logs = db.select().from(readingLogs).where(eq(readingLogs.day, day)).all();
+  const logs = db
+    .select({ id: readingLogs.readingId, n: timesRead, litAt: readingLogs.litAt })
+    .from(readingLogs)
+    .where(eq(readingLogs.day, day))
+    .all();
+  const totals = db
+    .select({ id: readingLogs.readingId, n: sql<number>`sum(${timesRead})` })
+    .from(readingLogs)
+    .groupBy(readingLogs.readingId)
+    .all();
   const pages = db
     .select({ id: readingPages.readingId, n: count() })
     .from(readingPages)
@@ -31,33 +45,40 @@ export function getReadings(db: SyncDb, day: string): Reading[] {
     .orderBy(asc(readings.id))
     .all()
     .map((r) => {
-      const log = logs.find((l) => l.readingId === r.id);
+      const log = logs.find((l) => l.id === r.id);
       return {
         ...r,
         pages: pages.find((p) => p.id === r.id)?.n ?? 0,
-        count: log?.count ?? 0,
+        count: log?.n ?? 0,
         litAt: log?.litAt ?? null,
+        total: totals.find((t) => t.id === r.id)?.n ?? 0,
       };
     });
 }
 export const getReading = (db: SyncDb, id: number, day: string) =>
   getReadings(db, day).find((r) => r.id === id);
 
-export const isOn = (r: Pick<Row, 'daysMask'>, day: string) => hasDay(r.daysMask, weekdayOf(day));
-/** Also one read on a day it isn't usually. */
-export const isForToday = (r: Reading, day: string) => isOn(r, day) || r.litAt !== null;
+/** Short enough to say over and over with a tap each time. Longer ones are read to the end. */
+export const isCounted = (r: Pick<Reading, 'way' | 'words'>) =>
+  r.way === 'heart' || (r.way === 'words' && r.words.length <= SHORT);
 
-/** Whether it is counted on beads, or read from a page. */
-export const isCounted = (r: Pick<Reading, 'way' | 'words' | 'times'>) =>
-  r.times > 1 && (r.way === 'heart' || (r.way === 'words' && r.words.length <= SHORT));
-
-/** The next one still to read in the same part of the day. */
-export function nextUp(all: readonly Reading[], current: Reading, day: string) {
-  const left = all.filter(
-    (r) => r.id !== current.id && r.part === current.part && isOn(r, day) && r.litAt === null,
-  );
+/** The next one not read yet today, after this one and then from the top. */
+export function nextUp(all: readonly Reading[], current: Reading) {
+  const left = all.filter((r) => r.id !== current.id && r.count === 0);
   return left.find((r) => r.id > current.id) ?? left[0];
 }
+
+export type DayRead = { day: string; count: number };
+/** The days it was read, latest first. */
+export const getDaysRead = (db: SyncDb, readingId: number, most = 30): DayRead[] =>
+  db
+    .select({ day: readingLogs.day, count: timesRead })
+    .from(readingLogs)
+    .where(eq(readingLogs.readingId, readingId))
+    .orderBy(desc(readingLogs.day))
+    .limit(most)
+    .all()
+    .filter((d) => d.count > 0);
 
 export const getReadingPages = (db: SyncDb, readingId: number): { id: number; thumb: string }[] =>
   db
@@ -120,34 +141,36 @@ export const deleteReading = (db: SyncDb, id: number) =>
 export const setPage = (db: SyncDb, id: number, page: number) =>
   db.update(readings).set({ page }).where(eq(readings.id, id)).run();
 
-function log(
-  db: SyncDb,
-  readingId: number,
-  day: string,
-  set: { count?: number; litAt?: number | null },
-) {
-  db.delete(readingLogs)
-    .where(lt(readingLogs.day, addDays(day, -1)))
-    .run();
+/**
+ * The only way the count changes, and it only goes up. Nothing takes one back or sets it,
+ * so it is always what was really read.
+ */
+export function addReads(db: SyncDb, readingId: number, day: string, times: number, at: number) {
+  if (times < 1) return;
   db.insert(readingLogs)
-    .values({ readingId, day, ...set })
-    .onConflictDoUpdate({ target: [readingLogs.readingId, readingLogs.day], set })
+    .values({ readingId, day, count: times, litAt: at })
+    .onConflictDoUpdate({
+      target: [readingLogs.readingId, readingLogs.day],
+      set: { count: sql`${timesRead} + ${times}`, litAt: at },
+    })
     .run();
 }
-export const setCount = (db: SyncDb, id: number, day: string, n: number) =>
-  log(db, id, day, { count: n });
-export const lightLamp = (db: SyncDb, id: number, day: string, at: number) =>
-  log(db, id, day, { litAt: at });
-export const putOut = (db: SyncDb, id: number, day: string) =>
-  log(db, id, day, { litAt: null, count: 0 });
+
+/** "12,500", grouped the Indian way like money. */
+export const formatCount = (n: number) => formatRupees(n * 100).slice(1);
+const times = (n: number) => `${formatCount(n)} ${n === 1 ? 'time' : 'times'}`;
+
+/** "3 times today, 128 total". Empty until it has been read. */
+export function describeCount({ count: today, total }: Pick<Reading, 'count' | 'total'>): string {
+  if (total === 0) return '';
+  if (today === 0) return `${times(total)} total`;
+  return today === total ? `${times(today)} today` : `${times(today)} today, ${formatCount(total)} total`;
+}
 
 /** A few words about it for a list. */
-export function describeReading(r: Reading): string {
-  const often = r.times > 1 ? `${r.times} times` : '';
-  if (r.way === 'pages') {
-    const book = `From your book, ${r.pages} ${r.pages === 1 ? 'page' : 'pages'}`;
-    return often ? `${book}, ${often}` : book;
-  }
-  return often || (r.way === 'heart' ? 'By heart' : r.words.split('\n')[0]);
-}
-export const partOf = (all: readonly Reading[], part: Part) => all.filter((r) => r.part === part);
+export const describeReading = (r: Reading): string =>
+  r.way === 'pages'
+    ? `From your book, ${r.pages} ${r.pages === 1 ? 'page' : 'pages'}`
+    : r.way === 'heart'
+      ? 'By heart'
+      : r.words.split('\n')[0];

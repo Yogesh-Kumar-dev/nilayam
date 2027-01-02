@@ -2,19 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { saveOccasion } from '@/features/devotion/occasions';
 import {
+  addReads,
   deleteReading,
+  describeCount,
   describeReading,
+  getDaysRead,
   getReading,
   getReadingPage,
   getReadingPages,
   getReadings,
   isCounted,
-  isForToday,
-  lightLamp,
   nextUp,
-  putOut,
   saveReading,
-  setCount,
   setPage,
   type ReadingInput,
 } from '@/features/devotion/readings';
@@ -36,9 +35,6 @@ const input = (o: Partial<ReadingInput> = {}): ReadingInput => ({
   way: 'words',
   words: 'one\ntwo',
   otherWords: '',
-  times: 1,
-  part: 'morning',
-  daysMask: 127,
   remind: 'no',
   minuteOfDay: 390,
   ...o,
@@ -49,50 +45,72 @@ beforeEach(() => {
   db = createTestDb();
 });
 
-describe('lamps', () => {
-  it('are lit for a day, and are out again the next', () => {
+describe('the count', () => {
+  const YESTERDAY = '2027-01-13';
+  it('goes up only by reading, for the day and in all', () => {
     const id = saveReading(db, input(), []);
-    lightLamp(db, id, TODAY, 5);
-    expect(at(id).litAt).toBe(5);
-    expect(getReading(db, id, '2027-01-15')!.litAt).toBeNull();
-    putOut(db, id, TODAY);
-    expect(at(id)).toMatchObject({ litAt: null, count: 0 });
+    expect(at(id)).toMatchObject({ count: 0, total: 0, litAt: null });
+    addReads(db, id, YESTERDAY, 40, 1);
+    addReads(db, id, TODAY, 1, 5);
+    addReads(db, id, TODAY, 2, 6);
+    expect(at(id)).toMatchObject({ count: 3, total: 43, litAt: 6 });
+    // Nothing takes any back.
+    addReads(db, id, TODAY, 0, 7);
+    addReads(db, id, TODAY, -2, 7);
+    expect(at(id)).toMatchObject({ count: 3, total: 43, litAt: 6 });
+    expect(getReading(db, id, '2027-01-15')).toMatchObject({ count: 0, total: 43 });
   });
-  it('leave no record behind', () => {
+  it('keeps every day, latest first', () => {
     const id = saveReading(db, input(), []);
-    lightLamp(db, id, '2027-01-10', 5);
-    lightLamp(db, id, TODAY, 6);
-    expect(db.select().from(readingLogs).all()).toHaveLength(1);
+    addReads(db, id, '2026-06-01', 108, 1);
+    addReads(db, id, TODAY, 2, 2);
+    expect(getDaysRead(db, id)).toEqual([
+      { day: TODAY, count: 2 },
+      { day: '2026-06-01', count: 108 },
+    ]);
+    expect(getDaysRead(db, id, 1)).toHaveLength(1);
   });
-  it('keep a count to carry on with', () => {
-    const id = saveReading(db, input({ way: 'heart', times: 108 }), []);
-    setCount(db, id, TODAY, 40);
-    lightLamp(db, id, TODAY, 6);
-    expect(at(id)).toMatchObject({ count: 40, litAt: 6 });
+  it('stays when the reading is changed, and goes when it is deleted', () => {
+    const id = saveReading(db, input(), []);
+    addReads(db, id, TODAY, 5, 1);
+    saveReading(db, input({ name: 'Another name', way: 'heart' }), [], id);
+    expect(at(id)).toMatchObject({ name: 'Another name', count: 5 });
+    deleteReading(db, id);
+    expect(db.select().from(readingLogs).all()).toEqual([]);
+  });
+  it('takes a lamp lit before there was a count as once', () => {
+    const id = saveReading(db, input(), []);
+    db.insert(readingLogs).values({ readingId: id, day: TODAY, litAt: 5 }).run();
+    expect(at(id)).toMatchObject({ count: 1, total: 1 });
+    addReads(db, id, TODAY, 1, 6);
+    expect(at(id)).toMatchObject({ count: 2, total: 2 });
+  });
+  it('is said in words', () => {
+    expect(
+      [
+        { count: 0, total: 0 },
+        { count: 1, total: 1 },
+        { count: 3, total: 12_500 },
+        { count: 0, total: 128 },
+      ].map(describeCount),
+    ).toEqual(['', '1 time today', '3 times today, 12,500 total', '128 times total']);
   });
 });
 
 describe('readings', () => {
-  it('come on their days, or when read on another', () => {
-    const id = saveReading(db, input({ daysMask: 16 }), []);
-    expect([isForToday(at(id), TODAY), isForToday(at(id), '2027-01-15')]).toEqual([false, true]);
-    lightLamp(db, id, TODAY, 1);
-    expect(isForToday(at(id), TODAY)).toBe(true);
-  });
-  it('lead to the next one waiting in the same part of the day', () => {
+  it('lead to the next one not read yet', () => {
     const [a, b, c] = [1, 2, 3].map(() => saveReading(db, input(), []));
-    saveReading(db, input({ part: 'evening' }), []);
-    lightLamp(db, b, TODAY, 1);
-    expect(nextUp(getReadings(db, TODAY), at(a), TODAY)?.id).toBe(c);
-    expect(nextUp(getReadings(db, TODAY), at(c), TODAY)?.id).toBe(a);
-    lightLamp(db, a, TODAY, 1);
-    expect(nextUp(getReadings(db, TODAY), at(c), TODAY)).toBeUndefined();
+    const next = (id: number) => nextUp(getReadings(db, TODAY), at(id))?.id;
+    addReads(db, b, TODAY, 1, 1);
+    expect([next(a), next(c)]).toEqual([c, a]);
+    addReads(db, a, TODAY, 1, 1);
+    expect(next(c)).toBeUndefined();
   });
   it('are counted on beads when short', () => {
-    expect(isCounted(input({ times: 11 }))).toBe(true);
-    expect(isCounted(input({ times: 11, words: 'x'.repeat(500) }))).toBe(false);
-    expect(isCounted(input({ times: 11, way: 'pages' }))).toBe(false);
-    expect(isCounted(input({ way: 'heart' }))).toBe(false);
+    expect(isCounted(input())).toBe(true);
+    expect(isCounted(input({ way: 'heart' }))).toBe(true);
+    expect(isCounted(input({ words: 'x'.repeat(500) }))).toBe(false);
+    expect(isCounted(input({ way: 'pages' }))).toBe(false);
   });
   it('keep saved pages in place without loading them', () => {
     const id = saveReading(db, input({ way: 'pages', words: 'left over' }), [
@@ -123,7 +141,7 @@ describe('devotion reminders', () => {
   const now = timeOn(TODAY, 300);
   const plan = () => planReminders(db, now).filter((r) => /^(reading|occasion)/.test(r.id));
 
-  it('share a time, say no names, and stop once every lamp is lit', () => {
+  it('share a time, say no names, and stop once every one is read', () => {
     const a = saveReading(db, input({ name: 'Secret', remind: 'notify' }), []);
     const b = saveReading(db, input({ name: 'Secret', remind: 'knock' }), []);
     saveReading(db, input(), []);
@@ -134,8 +152,8 @@ describe('devotion reminders', () => {
       alarm: { kind: 'due' },
     });
     expect(JSON.stringify(plan())).not.toContain('Secret');
-    lightLamp(db, a, TODAY, 1);
-    lightLamp(db, b, TODAY, 1);
+    addReads(db, a, TODAY, 1, 1);
+    addReads(db, b, TODAY, 1, 1);
     expect(plan()[0].id).toBe('reading:2027-01-15:390');
   });
   it('can be put off or seen', () => {
