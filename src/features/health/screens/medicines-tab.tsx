@@ -6,13 +6,16 @@ import { Button } from '@/shared/ui/button';
 import { Empty } from '@/shared/ui/empty';
 import { GroupTitle, Row } from '@/shared/ui/tile';
 
+import { StockCard } from '../components/stock-card';
 import { describeCourse, describeMedicine } from '../labels';
 import { getMedicines, isFinished } from '../medicines';
+import { describeLeft, getStocks } from '../stock';
 
 const add = () => router.push('/medicine');
 
 export function MedicinesTab({ today }: { today: string }) {
   const medicines = useQuery(getMedicines);
+  const stocks = useQuery((d) => getStocks(d, today));
 
   if (medicines.length === 0) {
     return (
@@ -24,6 +27,10 @@ export function MedicinesTab({ today }: { today: string }) {
     );
   }
 
+  const leftOf = (id: number) => {
+    const stock = stocks.find((s) => s.medicine.id === id);
+    return stock ? describeLeft(stock) : null;
+  };
   const current = medicines.filter((m) => !isFinished(m, today));
   const groups = [
     { label: 'Ongoing', items: current.filter((m) => m.endsOn === null) },
@@ -33,6 +40,11 @@ export function MedicinesTab({ today }: { today: string }) {
 
   return (
     <>
+      {stocks
+        .filter((s) => s.state !== null)
+        .map((s) => (
+          <StockCard key={s.medicine.id} item={s} today={today} />
+        ))}
       {groups.map(({ label, items, past }) =>
         items.length === 0 ? null : (
           <Fragment key={label}>
@@ -43,7 +55,7 @@ export function MedicinesTab({ today }: { today: string }) {
                 title={m.name}
                 quiet={past}
                 lines={[describeMedicine(m), m.issueName && `For ${m.issueName}`]}
-                side={describeCourse(m, today)}
+                side={describeCourse(m, today) ?? leftOf(m.id)}
                 onPress={() => router.push({ pathname: '/medicine', params: { id: String(m.id) } })}
               />
             ))}

@@ -72,6 +72,8 @@ type FieldProps = {
   /** With room for many lines from the start. */
   tall?: boolean;
   number?: boolean;
+  /** A number that can have a half in it. */
+  decimal?: boolean;
   phone?: boolean;
   /** Kept exactly as typed: no capitals, corrections or suggestions. */
   exact?: boolean;
@@ -91,6 +93,7 @@ export function Field({
   multiline,
   tall,
   number,
+  decimal,
   phone,
   exact,
   hidden,
@@ -118,7 +121,7 @@ export function Field({
         {...(exact && EXACT)}
         secureTextEntry={hidden}
         multiline={multiline}
-        keyboardType={number ? 'number-pad' : phone ? 'phone-pad' : 'default'}
+        keyboardType={number ? 'number-pad' : decimal ? 'decimal-pad' : phone ? 'phone-pad' : 'default'}
         textAlignVertical={tall ? 'top' : 'auto'}
         className={`${tall ? 'min-h-[132px]' : 'min-h-9'} pb-2 pt-0.5 text-title text-foreground outline-none ${
           value ? 'font-semibold' : 'font-regular'

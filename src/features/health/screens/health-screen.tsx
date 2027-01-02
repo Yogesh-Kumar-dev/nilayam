@@ -12,16 +12,17 @@ import { TodayTab } from './today-tab';
 
 type Tab = 'today' | 'issues' | 'medicines';
 
+const toTab = (tab?: string): Tab => (tab === 'medicines' ? tab : 'today');
+
 export function HealthScreen() {
   const today = useToday();
-  const [tab, setTab] = useState<Tab>('today');
-
-  // Tapping a notification opens Today, whichever tab was open before.
-  const { from } = useLocalSearchParams<{ from?: string }>();
+  // Tapping a notification opens the tab it is about, whichever was open before.
+  const { from, tab: asked } = useLocalSearchParams<{ from?: string; tab?: string }>();
+  const [tab, setTab] = useState<Tab>(toTab(asked));
   const [handled, setHandled] = useState(from);
   if (from !== handled) {
     setHandled(from);
-    setTab('today');
+    setTab(toTab(asked));
   }
 
   return (

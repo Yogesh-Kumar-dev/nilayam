@@ -27,6 +27,11 @@ const BUTTONS: Record<Exclude<Category, 'plain'>, ReturnType<typeof button>[]> =
   dose: [button('taken', 'Taken'), button('snooze', 'In 10 minutes')],
   late: [button('taken', 'Taken'), button('skip', 'Skip')],
   water: [button('drank', 'I drank a glass')],
+  // Buying more needs a number, so that one opens the app.
+  refill: [
+    { identifier: 'bought', buttonTitle: 'I bought more', options: { opensAppToForeground: true } },
+    button('later', 'Tomorrow'),
+  ],
 };
 
 let ready: Promise<void> | undefined;

@@ -1,7 +1,7 @@
 import type { AlarmPlan } from '@/shared/alarms/types';
 
-export type Category = 'dose' | 'late' | 'water' | 'plain';
-export type Action = 'taken' | 'snooze' | 'skip' | 'drank' | 'open';
+export type Category = 'dose' | 'late' | 'water' | 'refill' | 'plain';
+export type Action = 'taken' | 'snooze' | 'skip' | 'drank' | 'later' | 'open';
 
 export type Reminder = {
   /** Says what it is about, so a tap can be handled without anything else. */
@@ -30,6 +30,6 @@ export const signatureOf = (
   { exact }: Pick<Status, 'exact'>,
 ) => JSON.stringify([at, title, body, category, urgent, exact]);
 
-const ACTIONS: readonly string[] = ['taken', 'snooze', 'skip', 'drank'];
+const ACTIONS: readonly string[] = ['taken', 'snooze', 'skip', 'drank', 'later'];
 export const toAction = (identifier: string): Action =>
   ACTIONS.includes(identifier) ? (identifier as Action) : 'open';

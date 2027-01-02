@@ -20,6 +20,8 @@
 - `getMealCards` leaves out what the cook doesn't make (`not_cooked`). The same goes for its sides. Only the master list, `DishesScreen`, reads `getEveryCard` and `getEverySide`. Its search is `searchDishes`, which looks in every meal and takes the different spellings of a Telugu name as one.
 - Show dishes through `getSuitability`, or `getTable` once others eat here too, so diets always apply.
 - Never guess a dose, a time or how long to take a medicine, and never hide a dose already taken.
+- How much of a medicine is at home is optional, and only for an ongoing one. `medicine_stock` keeps the last count, and `forecast` works out what is left from the doses since: never save a running number. A dose nobody marked counts as used from the day after, so the reminder comes early and never late. A skipped one doesn't count.
+- Never ask when a pack was bought. One already open can be judged by eye (`guess`), and is counted once when few are left. Anything that sets how many there are goes through `setCount`.
 - Notifications are planned in `reminders/plan.ts` from the database alone, then `sync.ts` makes the phone match. Never schedule one from a screen. A new kind of reminder goes in the plan.
 - A notification's id says what it is about. Handling the same tap twice must change nothing.
 - App limits are the exception. `modules/usage` watches them on the phone, because they depend on what is being used while Nilayam is closed. `LimitSync` passes it the limits from the database. `CoverService` runs only from when a covered limit is reached until midnight, and `CoverActivity` is drawn in Kotlin so it works without React. Never cover the calling app or anything during a call. Its sums live in `UsageMath.kt`, which has its own tests.
@@ -62,6 +64,7 @@
 - In `RoomsScreen`, give each tab its `wall` when a door can be missing, so the others keep their colours.
 - Family members are contacts with `family` set, so numbers, days and socials work the same for everyone. `features/family` has the rest.
 - Only parents, partners and (without parents) siblings are stored. `relationOf` works out every other word, and `drawHouse` places everyone. Both are plain functions with their own tests. Never store a relation.
+- The family house is drawn in 3D without a 3D library: `perspective.ts` turns each flat piece into a path as the finger moves. Names are on the front edge of each floor and are never cut: `drawHouse` guesses their width from the letters and makes the room and the floor large enough. It has no family lines. Choosing someone lights the rooms of their parents and children, and the tile below names them, so nothing depends on colour alone.
 - When asking who someone's parents, partner or children are, offer only who fits (`fitAs`), with the rest behind "Someone else". Leave out what can't be, but never block an unusual family.
 - Never ask for someone's gender. It comes from the word chosen for them, and everything has a neutral word without it.
 - Someone who has passed away has no age, sizes or gift ideas, and their days are worded quietly.

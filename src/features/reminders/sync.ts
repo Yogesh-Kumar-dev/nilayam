@@ -12,6 +12,7 @@ import {
 } from '@/shared/notifications/device';
 import { signatureOf, type Reminder, type Response } from '@/shared/notifications/types';
 import { getDoses, markDose } from '@/features/health/medicines';
+import { quietStocks } from '@/features/health/stock';
 import { drinkGlass } from '@/features/health/water';
 import { syncWidget } from '@/features/hall/home-screen';
 import { finishChore, giveMoreTime, startChore } from '@/features/household/chores';
@@ -138,6 +139,13 @@ export async function handleResponse(db: SyncDb, { id, action }: Response) {
 
   if (action === 'drank') {
     drinkGlass(db, dayKey(new Date()), Date.now(), id);
+    await dismiss(id);
+    return syncReminders(db);
+  }
+
+  const refill = /^refill:(\d{4}-\d{2}-\d{2})$/.exec(id);
+  if (refill) {
+    if (action === 'later') quietStocks(db, refill[1]);
     await dismiss(id);
     return syncReminders(db);
   }

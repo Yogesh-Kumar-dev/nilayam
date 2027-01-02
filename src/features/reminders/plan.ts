@@ -7,6 +7,7 @@ import { getBirthdayGifts } from '@/features/family/notes';
 import { doseLogs, waterGlasses } from '@/features/health/schema';
 import { foodLabels } from '@/features/health/labels';
 import { dosesOn, getMedicines, isFinished, type Dose } from '@/features/health/medicines';
+import { getStocks, runsOut } from '@/features/health/stock';
 import { countGlasses, waterTimes } from '@/features/health/water';
 import { getChores, nextAfter, type Chore } from '@/features/household/chores';
 import { DUE_NOTICES, NOTICES } from '@/features/household/constants';
@@ -33,6 +34,8 @@ import { getSnoozes } from './snoozes';
 // is renewed whenever the app opens or a notification button is used.
 const DOSE_DAYS = 60;
 const MAX_DOSE_REMINDERS = 300;
+/** It asks again each morning until they have bought more. */
+const REFILL_DAYS = 7;
 const WATER_DAYS = 7;
 const MAX_DATE_REMINDERS = 100;
 const MAX_DUE_REMINDERS = 60;
@@ -167,6 +170,63 @@ function planDoses(db: SyncDb, now: number, canRing: boolean): Reminder[] {
     });
   }
   return reminders;
+}
+
+/** Buying more of an ongoing medicine, and counting one that was only judged by eye. */
+function planRefills(db: SyncDb, now: number): Reminder[] {
+  const { medicines: on, showNames } = getReminderSettings(db);
+  if (!on) return [];
+  const today = dayKey(new Date(now));
+  const mornings = new Map<string, { buy: [string, string | null][]; count: string[] }>();
+  for (const { medicine, stock, buyOn, askOn, lastDay } of getStocks(db, today)) {
+    const first = askOn && askOn < buyOn ? askOn : buyOn;
+    const from = first > today ? first : today;
+    for (let i = 0; i < REFILL_DAYS; i++) {
+      const day = addDays(from, i);
+      if (stock.quietOn === day) continue;
+      const about = mornings.get(day) ?? { buy: [], count: [] };
+      if (day >= buyOn) about.buy.push([medicine.name, lastDay]);
+      else about.count.push(medicine.name);
+      mornings.set(day, about);
+    }
+  }
+  return [...mornings]
+    .flatMap(([day, { buy, count }]): Reminder[] => {
+      const at = timeOn(day, DUE_MINUTE);
+      return [
+        ...(buy.length > 0
+          ? [
+              {
+                id: `refill:${day}`,
+                at,
+                title: 'Time to buy more medicine',
+                body: showNames
+                  ? buy.map(([name, last]) => `${name} ${runsOut(last, day)}`).join('\n')
+                  : buy.length === 1
+                    ? `One of your medicines ${runsOut(buy[0][1], day)}`
+                    : `${buy.length} of your medicines are running low`,
+                category: 'refill' as const,
+                urgent: false,
+              },
+            ]
+          : []),
+        ...(count.length > 0
+          ? [
+              {
+                id: `count:${day}`,
+                at,
+                title: 'How many are left?',
+                body: showNames
+                  ? `Count once: ${count.join(', ')}`
+                  : 'One of your medicines may be getting low. Take a quick look.',
+                category: 'plain' as const,
+                urgent: false,
+              },
+            ]
+          : []),
+      ];
+    })
+    .filter((r) => r.at > now);
 }
 
 function planDates(db: SyncDb, now: number): Reminder[] {
@@ -481,6 +541,7 @@ function planChores(db: SyncDb, now: number): Reminder[] {
 function planAll(db: SyncDb, now: number, canRing: boolean): Reminder[] {
   return [
     ...planDoses(db, now, canRing),
+    ...planRefills(db, now),
     ...planDates(db, now),
     ...planGifts(db, now),
     ...planDues(db, now),
