@@ -232,6 +232,13 @@
       "when": 1798897572790,
       "tag": "0032_curly_kid_colt",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1798905191430,
+      "tag": "0033_windy_red_wolf",
+      "breakpoints": true
     }
   ]
 }

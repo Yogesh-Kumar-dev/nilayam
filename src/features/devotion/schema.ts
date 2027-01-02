@@ -119,3 +119,14 @@ export const occasions = sqliteTable(
     check('occasions_notices_ck', sql`${t.notices} between 0 and 7`),
   ],
 );
+
+/** One that is over, as it was that day. Its row above moves on to the next date. */
+export const pastOccasions = sqliteTable(
+  'past_occasions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    name: text('name').notNull(),
+    day: text('day').notNull(),
+  },
+  (t) => [index('past_occasions_day_idx').on(t.day)],
+);

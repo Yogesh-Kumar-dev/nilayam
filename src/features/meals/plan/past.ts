@@ -9,12 +9,13 @@ import type { Slot } from './slots';
 
 type Row = typeof pastMeals.$inferSelect;
 type PastPlace = Place & { slot: Slot };
+type DatedPlace = PastPlace & { day: string };
 
 const at = (day: string, slotId: string) =>
   and(eq(pastMeals.day, day), eq(pastMeals.slotId, slotId));
 
 /** What is written down from one day to another, both included. Empty days aren't over yet. */
-export function readPast(db: SyncDb, from: string, to: string): PastPlace[] {
+export function readPast(db: SyncDb, from: string, to: string): DatedPlace[] {
   const places = db
     .select()
     .from(pastMeals)
@@ -31,12 +32,11 @@ export function readPast(db: SyncDb, from: string, to: string): PastPlace[] {
       meal,
       off,
     }));
-  return places.map(({ day, sameAsLunch, ...place }) => {
+  const byDay = new Map<string, typeof places>();
+  places.forEach((p) => byDay.set(p.day, [...(byDay.get(p.day) ?? []), p]));
+  return places.map(({ sameAsLunch, ...place }) => {
     if (!sameAsLunch) return place;
-    const lunch = lunchFor(
-      places.filter((p) => p.day === day),
-      place,
-    );
+    const lunch = lunchFor(byDay.get(place.day) ?? [], place);
     return lunch ? { ...place, meal: lunch.meal, sameAsLunch } : place;
   });
 }

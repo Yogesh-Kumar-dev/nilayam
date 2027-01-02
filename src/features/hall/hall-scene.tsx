@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
-import { Circle, G, Path } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
+import { COVER, PAPER, RIBBON } from '@/features/diary/constants';
 import { colors, rooms } from '@/shared/theme/colors';
 import type { DeityName } from '@/shared/ui/characters/cast';
 import { DeityFigure } from '@/shared/ui/characters/deity';
@@ -56,6 +57,26 @@ const FamilyPicture = () => (
       strokeWidth={2}
     />
   </G>
+);
+
+/** A small table under the window, with the diary on it. */
+const DiaryTable = ({ width }: { width: number }) => (
+  <Svg width={width} height={(width * 98) / 112} viewBox="0 0 112 98">
+    <Path d="M30 56 22 94M84 56 92 94" stroke={colors.foreground} strokeWidth={8} strokeLinecap="round" />
+    <Path d="M30 56 22 94M84 56 92 94" stroke="#B9784A" strokeWidth={3.5} strokeLinecap="round" />
+    <G stroke={colors.foreground} strokeWidth={2.5} strokeLinejoin="round">
+      <Path d="M12 48V53Q12 62 57 62Q102 62 102 53V48Z" fill="#8A5A3A" />
+      <Ellipse cx={57} cy={48} rx={45} ry={10} fill="#B9784A" />
+      <G transform="translate(8 9) scale(0.88) rotate(-7 52 30)">
+        <Path d="M36 6H74Q79 6 79 11V44Q79 49 74 49H36Z" fill={PAPER} />
+        <Path d="M34 3H70Q75 3 75 8V41Q75 46 70 46H34Q30 46 30 42V7Q30 3 34 3Z" fill={COVER} />
+        <Path d="M37 3V46" strokeWidth={2} />
+        <Rect x={45} y={12} width={21} height={13} rx={2} fill={PAPER} strokeWidth={2} />
+        <Path d="M49 18.5H62" strokeWidth={2} />
+        <Path d="M62 46V57L58.5 53.5 55 57V46" fill={RIBBON} strokeWidth={2} />
+      </G>
+    </G>
+  </Svg>
 );
 
 type Props = { /** Empty until the house has one. */ name: string; deity: DeityName; width: number; top: number };
@@ -112,6 +133,23 @@ export function HallScene({ name, deity, width, top }: Props) {
         <View className="rounded-[9px] px-2.5 py-0.5" style={{ backgroundColor: rooms.devotion.accent }}>
           <Text maxFontSizeMultiplier={1.1} className="font-semibold text-sub text-foreground">
             Devotion
+          </Text>
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="House diary"
+        accessibilityHint="Opens today’s page"
+        onPress={() => router.push('/diary')}
+        className="absolute items-center justify-end active:opacity-60"
+        style={{ right: 0, top: top + 138 * scale, width: 112 * scale, height: 98 * scale }}
+      >
+        <View aria-hidden className="absolute right-0 top-0">
+          <DiaryTable width={112 * scale} />
+        </View>
+        <View className="mb-1 rounded-[9px] bg-background px-2.5 py-0.5">
+          <Text maxFontSizeMultiplier={1.1} className="font-semibold text-sub text-foreground">
+            Diary
           </Text>
         </View>
       </Pressable>

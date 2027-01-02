@@ -1,4 +1,5 @@
 import type { SyncDb } from '@/shared/db/types';
+import { fold } from '@/shared/lib/fold';
 
 import { MEAL_TYPES } from './constants';
 import { mealLabels } from './labels';
@@ -21,27 +22,6 @@ export function getCatalogue(db: SyncDb): Listed[] {
   for (const card of getEverySide(db)) add(card, true, 'Sides');
   return [...all.values()];
 }
-
-/**
- * Telugu names are spelt many ways in English, so the ones that sound alike are made
- * the same: idly and idli, dosha and dosa, poori and puri, vada and wada.
- */
-const fold = (text: string) =>
-  text
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
-    .trim()
-    .replace(/([bdgjklmnprstvwz])h/g, '$1')
-    .replace(/ee/g, 'i')
-    .replace(/oo/g, 'u')
-    .replace(/y/g, 'i')
-    // Kaya and kai, as in anapakaya and anapakai.
-    .replace(/aia\b/g, 'ai')
-    .replace(/w/g, 'v')
-    .replace(/z/g, 'j')
-    .replace(/([a-z])\1+/g, '$1');
 
 /** Shorter than this, the middle of a word matches too much: "egg" is in "veg". */
 const ENOUGH = 4;
