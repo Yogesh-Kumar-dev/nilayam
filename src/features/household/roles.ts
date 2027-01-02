@@ -32,7 +32,7 @@ export const roles: Role[] = [
   { label: 'Home', group: 'places', words: ['flat', 'house', 'apartment'], icon: 'M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5.5a2 2 0 0 1 4 0V20' },
   { label: 'Office', group: 'places', words: ['work'], icon: 'M3.5 8.5h17V19h-17ZM9 8.5V5h6v3.5M3.5 13h17' },
   { label: 'School', group: 'places', words: ['college', 'tuition'], icon: 'M12 5 2.5 9.5 12 14l9.5-4.5ZM6.5 11.5V17c3 2.5 8 2.5 11 0v-5.5M21.5 9.5V15' },
-  { label: 'Temple', group: 'places', words: ['mandir', 'church', 'mosque', 'gurudwara'], icon: 'M12 2.5v3M7.5 11 12 5.5 16.5 11ZM5 11h14v3.5H5ZM6 14.5v6h12v-6M10.5 20.5V17h3v3.5' },
+  { label: 'Temple', group: 'places', words: ['mandir', 'mandiram', 'gudi', 'devalayam', 'alayam', 'church', 'mosque', 'gurudwara'], icon: 'M12 2.5v3M7.5 11 12 5.5 16.5 11ZM5 11h14v3.5H5ZM6 14.5v6h12v-6M10.5 20.5V17h3v3.5' },
   { label: 'Bank', group: 'places', words: ['atm'], icon: 'M3.5 9.5 12 4l8.5 5.5ZM6 12.5v5M10 12.5v5M14 12.5v5M18 12.5v5M3.5 20.5h17' },
   { label: 'Shop', group: 'places', words: ['store', 'market', 'grocery', 'supermarket'], icon: 'M5.5 8h13l1 12.5h-15ZM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5' },
 ];
@@ -53,6 +53,10 @@ const doorOf: Record<ContactGroup, string> = {
   people: DOORS[0],
   places: colors.lit,
 };
+
+/** A temple in the address book, by what it is or else by its name. */
+export const isTemple = ({ group, role, name }: Who) =>
+  group === 'places' && (find(role) ?? find(name))?.label === 'Temple';
 
 type Who = { group: ContactGroup; name: string; role: string };
 export type Face = { icon: string } | { letter: string };

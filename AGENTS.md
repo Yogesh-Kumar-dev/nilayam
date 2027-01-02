@@ -2,7 +2,7 @@
 
 - Each module lives in `src/features/<name>` with its own tables, queries, seed and screens. `src/app` holds routes only.
 - Nilayam means home, and each module is a room. The bottom bar holds modules only. The app opens in the hall (`features/hall`, the `/` route), which has no tab: the small lavender door in every room's corner (`HallDoor`) leads back to it and is never shown open, and Settings is in there. A module's parts are the rooms inside its `RoomsScreen`: side doors at the top, a slim row of doors once scrolled. Focused tasks and forms are routes of their own on a `TaskScreen`, without either.
-- The hall shows only what needs someone now or this week, read from the modules by `getHall`. It has no tables, no charts, no totals and no shortcuts to modules. Medicines, papers and readings are never named there.
+- The hall shows only what needs someone now or this week, read from the modules by `getHall`. It has no tables, no charts, no totals and no shortcuts to modules. The one way in from its wall is the framed picture, which opens the family (`/family`): they belong to the home, not to a room. Medicines, papers and readings are never named there.
 - A new home starts at `/welcome`: a name, a family name and whether they cook. Ask nothing else there. Only a new database is asked (`startWelcome`), never someone who has used Nilayam or restored a backup.
 - Every module is there for everyone but Meals, which is for who cooks (`getCooks`). Turning it off hides it and deletes nothing. Anything that leads to Meals from outside it checks that first.
 - `RoomsScreen` does the scrolling, so a tab returns its parts without a `ScrollView`.
@@ -56,6 +56,7 @@
 - `useQuery` runs again when the data changes, not when its inputs do. Give the component a `key` for those.
 - Devotion is a room in Household with its own feature folder and colours. It suits any faith: nothing is filled in, and no text ships with it. Every household has its door, used or not.
 - Each reading keeps how often it was read, day by day. Only reading it adds to that, through `addReads`: never add a way to change or take back a count. Its lamp lights by itself once it is read that day. Never add streaks, goals or scores, and never put a reading's name or count in a notification, the hall or the widget.
+- Pradakshinas count rounds for a god in a temple, like readings. A temple is a place in the address book (`getTemples`), never a name kept here, and a new one is saved there. Only the last tap can be taken back, before leaving the screen.
 - Festivals have no built-in dates, because many move each year. The person sets each one.
 - A reading's pages are loaded one at a time with `getReadingPage`. Lists and the form use the small ones.
 - In `RoomsScreen`, give each tab its `wall` when a door can be missing, so the others keep their colours.
@@ -65,7 +66,7 @@
 - Never ask for someone's gender. It comes from the word chosen for them, and everything has a neutral word without it.
 - Someone who has passed away has no age, sizes or gift ideas, and their days are worded quietly.
 - `getHealth` is only for screens behind the lock. The page never selects those columns. What someone is allergic to is also in `eater_allergens`, which the family sees on meals. The two are never copied into each other.
-- Whoever lives here has a row in `eaters`. `getTable` puts everyone together, with you first. Your own likes stay in the preference tables; the others' answers are in `eater_answers`, one for a dish at any meal, with what they have with it in `eater_sides`. Those show beside their name and don't change what is on the plate, unless nobody else chose for that dish.
+- Whoever lives here has a row in `eaters`. `getTable` puts everyone together, with you first. Your own likes stay in the preference tables; the others' answers are in `eater_answers`, one for a dish at any meal, with what they have with it in `eater_sides`. `ChoicesScreen` lists the answers of one person to change them, as `PicksScreen` does yours. Those show beside their name and don't change what is on the plate, unless nobody else chose for that dish.
 - Someone who has breakfast dishes at night has `tiffinAtNight`. Their dinners are `getTiffins`, answered once with breakfast, and dinner is planned without them unless everyone does. Your own likes for those are kept under breakfast (`keptUnder`).
 - Someone in a hostel or PG has `visits`, and `away` says whether they are home now. It can change on any day, so its switch is on the week. What is swapped only for them is for that week, never the usual one.
 - A day that is over is written into `past_meals` by `keepPast`, and `getWeek` reads it from there. So nothing changed later can change the past, and putting a past meal right changes no plan. Never read old plans for history, and never ask whether something was eaten: it is what was planned, unless someone says otherwise. No charts or scores.

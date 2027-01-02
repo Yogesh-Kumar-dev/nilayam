@@ -200,7 +200,7 @@ function Everyone({ table, turns, meal }: EveryoneProps) {
         </Text>
       </Tile>
       {eaters.map((eater, i) => (
-        <EaterRow key={eater.id ?? 0} eater={eater} turn={turns[i]} meal={meal} goal={goal} />
+        <EaterRow key={eater.id ?? 0} eater={eater} turn={turns[i]} meal={meal} />
       ))}
       {likes < goal && (
         <Text className="px-1 text-sub text-muted">
@@ -208,63 +208,41 @@ function Everyone({ table, turns, meal }: EveryoneProps) {
           to agree on.
         </Text>
       )}
-      {likes > 0 && (
-        <LinkRow
-          label={`Your ${mealLabels[meal].toLowerCase()} picks`}
-          detail={String(likes)}
-          onPress={() => router.push({ pathname: '/picks/[meal]', params: { meal } })}
-        />
-      )}
     </>
   );
 }
 
-type RowProps = { eater: Eater; turn: Turn; meal: TableMeal; goal: number };
+type RowProps = { eater: Eater; turn: Turn; meal: TableMeal };
 
-function EaterRow({ eater, turn, meal, goal }: RowProps) {
+/** One person, once. Opens what they said, and the swiping starts from there. */
+function EaterRow({ eater, turn, meal }: RowProps) {
   const you = eater.id === null;
   const { all, left, likes, hidden } = turn;
-  const started = left.length < all.length;
-  const done = you ? likes >= goal : left.length === 0;
-  const lines = you
-    ? [
-        `You like ${likes} of ${all.length}`,
-        meal === 'dinner' && eater.tiffinAtNight ? 'You have tiffin at night' : null,
-      ]
-    : [
-        !started
-          ? `${all.length} to see`
-          : left.length > 0
-            ? `Likes ${likes}, ${left.length} left to see`
-            : `Likes ${likes} of ${all.length}`,
-        meal === 'dinner' && eater.tiffinAtNight ? 'Has tiffin at night' : null,
-        hidden > 0 ? `Not asked about ${hidden} outside what ${eater.name} eats` : null,
-      ];
+  const like = you ? 'Like' : 'Likes';
+  const lines = [
+    left.length === all.length
+      ? `Not started, ${all.length} to see`
+      : left.length > 0
+        ? `${like} ${likes}, ${left.length} left to see`
+        : `${like} ${likes} of ${all.length}, finished`,
+    meal === 'dinner' && eater.tiffinAtNight ? `${you ? 'Have' : 'Has'} tiffin at night` : null,
+    !you && hidden > 0 ? `Not asked about ${hidden} outside what ${eater.name} eats` : null,
+  ];
   const open = () =>
     you
-      ? router.push({ pathname: '/deck/[meal]', params: { meal } })
-      : router.push({ pathname: '/turn/[meal]', params: { meal, person: String(eater.id) } });
+      ? router.push({ pathname: '/picks/[meal]', params: { meal } })
+      : router.push({ pathname: '/choices/[meal]', params: { meal, person: String(eater.id) } });
 
   return (
-    <Tile className="flex-row items-center gap-3 py-2.5 pl-2.5 pr-3.5">
+    <Tile
+      className="min-h-[76px] flex-row items-center gap-3 py-2.5 pl-2.5 pr-3.5"
+      accessibilityLabel={[eater.name, ...lines].filter(Boolean).join(', ')}
+      accessibilityHint={`Shows ${you ? 'your' : 'their'} ${mealLabels[meal].toLowerCase()} choices`}
+      onPress={open}
+    >
       <EaterFace eater={eater} />
       <Lines title={eater.name} lines={lines} />
-      {done && <Icon name="check" size={20} />}
-      <Button
-        label={
-          done
-            ? you
-              ? 'Add more'
-              : 'See again'
-            : started && !(you && likes === 0)
-              ? 'Continue'
-              : 'Start'
-        }
-        accessibilityLabel={`${eater.name}, ${mealLabels[meal].toLowerCase()} dishes`}
-        size="small"
-        main={!done}
-        onPress={open}
-      />
+      <Icon name="forward" size={20} />
     </Tile>
   );
 }

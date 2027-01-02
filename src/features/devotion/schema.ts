@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
+import { contacts } from '@/features/household/schema';
+
 import { PARTS, REMINDS, WAYS } from './constants';
 
 /** Something read, sung or said on some days, in any language and any faith. */
@@ -62,6 +64,40 @@ export const readingLogs = sqliteTable(
     litAt: integer('lit_at'),
   },
   (t) => [primaryKey({ columns: [t.readingId, t.day] })],
+);
+
+/** Rounds of one god in one temple. The temple is a place in the address book. */
+export const pradakshinas = sqliteTable(
+  'pradakshinas',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    god: text('god').notNull(),
+    /** Null once that place is deleted. The count stays. */
+    templeId: integer('temple_id').references(() => contacts.id, { onDelete: 'set null' }),
+    createdAt: integer('created_at')
+      .notNull()
+      .default(sql`(unixepoch())`),
+  },
+  (t) => [
+    index('pradakshinas_temple_idx').on(t.templeId),
+    check('pradakshinas_god_ck', sql`length(trim(${t.god})) > 0`),
+  ],
+);
+
+/** How many rounds each day. Only tapping after a round adds to this. */
+export const pradakshinaLogs = sqliteTable(
+  'pradakshina_logs',
+  {
+    pradakshinaId: integer('pradakshina_id')
+      .notNull()
+      .references(() => pradakshinas.id, { onDelete: 'cascade' }),
+    day: text('day').notNull(),
+    count: integer('count').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.pradakshinaId, t.day] }),
+    check('pradakshina_logs_count_ck', sql`${t.count} >= 0`),
+  ],
 );
 
 /** A festival or a pooja. Many move each year, so the person sets the date. */

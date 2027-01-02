@@ -1,7 +1,6 @@
 import { Redirect, router } from 'expo-router';
-import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
-  AppState,
   Pressable,
   ScrollView,
   useWindowDimensions,
@@ -12,7 +11,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDb } from '@/shared/db/provider';
 import { useQuery } from '@/shared/db/use-query';
-import { addDays, formatDayFrom } from '@/shared/lib/dates';
 import { useAwake } from '@/shared/lib/use-awake';
 import { useToday } from '@/shared/lib/use-today';
 import { Zoomable } from '@/shared/papers/zoomable';
@@ -21,10 +19,11 @@ import { RoomContext, useRoom } from '@/shared/theme/room';
 import { Button } from '@/shared/ui/button';
 import { Lamp } from '@/shared/ui/lamp';
 import { ScreenHeader } from '@/shared/ui/screen-header';
-import { Sheet } from '@/shared/ui/sheet';
 import { Text } from '@/shared/ui/text';
 
 import { Beads } from '../components/beads';
+import { Counts } from '../components/counts';
+import { useTaps } from '../components/use-taps';
 import { ROUND } from '../constants';
 import {
   addReads,
@@ -45,8 +44,6 @@ const HOME = { pathname: '/household', params: { tab: 'devotion' } } as const;
 const LONG_BUZZ = 450;
 /** A second tap this soon after finishing is a slip, not another reading. */
 const SLIP_MS = 1500;
-/** Counts are saved once the tapping rests, as each save replans every reminder. */
-const REST_MS = 1500;
 
 export function ReadingScreen({ id = 0 }: { id?: number }) {
   const today = useToday();
@@ -98,73 +95,6 @@ const Onward = ({ next }: { next?: Reading }) =>
       onPress={() => router.replace({ pathname: '/reading', params: { id: String(next.id) } })}
     />
   ) : null;
-
-type CountsProps = { id: number; today: string; count: number; total: number };
-
-/** How often it was read. Only to look at: nothing here changes it. */
-function Counts({ id, today, count, total }: CountsProps) {
-  const { tint } = useRoom();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${formatCount(count)} today, ${formatCount(total)} total`}
-        accessibilityHint="Shows each day"
-        disabled={total === 0}
-        onPress={() => setOpen(true)}
-        className="flex-row rounded-[18px] py-2.5 active:opacity-70"
-        style={{ backgroundColor: tint }}
-      >
-        {[
-          { label: 'Today', n: count },
-          { label: 'Total', n: total },
-        ].map(({ label, n }) => (
-          <View key={label} className="flex-1 items-center">
-            <Text className="text-sub text-muted">{label}</Text>
-            <Text
-              accessibilityLiveRegion="polite"
-              className="font-display text-heading text-foreground"
-            >
-              {formatCount(n)}
-            </Text>
-          </View>
-        ))}
-      </Pressable>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Each day">
-        {open && <Days id={id} today={today} />}
-      </Sheet>
-    </>
-  );
-}
-
-const DAYS_SHOWN = 30;
-
-function Days({ id, today }: { id: number; today: string }) {
-  const { height } = useWindowDimensions();
-  const days = useQuery((d) => getDaysRead(d, id, DAYS_SHOWN));
-  const nameOf = (day: string) =>
-    day === today
-      ? 'Today'
-      : day === addDays(today, -1)
-        ? 'Yesterday'
-        : formatDayFrom(day, today);
-  return (
-    <ScrollView style={{ maxHeight: height * 0.5 }}>
-      {days.map(({ day, count }) => (
-        <View key={day} className="min-h-11 flex-row items-center justify-between px-2">
-          <Text className="text-title text-foreground">{nameOf(day)}</Text>
-          <Text className="font-semibold text-title text-foreground">{formatCount(count)}</Text>
-        </View>
-      ))}
-      {days.length === DAYS_SHOWN && (
-        <Text className="py-2 text-center text-sub text-muted">
-          The latest {DAYS_SHOWN} days it was read
-        </Text>
-      )}
-    </ScrollView>
-  );
-}
 
 /** The button at the end of the words or the book. Reaching it is what counts one. */
 function useFinish({ reading, today }: Props, onAgain: () => void) {
@@ -245,7 +175,7 @@ function Words(props: Props) {
         </View>
         <View className="-mt-3 gap-2.5">
           <Button label="I’ve read it" main onPress={finish} />
-          <Counts id={id} today={today} count={count} total={total} />
+          <Counts getDays={(d, most) => getDaysRead(d, id, most)} today={today} count={count} total={total} />
           {count > 0 && <Onward next={next} />}
         </View>
       </ScrollView>
@@ -307,7 +237,7 @@ function Book(props: Props) {
           )}
         </View>
         {/* Only between readings, so the page has the room. */}
-        {(page === 0 || last) && <Counts id={id} today={today} count={count} total={total} />}
+        {(page === 0 || last) && <Counts getDays={(d, most) => getDaysRead(d, id, most)} today={today} count={count} total={total} />}
         {page === 0 && count > 0 && <Onward next={next} />}
       </View>
     </>
@@ -327,26 +257,9 @@ function Counting({ reading, today, next }: Props) {
   const { id, words } = reading;
   // What was there on opening. Taps are added to it here, and saved together.
   const [before] = useState({ count: reading.count, total: reading.total });
-  const [taps, setTaps] = useState(0);
-  const saved = useRef(0);
+  const [taps, setTaps] = useTaps((more) => addReads(db, id, today, more, Date.now()));
   const count = before.count + taps;
   const ring = Math.max(190, Math.min(width - 32, height - 430, 380));
-
-  const keep = useEffectEvent(() => {
-    addReads(db, id, today, taps - saved.current, Date.now());
-    saved.current = taps;
-  });
-  useEffect(() => {
-    const rest = setTimeout(() => keep(), REST_MS);
-    return () => clearTimeout(rest);
-  }, [taps]);
-  useEffect(() => {
-    const away = AppState.addEventListener('change', (state) => state !== 'active' && keep());
-    return () => {
-      away.remove();
-      keep();
-    };
-  }, []);
 
   const one = () => {
     setTaps(taps + 1);
@@ -395,7 +308,7 @@ function Counting({ reading, today, next }: Props) {
         </Text>
       </Pressable>
       <View className="gap-2.5 px-4 pt-3" style={{ paddingBottom: bottom }}>
-        <Counts id={id} today={today} count={count} total={before.total + taps} />
+        <Counts getDays={(d, most) => getDaysRead(d, id, most)} today={today} count={count} total={before.total + taps} />
         {count > 0 && <Onward next={next} />}
       </View>
     </>

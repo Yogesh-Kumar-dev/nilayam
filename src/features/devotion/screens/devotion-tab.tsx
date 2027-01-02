@@ -19,7 +19,9 @@ import { Text } from '@/shared/ui/text';
 import { GroupTitle, Lines, LinkRow, Row, Tile } from '@/shared/ui/tile';
 
 import { Lamp } from '@/shared/ui/lamp';
+import { Temple } from '../components/temple';
 import { getOccasions, type Occasion } from '../occasions';
+import { describeRounds, getPradakshinas, type Pradakshina } from '../pradakshinas';
 import {
   describeCount,
   describeReading,
@@ -29,17 +31,19 @@ import {
 } from '../readings';
 
 const add = () => router.push('/edit-reading');
+const addWalk = () => router.push('/edit-pradakshina');
 const addOccasion = () => router.push('/occasion');
 const open = ({ id }: Reading) => router.push({ pathname: '/reading', params: { id: String(id) } });
 
 export function DevotionTab({ today }: { today: string }) {
   const { status, refresh } = useNotificationStatus();
-  const { readings, occasions } = useQuery((d) => ({
+  const { readings, walks, occasions } = useQuery((d) => ({
+    walks: getPradakshinas(d, today),
     readings: getReadings(d, today),
     occasions: getOccasions(d),
   }));
 
-  if (readings.length + occasions.length === 0) {
+  if (readings.length + walks.length + occasions.length === 0) {
     return (
       <RoomContext value={rooms.devotion}>
         <View className="items-center gap-2 px-3 pt-5">
@@ -51,6 +55,7 @@ export function DevotionTab({ today }: { today: string }) {
             Keep what you read or pray each day, in any language and any faith.
           </Text>
           <Button label="Add a reading" main onPress={add} className="self-stretch" />
+          <Button label="Count pradakshinas" onPress={addWalk} className="self-stretch" />
         </View>
       </RoomContext>
     );
@@ -62,10 +67,19 @@ export function DevotionTab({ today }: { today: string }) {
   return (
     <RoomContext value={rooms.devotion}>
       {reminds && <BlockedNotice status={status} onChange={refresh} />}
+      {walks.length > 0 && <GroupTitle label="Readings" />}
       {readings.map((r) => (
         <ReadingRow key={r.id} reading={r} />
       ))}
       <Button label="Add a reading" main onPress={add} />
+      {walks.length > 0 && <GroupTitle label="Pradakshinas" />}
+      {walks.map((w) => (
+        <WalkRow key={w.id} walk={w} />
+      ))}
+      <Button
+        label={walks.length > 0 ? 'Another god or temple' : 'Count pradakshinas'}
+        onPress={addWalk}
+      />
       {coming.length > 0 && <GroupTitle label="Coming up" />}
       {coming.map((o) => (
         <OccasionRow key={o.id} occasion={o} today={today} />
@@ -107,6 +121,27 @@ function ReadingRow({ reading }: { reading: Reading }) {
       </View>
       <View aria-hidden className="min-h-11 justify-center rounded-[13px] bg-background px-4">
         <Text className="font-semibold text-body text-foreground">{verb}</Text>
+      </View>
+    </Tile>
+  );
+}
+
+function WalkRow({ walk }: { walk: Pradakshina }) {
+  const { id, god, temple, count } = walk;
+  const line = describeRounds(walk);
+  return (
+    <Tile
+      accessibilityLabel={[god, temple, line].filter(Boolean).join(', ')}
+      accessibilityHint="Count rounds"
+      onPress={() => router.push({ pathname: '/pradakshina', params: { id: String(id) } })}
+      className="flex-row items-center gap-3 py-2.5 pl-2.5 pr-3.5"
+    >
+      <View className="h-16 w-[58px] items-center justify-end rounded-b-lg rounded-t-[29px] bg-background pb-1.5">
+        <Temple on={count > 0} size={36} />
+      </View>
+      <Lines title={god} lines={[temple, line]} />
+      <View aria-hidden className="min-h-11 justify-center rounded-[13px] bg-background px-4">
+        <Text className="font-semibold text-body text-foreground">Count</Text>
       </View>
     </Tile>
   );

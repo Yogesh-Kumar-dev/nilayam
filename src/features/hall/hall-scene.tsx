@@ -1,12 +1,14 @@
-import { View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
-import { G, Path } from 'react-native-svg';
+import { Circle, G, Path } from 'react-native-svg';
 
-import { colors } from '@/shared/theme/colors';
+import { colors, rooms } from '@/shared/theme/colors';
 import type { DeityName } from '@/shared/ui/characters/cast';
 import { DeityFigure } from '@/shared/ui/characters/deity';
 import { GRID, WALK } from '@/shared/ui/rooms/geometry';
 import { Scene } from '@/shared/ui/rooms/scene';
+import { Text } from '@/shared/ui/text';
 
 const LEAVES = Array.from({ length: 11 }, (_, i) => {
   const x = 120 + i * 15;
@@ -39,6 +41,23 @@ const Niche = () => (
   </G>
 );
 
+/** The family's house in a frame, leaning away with the wall. */
+const FamilyPicture = () => (
+  // Low enough to be clear of a long family name.
+  <G transform="translate(2 12) scale(0.93)" stroke={colors.foreground} strokeLinejoin="round">
+    <Path d="M22 60 50 42 80 69" fill="none" strokeWidth={2} />
+    <Circle cx={50} cy={42} r={3} fill={colors.foreground} />
+    <Path d="M10 58 90 70V146L10 164Z" fill="#8A5A3A" strokeWidth={3} />
+    <Path d="M18 68 82 77V139L18 153Z" fill={colors.lamplight} strokeWidth={0} />
+    <Path d="M24 106 50 83 77 108V134L24 145Z" fill={rooms.people.accent} strokeWidth={2.4} />
+    <Path
+      d="M33 121v-7a5 5.5 0 0 1 10 0.5v6.5ZM57 119v-7a5 5.5 0 0 1 10 0.5v6ZM33 138v-7a5 5.5 0 0 1 10 0v5ZM57 133v-7a5 5.5 0 0 1 10 0v5Z"
+      fill={colors.lit}
+      strokeWidth={2}
+    />
+  </G>
+);
+
 type Props = { /** Empty until the house has one. */ name: string; deity: DeityName; width: number; top: number };
 
 /** Where you come in, seen from the front door. */
@@ -54,6 +73,7 @@ export function HallScene({ name, deity, width, top }: Props) {
         names={[name || 'Home']}
         index={0}
         object={<Niche />}
+        picture={<FamilyPicture />}
         width={width}
         scale={scale}
         top={top}
@@ -67,6 +87,20 @@ export function HallScene({ name, deity, width, top }: Props) {
       >
         <DeityFigure name={deity} width={figure} />
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Family"
+        accessibilityHint="Opens your family"
+        onPress={() => router.push('/family')}
+        className="absolute items-center justify-end active:opacity-60"
+        style={{ left: 0, top: top + 40 * scale, width: (100 * width) / GRID.width, height: 152 * scale }}
+      >
+        <View className="rounded-[9px] bg-background px-2.5 py-0.5">
+          <Text maxFontSizeMultiplier={1.1} className="font-semibold text-sub text-foreground">
+            Family
+          </Text>
+        </View>
+      </Pressable>
     </View>
   );
 }

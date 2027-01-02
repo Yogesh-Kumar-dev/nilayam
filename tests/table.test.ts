@@ -29,6 +29,7 @@ import { seedMeals } from '@/features/meals/seed';
 import {
   agreedOn,
   avoidLines,
+  changeAnswer,
   forPlan,
   getEater,
   getNotes,
@@ -219,6 +220,26 @@ describe('how someone has it', () => {
     });
     saveAnswer(db, arjun, curry('rajma'), null);
     expect(db.select().from(eaterSides).all()).toEqual([]);
+  });
+
+  it('can be changed from a list, and back again with nothing lost', () => {
+    const anitha = add('Anitha');
+    const eater = () => table().eaters[1];
+    const card = () => getTurn(db, table(), eater(), 'lunch').all.find((c) => c.id === 'rajma')!;
+    const said = () => eater().answers.get('curry:rajma');
+    saveAnswer(db, anitha, curry('rajma'), true, { sides: ['roti', 'curd'] });
+    const liked = said();
+    changeAnswer(db, anitha, card(), false, liked);
+    expect(said()).toMatchObject({ eats: false, reason: null });
+    changeAnswer(db, anitha, card(), true, liked);
+    expect([...said()!.sides].sort()).toEqual(['curd', 'roti']);
+
+    saveAnswer(db, anitha, curry('rajma'), false, { reason: 'allergy' });
+    const allergic = said();
+    changeAnswer(db, anitha, card(), true, allergic);
+    expect([...said()!.sides]).toEqual(['rice']);
+    changeAnswer(db, anitha, card(), false, allergic);
+    expect(said()).toMatchObject({ eats: false, reason: 'allergy' });
   });
 
   it('comes their way when only they eat it', () => {
